@@ -99,7 +99,14 @@ public class TestUPath
     [Fact]
     public void TestUPathHasDrive()
     {
-        // TODO
+        // A drive needs a volume separator, which only the Windows file system has.
+        var windows = OperatingSystem.IsWindows();
+        Assert.Equal(windows, new UFile("E:/a.txt").HasDrive);
+        Assert.Equal(windows, new UDirectory("E:/a/b").HasDrive);
+        Assert.False(new UFile("a.txt").HasDrive);
+        Assert.False(new UFile("a/b.txt").HasDrive);
+        Assert.False(new UDirectory("/a/b").HasDrive);
+        Assert.False(new UDirectory("/").HasDrive);
     }
 
     [Fact]
@@ -144,13 +151,35 @@ public class TestUPath
     [Fact]
     public void TestUPathIsFile()
     {
-        // TODO
+        Assert.True(new UFile("a.txt").IsFile);
+        Assert.True(new UFile("/a/b/c.txt").IsFile);
+        // A UFile names a file even when the last component has no dot.
+        Assert.True(new UFile("a/b").IsFile);
+        Assert.True(new UFile("c").IsFile);
+
+        Assert.False(new UDirectory("a").IsFile);
+        Assert.False(new UDirectory("a/b").IsFile);
+        // A directory keeps a dotted last component as a directory name.
+        Assert.False(new UDirectory("a.txt").IsFile);
+        Assert.False(new UDirectory("/a/b.txt").IsFile);
+        Assert.False(new UDirectory(null).IsFile);
     }
 
     [Fact]
     public void TestUPathPathType()
     {
-        // TODO
+        Assert.Equal(UPathType.Absolute, new UFile("/a/b.txt").PathType);
+        Assert.Equal(UPathType.Absolute, new UDirectory("/").PathType);
+        Assert.Equal(UPathType.Relative, new UFile("a/b.txt").PathType);
+        Assert.Equal(UPathType.Relative, new UFile("../a.txt").PathType);
+        Assert.Equal(UPathType.Relative, new UDirectory("a").PathType);
+        Assert.Equal(UPathType.Relative, new UDirectory(null).PathType);
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UPathType.Absolute, new UFile("E:/a/b.txt").PathType);
+            Assert.Equal(UPathType.Absolute, new UDirectory("E:").PathType);
+        }
     }
 
     [Fact]
@@ -172,7 +201,16 @@ public class TestUPath
     [Fact]
     public void TestUPathGetDrive()
     {
-        // TODO
+        Assert.Null(new UFile("a/b.txt").GetDrive());
+        Assert.Null(new UFile("/a/b.txt").GetDrive());
+        Assert.Null(new UDirectory("/").GetDrive());
+        Assert.Null(new UDirectory(null).GetDrive());
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal("E:", new UFile("E:/a/b.txt").GetDrive());
+            Assert.Equal("E:", new UDirectory("E:/a").GetDrive());
+        }
     }
 
     [SkippableFact]
@@ -312,31 +350,68 @@ public class TestUPath
     [Fact]
     public void TestUPathEquals()
     {
-        // TODO
+        Assert.True(new UFile("a/b.txt").Equals(new UFile("a/b.txt")));
+        Assert.True(new UFile("A/B.TXT").Equals(new UFile("a/b.txt")));
+        Assert.False(new UFile("a/b.txt").Equals(new UFile("a/c.txt")));
+        Assert.False(new UFile("a/b.txt").Equals((UPath?)null));
+        // Equality is on the full path only, so a file and a directory with the same path are equal.
+        Assert.True(new UFile("a/b").Equals(new UDirectory("a/b")));
+
+        Assert.True(new UFile("a/b.txt") == new UFile("A/B.TXT"));
+        Assert.False(new UFile("a/b.txt") != new UFile("A/B.TXT"));
+        Assert.True(new UFile("a/b.txt") == new UDirectory("a/b.txt"));
+        Assert.True(new UFile("a/b.txt") != new UFile("a/c.txt"));
+
+        Assert.True(new UFile("a/b.txt").Equals((object)new UFile("A/B.TXT")));
+        Assert.False(new UFile("a/b.txt").Equals("a/b.txt"));
+        Assert.False(new UFile("a/b.txt").Equals(null));
     }
 
     [Fact]
     public void TestUPathGetHashCode()
     {
-        // TODO
+        // Equal paths must have the same hash code: the hash is case insensitive like Equals.
+        var path = new UFile("/a/b/c.txt");
+        Assert.Equal(path.GetHashCode(), new UFile("/A/B/C.TXT").GetHashCode());
+        Assert.Equal(path.GetHashCode(), new UDirectory("/a/b/c.txt").GetHashCode());
+
+        // A hash that ignored the path would pass the equality checks above.
+        Assert.NotEqual(new UFile("/a/b").GetHashCode(), new UFile("/a/c").GetHashCode());
     }
 
     [Fact]
     public void TestUPathCompare()
     {
-        // TODO
+        Assert.True(new UFile("a").CompareTo(new UFile("b")) < 0);
+        Assert.True(new UFile("b").CompareTo(new UFile("a")) > 0);
+        Assert.Equal(0, new UFile("a/b").CompareTo(new UFile("a/b")));
+        // The comparison is case insensitive, as equality is.
+        Assert.Equal(0, new UFile("A/B").CompareTo(new UFile("a/b")));
+        Assert.True(new UFile("A").CompareTo(new UFile("b")) < 0);
+        Assert.True(new UFile("/a").CompareTo(new UFile("/b")) < 0);
+        Assert.True(new UDirectory("/b").CompareTo(new UDirectory("/a")) > 0);
     }
 
     [Fact]
     public void TestUPathToString()
     {
-        // TODO
+        Assert.Equal("a/b.txt", new UFile("a/b.txt").ToString());
+        Assert.Equal("/a/b", new UDirectory("/a/b").ToString());
+        Assert.Equal(string.Empty, new UDirectory(null).ToString());
+
+        string fromFile = new UFile("/a/b.txt");
+        Assert.Equal("/a/b.txt", fromFile);
+        string? fromNull = (UFile?)null;
+        Assert.Null(fromNull);
     }
 
     [Fact]
     public void TestUPathToOSPath()
     {
-        // TODO
+        // The uniform path separator becomes the separator of the running OS.
+        Assert.Equal("/a/b.txt".Replace('/', Path.DirectorySeparatorChar), new UFile("/a/b.txt").ToOSPath());
+        Assert.Equal("a/b/c".Replace('/', Path.DirectorySeparatorChar), new UDirectory("a/b/c").ToOSPath());
+        Assert.Equal(string.Empty, new UDirectory(null).ToOSPath());
     }
 
     [SkippableFact]
@@ -362,20 +437,65 @@ public class TestUPath
     [Fact]
     public void TestUPathMakeRelative()
     {
-        // TODO
-        //Assert.Equal(new UDirectory("../.."), new UDirectory("C:/a").MakeRelative("/a/b/c"));
+        // A relative path is already relative to everything.
+        var relative = new UFile("a/b.txt");
+        Assert.Same(relative, relative.MakeRelative(new UDirectory("/anchor")));
+
+        Assert.Equal(new UDirectory("."), new UDirectory("/a/b").MakeRelative(new UDirectory("/a/b")));
+        Assert.Equal(new UDirectory("c"), new UDirectory("/a/b/c").MakeRelative(new UDirectory("/a/b")));
+        Assert.Equal(new UDirectory("../c"), new UDirectory("/a/c").MakeRelative(new UDirectory("/a/b")));
+        Assert.Equal(new UDirectory("../../d"), new UDirectory("/d").MakeRelative(new UDirectory("/a/b")));
+        Assert.Equal(new UFile("b.txt"), new UFile("/a/b.txt").MakeRelative(new UDirectory("/a")));
+        Assert.Equal(new UFile("c/b.txt"), new UFile("/a/c/b.txt").MakeRelative(new UDirectory("/a")));
+
+        // The anchor must be an absolute directory.
+        Assert.Throws<ArgumentException>(() => new UFile("/a/b.txt").MakeRelative(new UDirectory("relative")));
+
+        if (OperatingSystem.IsWindows())
+        {
+            // A path with a drive cannot be made relative to one without it, and the other way round.
+            Assert.Throws<InvalidOperationException>(() => new UFile("E:/a.txt").MakeRelative(new UDirectory("/a")));
+            Assert.Throws<InvalidOperationException>(() => new UFile("/a.txt").MakeRelative(new UDirectory("E:/a")));
+        }
     }
 
     [Fact]
     public void TestUPathHasDirectoryChars()
     {
-        // TODO
+        Assert.True(UPath.HasDirectoryChars("a/b"));
+        Assert.True(UPath.HasDirectoryChars("a/b.txt"));
+        Assert.True(UPath.HasDirectoryChars(@"a\b"));
+        Assert.True(UPath.HasDirectoryChars("/"));
+        Assert.True(UPath.HasDirectoryChars("/a"));
+
+        Assert.False(UPath.HasDirectoryChars("a"));
+        Assert.False(UPath.HasDirectoryChars("a.txt"));
+        Assert.False(UPath.HasDirectoryChars(string.Empty));
+        Assert.False(UPath.HasDirectoryChars(null!));
     }
 
     [Fact]
     public void TestUPathIsValid()
     {
-        // TODO
+        Assert.True(UPath.IsValid("a"));
+        Assert.True(UPath.IsValid("a/b.txt"));
+        Assert.True(UPath.IsValid("/a/b"));
+        Assert.True(UPath.IsValid("a//b"));
+        Assert.True(UPath.IsValid(""));
+
+        // A NUL character is invalid whatever the platform.
+        Assert.False(UPath.IsValid("a\0b"));
+        // The separator count is bounded, so that a hostile path cannot make Normalize allocate forever.
+        Assert.False(UPath.IsValid(new string('/', 1025)));
+        Assert.True(UPath.IsValid(new string('/', 1024)));
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.False(UPath.IsValid("a*b"));
+            Assert.False(UPath.IsValid("a\"b"));
+            Assert.False(UPath.IsValid("E:e"));
+            Assert.False(UPath.IsValid("a/b:c"));
+        }
     }
 
     [SkippableFact]
@@ -439,48 +559,127 @@ public class TestUPath
     [Fact]
     public void TestUFileGetDirectoryAndFileName()
     {
-        // TODO
+        Assert.Equal("/a/b/c.txt", new UFile("/a/b/c.txt").GetDirectoryAndFileName());
+        Assert.Equal("a/b/c.txt", new UFile("a/b/c.txt").GetDirectoryAndFileName());
+        Assert.Equal("/a/b/c", new UFile("/a/b/c").GetDirectoryAndFileName());
+        Assert.Equal("a/b/c", new UFile("a/b/c").GetDirectoryAndFileName());
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal("E:/a/b.txt", new UFile("E:/a/b.txt").GetDirectoryAndFileName());
+        }
     }
 
     [Fact]
     public void TestUFileGetFileName()
     {
-        // TODO
+        Assert.Equal("c.txt", new UFile("/a/b/c.txt").GetFileName());
+        Assert.Equal("c", new UFile("/a/b/c").GetFileName());
+        Assert.Equal("c.txt", new UFile("c.txt").GetFileName());
+        Assert.Equal("c", new UFile("c").GetFileName());
+        // A leading dot is an extension: the name is empty and GetFileName returns the whole component.
+        Assert.Equal(".txt", new UFile(".txt").GetFileName());
+
+        Assert.Null(new UFile(null).GetFileName());
+        Assert.Null(new UFile("").GetFileName());
     }
 
     [Fact]
     public void TestUFileGetFileExtension()
     {
-        // TODO
+        Assert.Equal(".txt", new UFile("/a/b/c.txt").GetFileExtension());
+        Assert.Equal(".txt", new UFile("c.txt").GetFileExtension());
+        // Only the last component of a dotted name is the extension.
+        Assert.Equal(".gz", new UFile("a/b/c.tar.gz").GetFileExtension());
+        Assert.Equal(".txt", new UFile(".txt").GetFileExtension());
+
+        Assert.Null(new UFile("/a/b/c").GetFileExtension());
+        Assert.Null(new UFile(null).GetFileExtension());
     }
 
     [Fact]
     public void TestUFileGetFileNameWithExtension()
     {
-        // TODO
+        // GetFileName keeps the extension, GetFileNameWithoutExtension removes it.
+        Assert.Equal("c.txt", new UFile("/a/b/c.txt").GetFileName());
+        Assert.Equal("c", new UFile("/a/b/c.txt").GetFileNameWithoutExtension());
+        Assert.Equal("c.tar", new UFile("/a/b/c.tar.gz").GetFileNameWithoutExtension());
+
+        Assert.Equal("c", new UFile("/a/b/c").GetFileNameWithoutExtension());
+        Assert.Null(new UFile(null).GetFileNameWithoutExtension());
+        Assert.Null(new UFile("").GetFileNameWithoutExtension());
     }
 
     [Fact]
     public void TestUFileGetFullPathWithoutExtension()
     {
-        // TODO
+        Assert.Equal("/a/b/c", new UFile("/a/b/c.txt").GetFullPathWithoutExtension());
+        Assert.Equal("c", new UFile("c.txt").GetFullPathWithoutExtension());
+        Assert.Equal("a/b/c", new UFile("a/b/c.txt").GetFullPathWithoutExtension());
+        Assert.Equal("/a/b/c.tar", new UFile("/a/b/c.tar.gz").GetFullPathWithoutExtension());
+
+        // A path without an extension is returned unchanged.
+        Assert.Equal("/a/b/c", new UFile("/a/b/c").GetFullPathWithoutExtension());
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal("E:/a/b", new UFile("E:/a/b.txt").GetFullPathWithoutExtension());
+        }
     }
 
     [Fact]
     public void TestUFileIsValid()
     {
-        // TODO
+        Assert.True(UFile.IsValid("a.txt"));
+        Assert.True(UFile.IsValid("/a/b.txt"));
+        Assert.True(UFile.IsValid("a/b"));
+
+        // A file path cannot end with a directory separator.
+        Assert.False(UFile.IsValid("a/"));
+        Assert.False(UFile.IsValid("a\\"));
+        Assert.False(UFile.IsValid("/a/"));
+        Assert.False(UFile.IsValid("/"));
+
+        // A file path inherits the validity of a UPath.
+        Assert.False(UFile.IsValid("a\0b"));
+
+        Assert.Throws<ArgumentNullException>(() => UFile.IsValid(null!));
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.False(UFile.IsValid("*.txt"));
+            Assert.False(UFile.IsValid("a\"b.txt"));
+        }
     }
 
     [Fact]
     public void TestUDirectoryContains()
     {
-        // TODO
+        var directory = new UDirectory("/a/b");
+        Assert.True(directory.Contains(new UFile("/a/b/c.txt")));
+        Assert.True(directory.Contains(new UDirectory("/a/b/c")));
+        Assert.True(directory.Contains(new UFile("/a/b/c/d.txt")));
+        // The comparison is case insensitive, as equality is.
+        Assert.True(directory.Contains(new UFile("/A/B/C.TXT")));
+
+        // A sibling whose name merely starts with the same characters is not contained.
+        Assert.False(directory.Contains(new UFile("/a/bc/d.txt")));
+        Assert.False(directory.Contains(new UFile("/a")));
+        // A directory does not contain itself.
+        Assert.False(directory.Contains(new UFile("/a/b")));
+        Assert.False(directory.Contains(new UFile("a/b/c.txt")));
+
+        Assert.Throws<ArgumentNullException>(() => directory.Contains(null!));
     }
 
     [Fact]
     public void TestUDirectoryGetDirectoryName()
     {
-        // TODO
+        Assert.Equal("b", new UDirectory("/a/b").GetDirectoryName());
+        Assert.Equal("dir", new UDirectory("a/dir/").GetDirectoryName());
+        Assert.Equal("a", new UDirectory("/a").GetDirectoryName());
+        Assert.Equal("a", new UDirectory("C:/a").GetDirectoryName());
+        Assert.Equal(string.Empty, new UDirectory("/").GetDirectoryName());
+        Assert.Equal(string.Empty, new UDirectory("").GetDirectoryName());
     }
 }

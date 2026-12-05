@@ -1,6 +1,8 @@
 // Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
+using System.Collections.Specialized;
+
 namespace Stride.Core.Assets.Tests;
 
 public class TestPackageAssetCollection
@@ -156,5 +158,139 @@ public class TestPackageAssetCollection
 
         package.Assets.IsDirty = true;
         Assert.True(package.Assets.IsDirty);
+    }
+
+    [Fact]
+    public void TestAddNullThrows()
+    {
+        var package = new Package();
+
+        Assert.Throws<ArgumentNullException>(() => package.Assets.Add(null!));
+        Assert.Empty(package.Assets);
+    }
+
+    [Fact]
+    public void TestAddDuplicateLocationThrows()
+    {
+        var package = new Package();
+        var first = new AssetItem("Assets/Test.sdtest", new AssetObjectTest { Name = "First" });
+        var second = new AssetItem("Assets/Test.sdtest", new AssetObjectTest { Name = "Second" });
+        package.Assets.Add(first);
+
+        Assert.Throws<ArgumentException>(() => package.Assets.Add(second));
+
+        Assert.Single(package.Assets);
+        // A rejected item is not adopted by the package.
+        Assert.Null(second.Package);
+    }
+
+    [Fact]
+    public void TestAddDuplicateIdThrows()
+    {
+        var package = new Package();
+        var asset = new AssetObjectTest { Name = "Test" };
+        package.Assets.Add(new AssetItem("Assets/First.sdtest", asset));
+
+        Assert.Throws<ArgumentException>(() => package.Assets.Add(new AssetItem("Assets/Second.sdtest", asset)));
+        Assert.Single(package.Assets);
+    }
+
+    [Fact]
+    public void TestAddSameInstanceTwiceIsIgnored()
+    {
+        var package = new Package();
+        var assetItem = new AssetItem("Assets/Test.sdtest", new AssetObjectTest { Name = "Test" });
+
+        package.Assets.Add(assetItem);
+        package.Assets.Add(assetItem);
+
+        Assert.Same(assetItem, Assert.Single(package.Assets));
+    }
+
+    [Fact]
+    public void TestRemoveClearsLookupsAndUnlocksId()
+    {
+        var package = new Package();
+        var assetItem = new AssetItem("Assets/Test.sdtest", new AssetObjectTest { Name = "Test" });
+        package.Assets.Add(assetItem);
+
+        Assert.True(package.Assets.Remove(assetItem));
+
+        Assert.Empty(package.Assets);
+        Assert.Null(package.Assets.Find("Assets/Test.sdtest"));
+        Assert.Null(package.Assets.Find(assetItem.Id));
+        Assert.False(package.Assets.ContainsById(assetItem.Id));
+        Assert.False(assetItem.Asset.IsIdLocked);
+        Assert.False(package.Assets.Remove(assetItem));
+    }
+
+    [Fact]
+    public void TestRemoveById()
+    {
+        var package = new Package();
+        var assetItem = new AssetItem("Assets/Test.sdtest", new AssetObjectTest { Name = "Test" });
+        package.Assets.Add(assetItem);
+
+        Assert.True(package.Assets.RemoveById(assetItem.Id));
+
+        Assert.Empty(package.Assets);
+        Assert.Null(package.Assets.Find(assetItem.Id));
+        Assert.False(package.Assets.RemoveById(assetItem.Id));
+    }
+
+    [Fact]
+    public void TestClearUnregistersLookups()
+    {
+        var package = new Package();
+        var assetItem = new AssetItem("Assets/Test.sdtest", new AssetObjectTest { Name = "Test" });
+        package.Assets.Add(assetItem);
+
+        package.Assets.Clear();
+
+        Assert.Empty(package.Assets);
+        Assert.Null(package.Assets.Find(assetItem.Id));
+        Assert.Null(package.Assets.Find("Assets/Test.sdtest"));
+        Assert.False(assetItem.Asset.IsIdLocked);
+    }
+
+    [Fact]
+    public void TestCollectionChangedReportsAddRemoveAndReset()
+    {
+        var package = new Package();
+        var actions = new List<NotifyCollectionChangedAction>();
+        package.Assets.CollectionChanged += (_, e) => actions.Add(e.Action);
+        var assetItem = new AssetItem("Assets/Test.sdtest", new AssetObjectTest { Name = "Test" });
+
+        package.Assets.Add(assetItem);
+        package.Assets.Remove(assetItem);
+        package.Assets.Add(assetItem);
+        package.Assets.Clear();
+
+        Assert.Equal(
+            new[]
+            {
+                NotifyCollectionChangedAction.Add,
+                NotifyCollectionChangedAction.Remove,
+                NotifyCollectionChangedAction.Add,
+                NotifyCollectionChangedAction.Reset,
+            },
+            actions);
+    }
+
+    [Fact]
+    public void TestSuspendCollectionChangedHoldsNotifications()
+    {
+        var package = new Package();
+        var actions = new List<NotifyCollectionChangedAction>();
+        package.Assets.CollectionChanged += (_, e) => actions.Add(e.Action);
+
+        package.Assets.SuspendCollectionChanged();
+        package.Assets.Add(new AssetItem("Assets/Test.sdtest", new AssetObjectTest { Name = "Test" }));
+
+        Assert.Empty(actions);
+
+        package.Assets.ResumeCollectionChanged();
+
+        Assert.Equal(new[] { NotifyCollectionChangedAction.Reset }, actions);
     }
 }
