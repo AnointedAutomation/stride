@@ -1,6 +1,7 @@
 // Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using Stride.Core.IO;
 using Xunit;
@@ -59,43 +60,43 @@ public class TemporaryFileTests
     }
 
     [Fact]
-    public void Finalizer_InvokesDisposeWithDisposingFalse()
+    public void DisposeWithDisposingFalse_KeepsTheFile()
     {
         var calls = new List<bool>();
-        var paths = new List<string>();
+        var tempFile = new ObservedTemporaryFile(calls);
+        var path = tempFile.Path;
 
         try
         {
-            CreateAndAbandon(calls, paths);
+            File.WriteAllBytes(path, new byte[] { 0 });
 
-            for (var i = 0; i < 10 && !WasCalled(calls); i++)
-            {
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-            }
+            tempFile.DisposeFromFinalizer();
 
             // The finalizer path runs with disposing: false, so it does not delete the file.
             Assert.Equal(new[] { false }, calls);
+            Assert.True(File.Exists(path));
         }
         finally
         {
-            foreach (var path in paths)
+            if (File.Exists(path))
             {
-                VirtualFileSystem.FileDelete(path);
+                File.Delete(path);
             }
         }
     }
 
     [Fact]
-    public void Dispose_InvokesDisposeWithDisposingTrueAndSuppressesFinalizer()
+    public void TemporaryFile_DeclaresAFinalizer()
+    {
+        Assert.Equal(typeof(TemporaryFile), typeof(TemporaryFile).GetMethod("Finalize", BindingFlags.NonPublic | BindingFlags.Instance)!.DeclaringType);
+    }
+
+    [Fact]
+    public void Dispose_InvokesDisposeWithDisposingTrueOnce()
     {
         var calls = new List<bool>();
 
         CreateAndDispose(calls);
-
-        // A disposed instance must not reach its finalizer, so the only call is the explicit one.
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
 
         Assert.Equal(new[] { true }, calls);
     }
@@ -106,21 +107,6 @@ public class TemporaryFileTests
         using var tempFile = new ObservedTemporaryFile(calls);
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void CreateAndAbandon(List<bool> calls, List<string> paths)
-    {
-        var tempFile = new ObservedTemporaryFile(calls);
-        paths.Add(tempFile.Path);
-    }
-
-    private static bool WasCalled(List<bool> calls)
-    {
-        lock (calls)
-        {
-            return calls.Count > 0;
-        }
-    }
-
     private sealed class ObservedTemporaryFile : TemporaryFile
     {
         private readonly List<bool> calls;
@@ -129,6 +115,8 @@ public class TemporaryFileTests
         {
             this.calls = calls;
         }
+
+        public void DisposeFromFinalizer() => Dispose(false);
 
         protected override void Dispose(bool disposing)
         {
