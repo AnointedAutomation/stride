@@ -277,4 +277,25 @@ public class TestScheduler
         var exception = Assert.Throws<InvalidOperationException>(() => microThread.Start(() => Task.CompletedTask));
         Assert.Equal("MicroThread was already started before.", exception.Message);
     }
+
+    [Fact]
+    public void RunOnAMicroThread_ReschedulesItAheadOfOtherPendingMicroThreads()
+    {
+        var scheduler = new Scheduler();
+        var order = new List<string>();
+        MicroThread? target = null;
+
+        scheduler.Add(async () =>
+        {
+            scheduler.Add(() => { order.Add("other"); return Task.CompletedTask; });
+            target = scheduler.Add(() => { order.Add("target"); return Task.CompletedTask; });
+            await target.Run();
+            order.Add("caller-resumed");
+        });
+
+        scheduler.Run();
+
+        Assert.Equal(new[] { "target", "other", "caller-resumed" }, order);
+        Assert.Equal(MicroThreadState.Completed, target!.State);
+    }
 }
