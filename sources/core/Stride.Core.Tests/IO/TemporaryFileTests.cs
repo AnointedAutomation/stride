@@ -68,6 +68,7 @@ public class TemporaryFileTests
 
         try
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllBytes(path, new byte[] { 0 });
 
             tempFile.DisposeFromFinalizer();
