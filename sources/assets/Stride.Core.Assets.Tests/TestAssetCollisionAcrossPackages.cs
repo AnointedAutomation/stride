@@ -1,4 +1,4 @@
-// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
+// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
 using Stride.Core.Assets.Analysis;
@@ -62,10 +62,11 @@ public class TestAssetCollisionAcrossPackages : TestBase
         var message = Assert.Single(log.Messages.OfType<AssetLogMessage>());
         Assert.Equal(LogMessageType.Error, message.Type);
         Assert.Equal(AssetMessageCode.AssetUrlCollisionAcrossPackages, message.MessageCode);
-        Assert.Equal(setup.WindowsItem.Id, message.AssetReference!.Id);
+        Assert.NotNull(message.AssetReference);
+        Assert.Equal(setup.WindowsItem.Id, message.AssetReference.Id);
         Assert.Contains(setup.WindowsItem.FullPath.ToString(), message.Text);
         Assert.Contains(setup.WindowsPackage.FullPath.ToString(), message.Text);
-        Assert.Contains("Capsule", message.Text);
+        Assert.Contains("[Capsule]", message.Text);
         Assert.Contains(setup.GameItem.FullPath.ToString(), message.Text);
         Assert.Contains(setup.GamePackage.FullPath.ToString(), message.Text);
     }
@@ -82,7 +83,9 @@ public class TestAssetCollisionAcrossPackages : TestBase
         var message = Assert.Single(log.Messages.OfType<AssetLogMessage>());
         Assert.Equal(LogMessageType.Error, message.Type);
         Assert.Equal(AssetMessageCode.AssetIdCollisionAcrossPackages, message.MessageCode);
-        Assert.Equal(setup.WindowsItem.Id, message.AssetReference!.Id);
+        Assert.NotNull(message.AssetReference);
+        Assert.Equal(setup.WindowsItem.Id, message.AssetReference.Id);
+        Assert.Contains($"[{setup.WindowsItem.Id}]", message.Text);
         Assert.Contains(setup.WindowsItem.FullPath.ToString(), message.Text);
         Assert.Contains(setup.WindowsPackage.FullPath.ToString(), message.Text);
         Assert.Contains(setup.GameItem.FullPath.ToString(), message.Text);
@@ -99,6 +102,6 @@ public class TestAssetCollisionAcrossPackages : TestBase
         AssetAnalysis.Run(setup.WindowsItem, log, new AssetAnalysisParameters());
 
         Assert.DoesNotContain(log.Messages.OfType<AssetLogMessage>(),
-            x => x.MessageCode is AssetMessageCode.AssetIdCollisionAcrossPackages or AssetMessageCode.AssetUrlCollisionAcrossPackages);
+            x => x.MessageCode == AssetMessageCode.AssetIdCollisionAcrossPackages || x.MessageCode == AssetMessageCode.AssetUrlCollisionAcrossPackages);
     }
 }
