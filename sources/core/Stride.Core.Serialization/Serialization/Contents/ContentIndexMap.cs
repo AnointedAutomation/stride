@@ -106,7 +106,7 @@ public sealed partial class ContentIndexMap : DictionaryStore<string, ObjectId>,
         while (reader.ReadLine() is { } line)
         {
             line = line.Trim();
-            if (line.Length == 0 || line.StartsWith('#'))
+            if (line.Length == 0)
                 continue;
 
             var match = regexEntry.Match(line);
