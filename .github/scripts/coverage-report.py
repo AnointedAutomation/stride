@@ -4,7 +4,7 @@
 Reads the coverage-<lane> artifacts of the run (one Cobertura per lane, see .github/actions/coverage-lane) and,
 for a PR, the run's diff and the artifacts of the base commit's master run (for a push, of its parent's run). Writes into --out:
   result.json  what to post: {"kind": "none" | "code" | "tests" | "push", "comment": markdown,
-               "check": {"title", "summary", "annotations"}}
+               "check": {"title", "summary", "annotations", "conclusion": "neutral" | "failure"}}
   comment.md   the comment of the PR, as in result.json
   summary.md   the step summary of the report job: the comment, and the coverage of every assembly and of each lane
 With --not-updated, writes only comment.md: the PR's comment of an earlier push (--previous), with a note on top that
@@ -43,6 +43,8 @@ NOISE = 50
 MAX_ASSEMBLIES = 12
 # 50 per API call; the check run gets them in several calls
 MAX_ANNOTATIONS = 200
+# Branch coverage of the changed lines under which the check run fails
+CHANGED_BRANCH_THRESHOLD = 80.0
 MARKER = "<!-- coverage-report -->"
 # The note on top of a comment that a push got no report, up to the blank line that ends it
 NOT_UPDATED_MARKER = "<!-- coverage-not-updated -->"
@@ -58,6 +60,8 @@ TEST_PROJECT = re.compile(
     r"^Stride\.ScreenshotComparator")
 # Sources left out of the coverage (as in tests/coverage.runsettings)
 NOT_COVERED_SOURCE = re.compile(r"(^|/)obj/|\.gen\.cs$|Bytecodes/[^/]*\.Level_\w+\.cs$")
+# The branches of a Cobertura <line>: "50% (1/2)" is 1 taken of 2
+BRANCH_COVERAGE = re.compile(r"\((\d+)/(\d+)\)")
 
 
 def repo_path(filename):
@@ -72,11 +76,12 @@ def repo_path(filename):
 
 
 class Lane:
-    """Coverage of one lane: per (assembly, file), line -> covered, the effect cache files it restored, and whether
-    its job had failed by then (None when the artifact doesn't say)."""
+    """Coverage of one lane: per (assembly, file), line -> covered and line -> (taken, total) branches, the effect
+    cache files it restored, and whether its job had failed by then (None when the artifact doesn't say)."""
 
     def __init__(self, path):
         self.files = defaultdict(dict)
+        self.branches = defaultdict(dict)
         self.restored_effects = restored_effects(os.path.dirname(path))
         self.failed = job_failed(os.path.dirname(path))
         assembly = None
@@ -91,9 +96,28 @@ class Lane:
                     for line in element.iter("line"):
                         number = int(line.get("number", "0"))
                         lines[number] = lines.get(number, False) or int(line.get("hits", "0")) > 0
+                        branches = branch_counts(line)
+                        if branches:
+                            keep_larger(self.branches[(assembly, file)], number, branches)
                 element.clear()
             elif event == "end" and element.tag == "package":
                 element.clear()
+
+
+def branch_counts(line):
+    """(taken, total) branches of a Cobertura <line>, or None for a line without branch coverage."""
+    if (line.get("branch") or "").lower() != "true":
+        return None
+    match = BRANCH_COVERAGE.search(line.get("condition-coverage") or "")
+    return (int(match.group(1)), int(match.group(2))) if match else None
+
+
+def keep_larger(branches, number, counts):
+    """Sets a line's branch counts, keeping the pair with the larger taken count when the line appears again (a class
+    lists its lines once per method and once more at its end)."""
+    before = branches.get(number)
+    if before is None or counts[0] > before[0] or (counts[0] == before[0] and counts[1] > before[1]):
+        branches[number] = counts
 
 
 def restored_effects(directory):
@@ -128,14 +152,20 @@ def load(directory):
 
 
 def merge(lanes):
-    """Union of the lanes: per (assembly, file), line -> covered in any lane."""
+    """Union of the lanes: per (assembly, file), line -> covered in any lane, and line -> (taken, total) branches of
+    the lane that covers the most."""
     merged = defaultdict(dict)
+    branches = defaultdict(dict)
     for lane in lanes:
         for key, lines in lane.files.items():
             target = merged[key]
             for number, covered in lines.items():
                 target[number] = target.get(number, False) or covered
-    return merged
+        for key, counts in lane.branches.items():
+            target = branches[key]
+            for number, pair in counts.items():
+                keep_larger(target, number, pair)
+    return merged, branches
 
 
 def totals(merged):
@@ -264,8 +294,8 @@ def changes(current, baseline):
     common = [key for key in current if key in baseline and key not in failed]
     if not common:
         return common, failed, {}, None
-    now = totals(merge(current[key] for key in common))
-    before = totals(merge(baseline[key] for key in common))
+    now = totals(merge(current[key] for key in common)[0])
+    before = totals(merge(baseline[key] for key in common)[0])
     delta = {a: difference(now.get(a, [0, 0]), before.get(a, [0, 0])) for a in set(now) | set(before)}
     return common, failed, delta, difference(*([sum(v[i] for v in t.values()) for i in (0, 1)] for t in (now, before)))
 
@@ -367,7 +397,7 @@ def lane_names(keys):
 def report(args):
     current = load(args.current)
     baseline = load(args.baseline)
-    merged = merge(current.values())
+    merged, merged_branches = merge(current.values())
     total = totals(merged)
     covered_all = sum(v[0] for v in total.values())
     coverable_all = sum(v[1] for v in total.values())
@@ -391,12 +421,17 @@ def report(args):
     # Changed files: product code with coverage, product code no test loaded, or tests
     projects = read_projects(args.projects)
     by_file = defaultdict(dict)
+    branches_of_file = defaultdict(dict)
     assembly_of = defaultdict(set)
     for (assembly, file), lines in merged.items():
         assembly_of[file].add(assembly)
         target = by_file[file]
         for number, covered in lines.items():
             target[number] = target.get(number, False) or covered
+    for (_, file), branches in merged_branches.items():
+        target = branches_of_file[file]
+        for number, counts in branches.items():
+            keep_larger(target, number, counts)
     measured_assemblies = set(total)
     added = read_diff(args.diff)
     changed_assemblies = set()
@@ -425,24 +460,43 @@ def report(args):
 
     # Changed lines: covered, or ranges not covered, per file
     covered_changed = coverable_changed = 0
+    covered_branches = total_branches = 0
     uncovered_files = 0
-    annotations = []
+    range_annotations = []
+    branch_annotations = []
     for file, numbers in changed_lines.items():
         lines = by_file[file]
+        branches = branches_of_file[file]
         coverable = sorted(n for n in numbers if n in lines)
         uncovered = [n for n in coverable if not lines[n]]
+        no_test = set(uncovered)
         coverable_changed += len(coverable)
         covered_changed += len(coverable) - len(uncovered)
+        for number in sorted(numbers):
+            counts = branches.get(number)
+            if counts is None:
+                continue
+            covered_branches += counts[0]
+            total_branches += counts[1]
+            # A line no test runs gets the range warning, which says more than its branches
+            if counts[0] < counts[1] and number not in no_test:
+                branch_annotations.append({
+                    "path": file, "start_line": number, "end_line": number, "annotation_level": "warning",
+                    "title": "Branch not covered",
+                    "message": f"{counts[1] - counts[0]} of {counts[1]} branches not taken by any test.",
+                })
         if not uncovered:
             continue
         uncovered_files += 1
         for first, last in ranges(uncovered, sorted(lines)):
             where = f"Line {first}" if first == last else f"Lines {first}-{last}"
-            annotations.append({
+            range_annotations.append({
                 "path": file, "start_line": first, "end_line": last, "annotation_level": "warning",
                 "title": "Not covered by tests",
                 "message": f"{where}: no test of the Windows lanes that ran ({ran}) runs them.",
             })
+    # Ranges first: MAX_ANNOTATIONS keeps the first ones, and a range says more than a branch of a covered line
+    annotations = range_annotations + branch_annotations
     annotation_count = len(annotations)
     annotations = annotations[:MAX_ANNOTATIONS]
 
@@ -467,6 +521,12 @@ def report(args):
         lines.append(head)
     elif changed_assemblies:
         lines.append("**Coverage of changed lines:** no coverable line changed")
+    if coverable_changed or changed_assemblies:
+        if total_branches:
+            lines.append(f"**Branch coverage of changed lines: {painted_percent(covered_branches, total_branches)} "
+                         f"({covered_branches} of {total_branches} branches)**")
+        else:
+            lines.append("Branch coverage of changed lines: no branch in the changed lines")
     if listed:
         shown = [assembly_text(a) for a in listed[:MAX_ASSEMBLIES]]
         if len(listed) > MAX_ASSEMBLIES:
@@ -493,6 +553,9 @@ def report(args):
 
     title = (f"{percent(covered_changed, coverable_changed)} of changed lines covered" if coverable_changed
              else "No coverable line changed")
+    failing = total_branches > 0 and 100 * covered_branches / total_branches < CHANGED_BRANCH_THRESHOLD
+    if failing:
+        title = f"Changed branches under {CHANGED_BRANCH_THRESHOLD:.0f}%: {title}"
     check_summary = "\n\n".join(lines)
     if annotation_count > MAX_ANNOTATIONS:
         check_summary += f"\n\nThe first {MAX_ANNOTATIONS} of {annotation_count} warnings are shown."
@@ -501,7 +564,8 @@ def report(args):
     summary += lane_table(current, baseline, failed)
     kind = "code" if changed_lines or changed_assemblies or not_loaded else "tests"
     return {"kind": kind, "comment": comment,
-            "check": {"title": title, "summary": check_summary, "annotations": annotations}}, summary
+            "check": {"title": title, "summary": check_summary, "annotations": annotations,
+                      "conclusion": "failure" if failing else "neutral"}}, summary
 
 
 def main():
