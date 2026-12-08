@@ -80,6 +80,17 @@ public class Outer
 }
 """
 
+OUTSIDE = """namespace T.Tests;
+
+public class OutsideTests
+{
+    [Fact]
+    public void Passes()
+    {
+    }
+}
+"""
+
 IN_B = """namespace B.Tests;
 
 public class IgnoredTests
@@ -153,9 +164,11 @@ class FlakyGateTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = pathlib.Path(directory.name)
-        self.write("sources/Stride.Tests.Simple.Linux.slnf", slnf(["core/A.Tests/A.Tests.csproj"]))
+        self.write("sources/Stride.Tests.Simple.Linux.slnf",
+                   slnf(["sources/core/A.Tests/A.Tests.csproj", "tests/enduser/T.Tests/T.Tests.csproj"]))
         self.write("sources/core/A.Tests/A.Tests.csproj", "<Project />\n")
         self.write("sources/core/B.Tests/B.Tests.csproj", "<Project />\n")
+        self.write("tests/enduser/T.Tests/T.Tests.csproj", "<Project />\n")
         self.git("init", "-q", "-b", "main")
         self.git("config", "user.email", "flaky-gate@example.com")
         self.git("config", "user.name", "Flaky Gate")
@@ -232,6 +245,20 @@ class FlakyGateTests(unittest.TestCase):
         self.write("sources/core/A.Tests/RealTests.cs", BLOCK_COMMENT)
         self.commit("add a test class with a decoy in a block comment")
         self.assertEqual(self.plan(base), [entry(["A.Tests.RealTests"])])
+
+    def test_test_file_in_a_lane_project_outside_sources(self):
+        base = self.commit("base")
+        self.write("tests/enduser/T.Tests/OutsideTests.cs", OUTSIDE)
+        self.commit("add a test class in a lane project outside sources")
+        self.assertEqual(self.plan(base),
+                         [entry(["T.Tests.OutsideTests"], "tests/enduser/T.Tests/T.Tests.csproj")])
+
+    def test_filter_expression_fails_when_project_is_not_in_the_plan(self):
+        self.write("plan.json", json.dumps([entry(["A.Tests.AddedTests"])]))
+        result = subprocess.run([sys.executable, str(SCRIPT), "filter", "--plan", "plan.json",
+                                 "--project", "sources/core/Missing.Tests/Missing.Tests.csproj"],
+                                cwd=self.root, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
 
     def test_filter_expression_of_two_classes(self):
         self.write("plan.json", json.dumps([entry(["A.Tests.AddedTests", "A.Tests.Outer+Inner"])]))

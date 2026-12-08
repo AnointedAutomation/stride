@@ -1,6 +1,5 @@
 # Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 # Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
-#!/usr/bin/env python3
 """Plan and filter the test classes a pull request changes, for flaky-gate.yml.
 
 plan: the test classes the PR adds or changes in the projects of the Simple Linux lane, which are the ones the gate
@@ -35,15 +34,9 @@ def lane_projects():
     """The repo paths of the projects of the Simple Linux lane."""
     with open(SLNF, encoding="utf-8-sig") as file:
         entries = json.load(file)["solution"]["projects"]
-    projects = set()
-    for entry in entries:
-        path = posixpath.normpath(entry.replace("\\", "/"))
-        # An entry is relative to the repo root, where the solution it lists sits; one written relative to the
-        # solution filter's own folder still resolves.
-        if not path.startswith("sources/"):
-            path = posixpath.normpath(posixpath.join("sources", path))
-        projects.add(path)
-    return projects
+    # Each entry is relative to the solution it lists (sources/../Stride.slnx, i.e. the repo root), so a path
+    # outside sources/ (for example tests/enduser/...) is kept as written.
+    return {posixpath.normpath(entry.replace("\\", "/")) for entry in entries}
 
 
 def project_of(path, projects):
@@ -180,12 +173,14 @@ def plan(base, head, out):
 
 
 def filter_expression(plan_path, project):
-    """The dotnet test --filter expression of one project of a plan, empty when the plan has no test class there.
+    """The dotnet test --filter expression of one project of a plan; fails when the project is not in the plan.
     Each name ends with a dot so that FooTests doesn't also select FooTestsExtra."""
     with open(plan_path, encoding="utf-8") as file:
         projects = json.load(file)
     entry = next((entry for entry in projects if entry["project"] == project), None)
-    return "|".join(f"FullyQualifiedName~{name}." for name in entry["classes"]) if entry else ""
+    if entry is None:
+        raise SystemExit(f"flaky-gate: project not in the plan: {project}")
+    return "|".join(f"FullyQualifiedName~{name}." for name in entry["classes"])
 
 
 def main():
