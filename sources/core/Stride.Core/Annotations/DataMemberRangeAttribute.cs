@@ -11,6 +11,11 @@ namespace Stride.Core.Annotations;
 public class DataMemberRangeAttribute : Attribute
 {
     /// <summary>
+    /// The most decimal places <see cref="Math.Round(double, int)"/> accepts for a double.
+    /// </summary>
+    public const int MaxDecimalPlaces = 15;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="DataMemberRangeAttribute" /> class.
     /// </summary>
     /// <param name="min">The minimum.</param>
@@ -23,7 +28,8 @@ public class DataMemberRangeAttribute : Attribute
     public DataMemberRangeAttribute(double min, int decimals)
     {
         if (double.IsNaN(min)) throw new ArgumentOutOfRangeException(nameof(min));
-        if (decimals < 0) throw new ArgumentException("The decimalPlaces should be greater or equal to zero.", nameof(decimals));
+        if (decimals < 0 || decimals > MaxDecimalPlaces)
+            throw new ArgumentOutOfRangeException(nameof(decimals), decimals, $"DataMemberRange: decimalPlaces must be between 0 and {MaxDecimalPlaces}. For a minimum and a maximum, write [DataMemberRange(minimum: x, maximum: y)]; for decimal places, write [DataMemberRange(minimum: x, decimalPlaces: y)].");
         Minimum = min;
         DecimalPlaces = decimals;
     }
@@ -47,8 +53,8 @@ public class DataMemberRangeAttribute : Attribute
         if (double.IsNaN(smallStep) == false && double.IsNaN(largeStep) == false && smallStep > largeStep)
             throw new ArgumentException("The smallStep should be lesser or equal to the largeStep.", nameof(smallStep));
 
-        if (decimalPlaces < -1)
-            throw new ArgumentException("The decimalPlaces should be greater or equal to zero.", nameof(decimalPlaces));
+        if (decimalPlaces < -1 || decimalPlaces > MaxDecimalPlaces)
+            throw new ArgumentOutOfRangeException(nameof(decimalPlaces), decimalPlaces, $"DataMemberRange: decimalPlaces must be between 0 and {MaxDecimalPlaces}, or -1 to leave it unset. Use [DataMemberRange(minimum: x, decimalPlaces: y)].");
         
         DecimalPlaces = decimalPlaces == -1 ? null : decimalPlaces;
         Minimum = double.IsNaN(minimum) ? null : minimum;
