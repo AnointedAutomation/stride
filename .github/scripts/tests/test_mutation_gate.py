@@ -196,6 +196,18 @@ class CheckTest(unittest.TestCase):
                 capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_missing_plan_file_fails_fast(self):
+        with tempfile.TemporaryDirectory() as directory:
+            write_report(directory, {
+                "lib/Widget/Widget.cs": {"mutants": [mutant("Killed", 1, "Arithmetic", "1 + 1")]},
+            })
+            missing = os.path.join(directory, "does-not-exist.json")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "check", "--report-dir", directory, "--plan", missing],
+                capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("does-not-exist.json", result.stderr)
+
     def test_malformed_report_fails_fast(self):
         with tempfile.TemporaryDirectory() as directory:
             with open(os.path.join(directory, "mutation-report.json"), "w", encoding="utf-8") as file:

@@ -209,8 +209,8 @@ def check(args):
         planned = json.load(file)
     if planned and not reports:
         raise SystemExit(
-                f"mutation-gate: the plan has {len(planned)} project(s) to mutate but no mutation-report.json "
-                f"was found under {args.report_dir}; Stryker produced no report")
+            f"mutation-gate: the plan has {len(planned)} project(s) to mutate but no mutation-report.json "
+            f"was found under {args.report_dir}; Stryker produced no report")
     mutants = failing_mutants(reports)
     for mutant in mutants:
         print(describe(mutant))
