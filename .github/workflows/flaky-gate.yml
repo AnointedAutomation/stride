@@ -1,0 +1,83 @@
+# Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
+# Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
+
+name: Flaky Gate
+
+# Runs every test class the PR adds or changes in the Simple Linux lane 20 times, and fails at the first failing run.
+# The other lanes need a GPU or Windows, so they are out of scope.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'sources/**/*.cs'
+      - 'tests/**/*.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  Flaky-Gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: true
+      - uses: ./.github/actions/lfs-pull
+      - uses: ./.github/actions/unpublished-packages
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Test the gate script
+        run: python3 -m unittest discover -s .github/scripts/tests -p 'test_flaky_gate.py'
+      - name: Plan the changed test classes
+        id: plan
+        run: |
+          python3 .github/scripts/flaky-gate.py plan \
+            --base "${{ github.event.pull_request.base.sha }}" \
+            --head "${{ github.event.pull_request.head.sha }}" \
+            --out plan.json
+          classes=$(python3 -c 'import json; print(sum(len(p["classes"]) for p in json.load(open("plan.json"))))')
+          if [ "$classes" = 0 ]; then
+            echo "No changed test class in the Simple Linux lane." >> "$GITHUB_STEP_SUMMARY"
+            echo "work=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "work=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run each changed test class 20 times
+        if: steps.plan.outputs.work == 'true'
+        run: |
+          projects=$(python3 -c 'import json; print("\n".join(p["project"] for p in json.load(open("plan.json"))))')
+          for project in $projects; do
+            echo "::group::Build $project"
+            dotnet build "$project" \
+              -p:StrideTestRuntimeIdentifier=linux-x64 \
+              -p:StrideSkipAutoPack=true \
+              -p:Configuration=Debug \
+              -p:StridePlatforms=Linux \
+              -p:StrideGraphicsApis=Vulkan \
+              -v:m
+            echo "::endgroup::"
+            filter=$(python3 .github/scripts/flaky-gate.py filter --plan plan.json --project "$project")
+            for i in $(seq 1 20); do
+              echo "=== $project: run $i of 20 ==="
+              if ! dotnet test "$project" --no-build \
+                  -p:Configuration=Debug \
+                  --filter "$filter" \
+                  --logger "trx;LogFilePrefix=run-$i" \
+                  --results-directory "$RUNNER_TEMP/flaky"; then
+                echo "::error::Run $i of 20 failed for $project"
+                exit 1
+              fi
+            done
+            echo "$project: 20 of 20 runs passed" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flaky-trx
+          path: ${{ runner.temp }}/flaky
+          if-no-files-found: ignore
