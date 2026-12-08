@@ -231,37 +231,42 @@ public class TestUDirectory
         Assert.Equal(expected, new UDirectory(path).GetDirectoryName());
     }
 
-    [SkippableFact]
+    [Fact]
     public void GetParent_ReturnsParentDirectory()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "Drive letter paths require Windows");
-        var dir = new UDirectory("c:/a/b");
-        Assert.Equal("c:/a", dir.GetParent().FullPath);
-
-        dir = new UDirectory("/a/b");
+        var dir = new UDirectory("/a/b");
         Assert.Equal("/a", dir.GetParent().FullPath);
 
         dir = new UDirectory("a/b");
         Assert.Equal("a", dir.GetParent().FullPath);
-
-        dir = new UDirectory("c:/");
-        Assert.Equal("c:/", dir.GetParent().FullPath); // Root returns itself
 
         dir = new UDirectory("/");
         Assert.Equal("/", dir.GetParent().FullPath); // Root returns itself
 
         dir = new UDirectory("a");
         Assert.Equal("", dir.GetParent().FullPath); // No parent
+
+        if (OperatingSystem.IsWindows())
+        {
+            dir = new UDirectory("c:/a/b");
+            Assert.Equal("c:/a", dir.GetParent().FullPath);
+
+            dir = new UDirectory("c:/");
+            Assert.Equal("c:/", dir.GetParent().FullPath); // Root returns itself
+        }
     }
 
-    [SkippableFact]
+    [Fact]
     public void IsAbsolute_ChecksPathCorrectly()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "Drive letter paths require Windows");
         Assert.True(new UDirectory("/a/b/c").IsAbsolute);
-        Assert.True(new UDirectory("C:/a/b").IsAbsolute);
         Assert.False(new UDirectory("a/b/c").IsAbsolute);
         Assert.False(new UDirectory("../a").IsAbsolute);
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.True(new UDirectory("C:/a/b").IsAbsolute);
+        }
     }
 
     [Fact]
