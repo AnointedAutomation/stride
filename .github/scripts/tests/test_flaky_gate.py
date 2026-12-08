@@ -191,6 +191,17 @@ class FlakyGateTests(unittest.TestCase):
         return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.root, check=True, capture_output=True,
                               text=True)
 
+    def run_script_fails(self, *args):
+        """Runs the script and returns the result of a run that must fail."""
+        return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.root, capture_output=True, text=True)
+
+    def write_trx(self, name, outcomes):
+        """A trx of the results a run recorded, one per outcome, in the namespace the test logger writes."""
+        rows = "\n".join(f'    <UnitTestResult outcome="{outcome}" />' for outcome in outcomes)
+        self.write(name, '<?xml version="1.0" encoding="utf-8"?>\n'
+                         '<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">\n'
+                         f"  <Results>\n{rows}\n  </Results>\n</TestRun>\n")
+
     def plan(self, base):
         head = self.git("rev-parse", "HEAD").strip()
         self.run_script("plan", "--base", base, "--head", head, "--out", "plan.json")
@@ -265,6 +276,28 @@ class FlakyGateTests(unittest.TestCase):
         result = self.run_script("filter", "--plan", "plan.json", "--project", A_PROJECT)
         self.assertEqual(result.stdout,
                          "FullyQualifiedName~A.Tests.AddedTests.|FullyQualifiedName~A.Tests.Outer+Inner.\n")
+
+    def test_count_reports_the_tests_of_the_trx(self):
+        self.write_trx("results/run-1.trx", ["Passed", "Passed", "Failed"])
+        result = self.run_script("count", "--results", "results", "--prefix", "run-1")
+        self.assertEqual(result.stdout, "3\n")
+
+    def test_count_ignores_the_trx_of_another_run(self):
+        self.write_trx("results/run-1.trx", ["Passed", "Passed"])
+        self.write_trx("results/run-10.trx", ["Passed"])
+        result = self.run_script("count", "--results", "results", "--prefix", "run-1")
+        self.assertEqual(result.stdout, "2\n")
+
+    def test_count_fails_when_the_filter_selected_no_test(self):
+        self.write_trx("results/run-1.trx", [])
+        result = self.run_script_fails("count", "--results", "results", "--prefix", "run-1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("selected no test", result.stderr)
+
+    def test_count_fails_when_the_run_wrote_no_trx(self):
+        result = self.run_script_fails("count", "--results", "missing", "--prefix", "run-1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no trx", result.stderr)
 
 
 if __name__ == "__main__":

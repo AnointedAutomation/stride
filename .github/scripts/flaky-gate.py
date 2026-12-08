@@ -7,6 +7,9 @@ runs 20 times:
   python3 .github/scripts/flaky-gate.py plan --base <sha> --head <sha> --out plan.json
 filter: the dotnet test --filter expression of one project of a plan:
   python3 .github/scripts/flaky-gate.py filter --plan plan.json --project <csproj>
+count: the number of tests the run wrote to its trx, and a failure when it wrote none, because a --filter that
+selects no test still exits 0:
+  python3 .github/scripts/flaky-gate.py count --results <dir> --prefix run-1
 Standard library only.
 """
 
@@ -16,6 +19,7 @@ import os
 import posixpath
 import re
 import subprocess
+from xml.etree import ElementTree
 
 SLNF = "sources/Stride.Tests.Simple.Linux.slnf"
 
@@ -183,6 +187,25 @@ def filter_expression(plan_path, project):
     return "|".join(f"FullyQualifiedName~{name}." for name in entry["classes"])
 
 
+def count(results, prefix):
+    """Prints the number of tests the run recorded in its trx; fails when the run recorded none."""
+    # The logger names its file after the prefix, and adds a suffix when it writes a second file to the folder.
+    names = os.listdir(results) if os.path.isdir(results) else []
+    trx_files = [os.path.join(results, name) for name in names
+                 if re.fullmatch(re.escape(prefix) + r"(?:[_-].*)?\.trx", name)]
+    if not trx_files:
+        raise SystemExit(f"flaky-gate: no trx of {prefix} in {results}")
+    trx = max(trx_files, key=os.path.getmtime)
+    try:
+        root = ElementTree.parse(trx).getroot()
+    except ElementTree.ParseError as error:
+        raise SystemExit(f"flaky-gate: cannot read {trx}: {error}")
+    executed = [element for element in root.iter() if element.tag.rsplit("}", 1)[-1] == "UnitTestResult"]
+    if not executed:
+        raise SystemExit(f"flaky-gate: the filter selected no test in {trx}")
+    print(len(executed))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -193,11 +216,16 @@ def main():
     filter_command = commands.add_parser("filter", help="the dotnet test --filter expression of one project")
     filter_command.add_argument("--plan", required=True)
     filter_command.add_argument("--project", required=True)
+    count_command = commands.add_parser("count", help="the number of tests a run recorded")
+    count_command.add_argument("--results", required=True)
+    count_command.add_argument("--prefix", required=True)
     args = parser.parse_args()
     if args.command == "plan":
         plan(args.base, args.head, args.out)
-    else:
+    elif args.command == "filter":
         print(filter_expression(args.plan, args.project))
+    else:
+        count(args.results, args.prefix)
 
 
 if __name__ == "__main__":

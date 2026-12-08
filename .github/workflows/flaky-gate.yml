@@ -16,6 +16,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: flaky-gate-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   Flaky-Gate:
     runs-on: ubuntu-24.04
@@ -61,16 +65,21 @@ jobs:
               -v:m
             echo "::endgroup::"
             filter=$(python3 .github/scripts/flaky-gate.py filter --plan plan.json --project "$project")
+            results="$RUNNER_TEMP/flaky/$(basename "$project" .csproj)"
             for i in $(seq 1 20); do
               echo "=== $project: run $i of 20 ==="
               if ! dotnet test "$project" --no-build \
                   -p:Configuration=Debug \
                   --filter "$filter" \
                   --logger "trx;LogFilePrefix=run-$i" \
-                  --results-directory "$RUNNER_TEMP/flaky"; then
+                  --results-directory "$results" \
+                  --blame-hang-timeout 5m \
+                  --blame-hang-dump-type full; then
                 echo "::error::Run $i of 20 failed for $project"
                 exit 1
               fi
+              # A --filter that selects no test still exits 0, so read the trx instead of the exit code.
+              python3 .github/scripts/flaky-gate.py count --results "$results" --prefix "run-$i"
             done
             echo "$project: 20 of 20 runs passed" >> "$GITHUB_STEP_SUMMARY"
           done
