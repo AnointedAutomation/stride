@@ -102,6 +102,40 @@ public class DeletedTests
 }
 """
 
+COMMENTED = """namespace A.Tests;
+
+// class CommentedTests { [Fact] public void Passes() { } }
+public class RealTests
+{
+    private const string Example = "public class StringTests { }";
+
+    [Fact]
+    public void Passes()
+    {
+    }
+}
+"""
+
+BLOCK_COMMENT = """namespace A.Tests;
+
+/*
+class BlockTests
+{
+    [Fact]
+    public void Passes()
+    {
+    }
+}
+*/
+public class RealTests
+{
+    [Fact]
+    public void Passes()
+    {
+    }
+}
+"""
+
 
 def slnf(projects):
     """A solution filter whose project entries use the backslashes a JSON string escapes."""
@@ -186,6 +220,18 @@ class FlakyGateTests(unittest.TestCase):
         (self.root / "sources/core/A.Tests/DeletedTests.cs").unlink()
         self.commit("delete the test class")
         self.assertEqual(self.plan(base), [])
+
+    def test_class_name_in_a_comment_is_not_planned(self):
+        base = self.commit("base")
+        self.write("sources/core/A.Tests/RealTests.cs", COMMENTED)
+        self.commit("add a test class with decoys in a comment and a string")
+        self.assertEqual(self.plan(base), [entry(["A.Tests.RealTests"])])
+
+    def test_block_comment_hides_a_class(self):
+        base = self.commit("base")
+        self.write("sources/core/A.Tests/RealTests.cs", BLOCK_COMMENT)
+        self.commit("add a test class with a decoy in a block comment")
+        self.assertEqual(self.plan(base), [entry(["A.Tests.RealTests"])])
 
     def test_filter_expression_of_two_classes(self):
         self.write("plan.json", json.dumps([entry(["A.Tests.AddedTests", "A.Tests.Outer+Inner"])]))
