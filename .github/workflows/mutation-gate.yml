@@ -1,0 +1,70 @@
+# Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
+# Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
+
+name: Mutation Gate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths: ['sources/**/*.cs']
+
+permissions:
+  contents: read
+
+jobs:
+  Mutation-Gate:
+    name: Mutation-Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: true
+      - uses: ./.github/actions/lfs-pull
+      - uses: ./.github/actions/unpublished-packages
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Install Stryker
+        run: dotnet tool install --global dotnet-stryker --version 5.2.0
+      - name: Plan
+        id: plan
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 .github/scripts/mutation-gate.py plan --base "$PR_BASE" --head "$PR_HEAD" --out plan.json
+          if [ "$(python3 -c 'import json; print(len(json.load(open("plan.json"))))')" = "0" ]; then
+            echo "No production change in the mapped projects." >> "$GITHUB_STEP_SUMMARY"
+            echo "empty=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Mutate
+        if: steps.plan.outputs.empty != 'true'
+        env:
+          StridePlatforms: Linux
+          StrideGraphicsApis: Vulkan
+          StrideSkipAutoPack: 'true'
+          StrideTestRuntimeIdentifier: linux-x64
+        run: |
+          python3 -c 'import json, os; [print("\t".join([os.path.dirname(e["tests"]), os.path.basename(e["project"]), os.path.basename(e["tests"]), "|".join(e["mutate"])])) for e in json.load(open("plan.json"))]' > plan.tsv
+          index=0
+          while IFS=$'\t' read -r directory project tests mutate; do
+            patterns=()
+            IFS='|' read -r -a patterns <<< "$mutate"
+            arguments=()
+            for pattern in "${patterns[@]}"; do arguments+=(--mutate "$pattern"); done
+            (cd "$directory" && dotnet stryker --project "$project" --test-project "$tests" \
+              --reporter json --reporter cleartext --output "${{ runner.temp }}/stryker/$index" \
+              --concurrency 4 "${arguments[@]}")
+            index=$((index + 1))
+          done < plan.tsv
+      - name: Check
+        if: steps.plan.outputs.empty != 'true'
+        run: python3 .github/scripts/mutation-gate.py check --report-dir "${{ runner.temp }}/stryker"
+      - name: Upload mutation reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-reports
+          path: ${{ runner.temp }}/stryker

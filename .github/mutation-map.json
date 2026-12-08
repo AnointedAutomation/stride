@@ -1,0 +1,13 @@
+{
+  "sources/core/Stride.Core/": { "project": "sources/core/Stride.Core/Stride.Core.csproj", "tests": "sources/core/Stride.Core.Tests/Stride.Core.Tests.csproj" },
+  "sources/core/Stride.Core.IO/": { "project": "sources/core/Stride.Core.IO/Stride.Core.IO.csproj", "tests": "sources/core/Stride.Core.Tests/Stride.Core.Tests.csproj" },
+  "sources/core/Stride.Core.MicroThreading/": { "project": "sources/core/Stride.Core.MicroThreading/Stride.Core.MicroThreading.csproj", "tests": "sources/core/Stride.Core.Tests/Stride.Core.Tests.csproj" },
+  "sources/core/Stride.Core.Reflection/": { "project": "sources/core/Stride.Core.Reflection/Stride.Core.Reflection.csproj", "tests": "sources/core/Stride.Core.Tests/Stride.Core.Tests.csproj" },
+  "sources/core/Stride.Core.Serialization/": { "project": "sources/core/Stride.Core.Serialization/Stride.Core.Serialization.csproj", "tests": "sources/core/Stride.Core.Tests/Stride.Core.Tests.csproj" },
+  "sources/core/Stride.Core.Design/": { "project": "sources/core/Stride.Core.Design/Stride.Core.Design.csproj", "tests": "sources/core/Stride.Core.Design.Tests/Stride.Core.Design.Tests.csproj" },
+  "sources/core/Stride.Core.Mathematics/": { "project": "sources/core/Stride.Core.Mathematics/Stride.Core.Mathematics.csproj", "tests": "sources/core/Stride.Core.Mathematics.Tests/Stride.Core.Mathematics.Tests.csproj" },
+  "sources/core/Stride.Core.Yaml/": { "project": "sources/core/Stride.Core.Yaml/Stride.Core.Yaml.csproj", "tests": "sources/core/Stride.Core.Yaml.Tests/Stride.Core.Yaml.Tests.csproj" },
+  "sources/assets/Stride.Core.Assets/": { "project": "sources/assets/Stride.Core.Assets/Stride.Core.Assets.csproj", "tests": "sources/assets/Stride.Core.Assets.Tests/Stride.Core.Assets.Tests.csproj" },
+  "sources/presentation/Stride.Core.Quantum/": { "project": "sources/presentation/Stride.Core.Quantum/Stride.Core.Quantum.csproj", "tests": "sources/presentation/Stride.Core.Quantum.Tests/Stride.Core.Quantum.Tests.csproj" },
+  "sources/buildengine/Stride.Core.BuildEngine.Common/": { "project": "sources/buildengine/Stride.Core.BuildEngine.Common/Stride.Core.BuildEngine.Common.csproj", "tests": "sources/buildengine/Stride.Core.BuildEngine.Tests/Stride.Core.BuildEngine.Tests.csproj" }
+}
