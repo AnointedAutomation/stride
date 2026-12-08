@@ -4,7 +4,7 @@
 Reads the coverage-<lane> artifacts of the run (one Cobertura per lane, see .github/actions/coverage-lane) and,
 for a PR, the run's diff and the artifacts of the base commit's master run (for a push, of its parent's run). Writes into --out:
   result.json  what to post: {"kind": "none" | "code" | "tests" | "push", "comment": markdown,
-               "check": {"title", "summary", "annotations"}}
+               "check": {"title", "summary", "annotations", "conclusion": "neutral" | "failure"}}
   comment.md   the comment of the PR, as in result.json
   summary.md   the step summary of the report job: the comment, and the coverage of every assembly and of each lane
 With --not-updated, writes only comment.md: the PR's comment of an earlier push (--previous), with a note on top that
