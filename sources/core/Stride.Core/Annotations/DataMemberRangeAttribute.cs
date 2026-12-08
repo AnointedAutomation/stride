@@ -29,7 +29,7 @@ public class DataMemberRangeAttribute : Attribute
     {
         if (double.IsNaN(min)) throw new ArgumentOutOfRangeException(nameof(min));
         if (decimals < 0 || decimals > MaxDecimalPlaces)
-            throw new ArgumentOutOfRangeException(nameof(decimals), decimals, $"DataMemberRange: decimalPlaces must be between 0 and {MaxDecimalPlaces}. Use [DataMemberRange(minimum: x, decimalPlaces: y)] with y in that range.");
+            throw new ArgumentOutOfRangeException(nameof(decimals), decimals, $"DataMemberRange: decimalPlaces must be between 0 and {MaxDecimalPlaces}. For a minimum and a maximum, write [DataMemberRange(minimum: x, maximum: y)]; for decimal places, write [DataMemberRange(minimum: x, decimalPlaces: y)].");
         Minimum = min;
         DecimalPlaces = decimals;
     }
