@@ -204,11 +204,11 @@ def plan(args):
 
 def check(args):
     reports = find_reports(args.report_dir)
-    if args.plan and os.path.exists(args.plan):
-        with open(args.plan, encoding="utf-8") as file:
-            planned = json.load(file)
-        if planned and not reports:
-            raise SystemExit(
+    # Open the plan unconditionally: a missing plan is a setup error, not a reason to skip the guard.
+    with open(args.plan, encoding="utf-8") as file:
+        planned = json.load(file)
+    if planned and not reports:
+        raise SystemExit(
                 f"mutation-gate: the plan has {len(planned)} project(s) to mutate but no mutation-report.json "
                 f"was found under {args.report_dir}; Stryker produced no report")
     mutants = failing_mutants(reports)
@@ -234,7 +234,7 @@ def main(argv=None):
     check_parser = commands.add_parser("check", help="fail on the mutants no test killed")
     check_parser.add_argument("--report-dir", required=True, help="directory holding the Stryker JSON reports")
     check_parser.add_argument("--plan", default="plan.json",
-                              help="the plan JSON, to fail when it is non-empty but produced no report (default plan.json if present)")
+                              help="the plan JSON, to fail when it is non-empty but produced no report (default plan.json)")
     check_parser.set_defaults(run=check)
     args = parser.parse_args(argv)
     return args.run(args)

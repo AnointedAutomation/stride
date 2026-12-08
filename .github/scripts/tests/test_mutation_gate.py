@@ -137,8 +137,11 @@ class CheckTest(unittest.TestCase):
                     mutant("Ignored", 6, "Arithmetic", "-"),
                 ]},
             })
+            plan = os.path.join(directory, "plan.json")
+            with open(plan, "w", encoding="utf-8") as file:
+                json.dump([], file)
             result = subprocess.run(
-                [sys.executable, str(SCRIPT), "check", "--report-dir", directory],
+                [sys.executable, str(SCRIPT), "check", "--report-dir", directory, "--plan", plan],
                 capture_output=True, text=True)
             self.assertEqual(result.returncode, 1)
             self.assertEqual(result.stdout.splitlines(), [
@@ -158,8 +161,11 @@ class CheckTest(unittest.TestCase):
                     mutant("Timeout", 2, "Block", "{}"),
                 ]},
             })
+            plan = os.path.join(directory, "plan.json")
+            with open(plan, "w", encoding="utf-8") as file:
+                json.dump([], file)
             result = subprocess.run(
-                [sys.executable, str(SCRIPT), "check", "--report-dir", directory],
+                [sys.executable, str(SCRIPT), "check", "--report-dir", directory, "--plan", plan],
                 capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout, "")
@@ -194,8 +200,11 @@ class CheckTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with open(os.path.join(directory, "mutation-report.json"), "w", encoding="utf-8") as file:
                 json.dump({"schemaVersion": "1"}, file)  # no "files" key
+            plan = os.path.join(directory, "plan.json")
+            with open(plan, "w", encoding="utf-8") as file:
+                json.dump([], file)
             result = subprocess.run(
-                [sys.executable, str(SCRIPT), "check", "--report-dir", directory],
+                [sys.executable, str(SCRIPT), "check", "--report-dir", directory, "--plan", plan],
                 capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("malformed", result.stderr)
