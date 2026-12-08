@@ -1,6 +1,7 @@
 // Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
+using System.Runtime.CompilerServices;
 using Stride.Core.IO;
 using Xunit;
 
@@ -58,13 +59,67 @@ public class TemporaryFileTests
     }
 
     [Fact]
-    public void Finalizer_DeletesFile()
+    public void DisposeWithDisposingFalse_KeepsTheFile()
     {
-        // NOTE: This test is inherently non-deterministic because finalizers
-        // are not guaranteed to run immediately or at all. Removing this test
-        // as it's testing implementation details of GC which we cannot rely on.
-        // The important behavior (file cleanup on Dispose) is already tested.
+        var calls = new List<bool>();
+        var tempFile = new ObservedTemporaryFile(calls);
+        var path = tempFile.Path;
 
-        // Skip this test - finalizer behavior is not deterministic
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, new byte[] { 0 });
+
+            tempFile.DisposeFromFinalizer();
+
+            // The finalizer path runs with disposing: false, so it does not delete the file.
+            Assert.Equal(new[] { false }, calls);
+            Assert.True(File.Exists(path));
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Dispose_InvokesDisposeWithDisposingTrueOnce()
+    {
+        var calls = new List<bool>();
+
+        CreateAndDispose(calls);
+
+        Assert.Equal(new[] { true }, calls);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void CreateAndDispose(List<bool> calls)
+    {
+        using var tempFile = new ObservedTemporaryFile(calls);
+    }
+
+    private sealed class ObservedTemporaryFile : TemporaryFile
+    {
+        private readonly List<bool> calls;
+
+        public ObservedTemporaryFile(List<bool> calls)
+        {
+            this.calls = calls;
+        }
+
+        public void DisposeFromFinalizer() => Dispose(false);
+
+        protected override void Dispose(bool disposing)
+        {
+            lock (calls)
+            {
+                calls.Add(disposing);
+            }
+
+            base.Dispose(disposing);
+        }
     }
 }
