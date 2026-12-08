@@ -81,23 +81,28 @@ def ranges(numbers):
 
 def head_text(head, path, root):
     """The head version of a repo file, as text."""
+    # utf-8-sig: Stryker parses the file without its byte order mark, so the mark must not shift the offsets
     result = subprocess.run(
         ["git", "show", f"{head}:{path}"],
-        cwd=root, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        cwd=root, check=True, capture_output=True, text=True, encoding="utf-8-sig", errors="replace")
     return result.stdout
 
 
 def line_starts(text):
-    """0-based character offset where each line begins; index i is the start of line i + 1."""
+    """0-based UTF-16 offset where each line begins, and the length of text in UTF-16 code units.
+
+    Index i is the start of line i + 1. Roslyn counts UTF-16 code units, so a character outside the BMP takes two."""
     starts = [0]
-    for index, character in enumerate(text):
+    offset = 0
+    for character in text:
+        offset += 2 if ord(character) > 0xFFFF else 1
         if character == "\n":
-            starts.append(index + 1)
-    return starts
+            starts.append(offset)
+    return starts, offset
 
 
 def character_span(starts, length, first, last):
-    """The 0-based [start, end) character offsets of lines first..last (1-based), as Stryker reads {start..end}.
+    """The 0-based [start, end) UTF-16 offsets of lines first..last (1-based), as Stryker reads {start..end}.
 
     Stryker.NET parses {start..end} as a Roslyn TextSpan.FromBounds(start, end): start is the first character and
     end is one past the last, so end is the start of the line after last (or the end of the file)."""
@@ -117,9 +122,9 @@ def build_plan(base, head, root, mapping):
                 continue
             relative = os.path.relpath(path, os.path.dirname(entry["project"])).replace(os.sep, "/")
             text = head_text(head, path, root)
-            starts = line_starts(text)
+            starts, length = line_starts(text)
             for first, last in ranges(added[path]):
-                start, end = character_span(starts, len(text), first, last)
+                start, end = character_span(starts, length, first, last)
                 patterns.append(f"{relative}{{{start}..{end}}}")
         if patterns:
             plan.append({"project": entry["project"], "tests": entry["tests"], "mutate": patterns})

@@ -54,9 +54,22 @@ jobs:
             IFS='|' read -r -a patterns <<< "$mutate"
             arguments=()
             for pattern in "${patterns[@]}"; do arguments+=(--mutate "$pattern"); done
+            output="${{ runner.temp }}/stryker/$index"
+            status=0
+            # < /dev/null: Stryker must not read plan.tsv from the loop's stdin and eat the next entries
             (cd "$directory" && dotnet stryker --project "$project" --test-project "$tests" \
-              --reporter json --reporter cleartext --output "${{ runner.temp }}/stryker/$index" \
-              --concurrency 4 "${arguments[@]}")
+              --reporter json --reporter cleartext --output "$output" \
+              --concurrency 4 "${arguments[@]}" < /dev/null) || status=$?
+            if [ "$status" -ne 0 ]; then
+              exit "$status"
+            fi
+            if ! find "$output" -name mutation-report.json -print -quit 2>/dev/null | grep -q .; then
+              # A run that exits 0 and writes no report found nothing to mutate: count it as an empty report,
+              # so a change with no mutable statement is not mistaken for a Stryker failure
+              mkdir -p "$output"
+              printf '{"schemaVersion": "1", "files": {}}\n' > "$output/mutation-report.json"
+              echo "No mutant found in $project." >> "$GITHUB_STEP_SUMMARY"
+            fi
             index=$((index + 1))
           done < plan.tsv
       - name: Check

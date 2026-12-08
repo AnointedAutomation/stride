@@ -71,10 +71,10 @@ def git(directory, *arguments):
     return result.stdout
 
 
-def write(directory, path, text):
+def write(directory, path, text, encoding="utf-8"):
     file = Path(directory, path)
     file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(text, encoding="utf-8")
+    file.write_text(text, encoding=encoding)
 
 
 def commit(directory, files, message):
@@ -117,6 +117,42 @@ class PlanTest(unittest.TestCase):
                     "project": "lib/Widget/Widget.csproj",
                     "tests": "lib/Widget.Tests/Widget.Tests.csproj",
                     "mutate": ["Widget.cs{32..50}", "Widget.cs{124..149}"],
+                }])
+
+    def test_plan_offsets_strip_the_byte_order_mark_and_count_utf16(self):
+        head_text = (
+            "namespace Widget;\n"
+            "\n"
+            "// 😀\n"
+            "public class Unicode\n"
+            "{\n"
+            "    public int A() => 1;\n"
+            "    public int B() => 2;\n"
+            "}\n")
+        base_text = head_text.replace("    public int B() => 2;\n", "")
+        with tempfile.TemporaryDirectory() as directory:
+            git(directory, "init", "-q", "-b", "main")
+            base = commit(directory, {**BASE, "lib/Widget/Unicode.cs": base_text}, "base")
+            # utf-8-sig: both versions start with a byte order mark, like many tracked .cs files
+            write(directory, "lib/Widget/Unicode.cs", base_text, encoding="utf-8-sig")
+            git(directory, "add", "-A")
+            git(directory, "commit", "-q", "--amend", "--no-edit")
+            base = git(directory, "rev-parse", "HEAD").strip()
+            write(directory, "lib/Widget/Unicode.cs", head_text, encoding="utf-8-sig")
+            git(directory, "add", "-A")
+            git(directory, "commit", "-q", "-m", "change")
+            head = git(directory, "rev-parse", "HEAD").strip()
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "plan", "--base", base, "--head", head, "--out", "plan.json"],
+                cwd=directory, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with open(os.path.join(directory, "plan.json"), encoding="utf-8") as file:
+                # The mark is not counted, and the emoji on line 3 counts as two UTF-16 code units:
+                # line 7 starts at 73 and line 8 at 98.
+                self.assertEqual(json.load(file), [{
+                    "project": "lib/Widget/Widget.csproj",
+                    "tests": "lib/Widget.Tests/Widget.Tests.csproj",
+                    "mutate": ["Unicode.cs{73..98}"],
                 }])
 
 
@@ -183,6 +219,19 @@ class CheckTest(unittest.TestCase):
                 capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("no mutation-report.json", result.stderr)
+
+    def test_report_with_nothing_to_mutate_passes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            write_report(directory, {"lib/Widget/Widget.cs": {"mutants": []}})
+            plan = os.path.join(directory, "plan.json")
+            with open(plan, "w", encoding="utf-8") as file:
+                json.dump([{"project": "lib/Widget/Widget.csproj", "tests": "t.csproj", "mutate": ["Widget.cs{0..5}"]}],
+                          file)
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "check", "--report-dir", directory, "--plan", plan],
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, "")
 
     def test_empty_plan_with_no_report_passes(self):
         with tempfile.TemporaryDirectory() as directory:
