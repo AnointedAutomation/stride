@@ -87,10 +87,12 @@ public class TestScheduler
 
         var microThread = scheduler.Add(async () =>
         {
+            Scheduler? current = Scheduler.Current;
+            Assert.NotNull(current);
             order.Add("frame-1");
-            await Scheduler.Current!.NextFrame();
+            await current.NextFrame();
             order.Add("frame-2");
-            await Scheduler.Current!.NextFrame();
+            await current.NextFrame();
             order.Add("frame-3");
         });
 
@@ -112,8 +114,10 @@ public class TestScheduler
         var scheduler = new Scheduler();
         var microThread = scheduler.Add(async () =>
         {
+            Scheduler? current = Scheduler.Current;
+            Assert.NotNull(current);
             while (true)
-                await Scheduler.Current!.NextFrame();
+                await current.NextFrame();
         });
 
         scheduler.Run();
@@ -296,6 +300,7 @@ public class TestScheduler
         scheduler.Run();
 
         Assert.Equal(new[] { "target", "other", "caller-resumed" }, order);
-        Assert.Equal(MicroThreadState.Completed, target!.State);
+        Assert.NotNull(target);
+        Assert.Equal(MicroThreadState.Completed, target.State);
     }
 }

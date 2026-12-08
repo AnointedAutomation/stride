@@ -28,7 +28,7 @@ public class TestSwitchToAwaiter
 
         Assert.True(continued);
         Assert.NotNull(continuationThread);
-        Assert.Same(scheduler, continuationThread!.Scheduler);
+        Assert.Same(scheduler, continuationThread.Scheduler);
         Assert.True(task.IsCompletedSuccessfully);
     }
 
