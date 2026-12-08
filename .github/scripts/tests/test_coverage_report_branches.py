@@ -122,6 +122,21 @@ class BranchCoverageTest(unittest.TestCase):
         self.assertEqual("neutral", check["conclusion"])
         self.assertEqual([], check["annotations"])
 
+    def test_line_no_test_runs_gets_one_warning(self):
+        result = self.report([(FILE, [(10, 0, "0% (0/2)")])], diff(10, 1))
+        check = result["check"]
+        # Its branches still count towards the changed lines
+        self.assertIn("0 of 2 branches", check["summary"])
+        self.assertEqual(["Not covered by tests"], [a["title"] for a in check["annotations"]])
+
+    def test_ranges_come_before_branch_warnings(self):
+        other = "sources/engine/Stride.Engine/Other.cs"
+        text = (f"diff --git a/{FILE} b/{FILE}\n--- a/{FILE}\n+++ b/{FILE}\n@@ -10,1 +10,1 @@\n+    changed(10);\n"
+                f"diff --git a/{other} b/{other}\n--- a/{other}\n+++ b/{other}\n@@ -10,1 +10,1 @@\n+    changed(10);\n")
+        result = self.report([(FILE, [(10, 1, "50% (1/2)")]), (other, [(10, 0, None)])], text)
+        check = result["check"]
+        self.assertEqual(["Not covered by tests", "Branch not covered"], [a["title"] for a in check["annotations"]])
+
     def test_same_line_in_two_lanes_counts_the_best(self):
         result = self.report([(FILE, [(10, 1, "50% (1/2)")]), (FILE, [(10, 1, "100% (2/2)")])], diff(10, 1))
         check = result["check"]

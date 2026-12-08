@@ -462,12 +462,14 @@ def report(args):
     covered_changed = coverable_changed = 0
     covered_branches = total_branches = 0
     uncovered_files = 0
-    annotations = []
+    range_annotations = []
+    branch_annotations = []
     for file, numbers in changed_lines.items():
         lines = by_file[file]
         branches = branches_of_file[file]
         coverable = sorted(n for n in numbers if n in lines)
         uncovered = [n for n in coverable if not lines[n]]
+        no_test = set(uncovered)
         coverable_changed += len(coverable)
         covered_changed += len(coverable) - len(uncovered)
         for number in sorted(numbers):
@@ -476,8 +478,9 @@ def report(args):
                 continue
             covered_branches += counts[0]
             total_branches += counts[1]
-            if counts[0] < counts[1]:
-                annotations.append({
+            # A line no test runs gets the range warning, which says more than its branches
+            if counts[0] < counts[1] and number not in no_test:
+                branch_annotations.append({
                     "path": file, "start_line": number, "end_line": number, "annotation_level": "warning",
                     "title": "Branch not covered",
                     "message": f"{counts[1] - counts[0]} of {counts[1]} branches not taken by any test.",
@@ -487,11 +490,13 @@ def report(args):
         uncovered_files += 1
         for first, last in ranges(uncovered, sorted(lines)):
             where = f"Line {first}" if first == last else f"Lines {first}-{last}"
-            annotations.append({
+            range_annotations.append({
                 "path": file, "start_line": first, "end_line": last, "annotation_level": "warning",
                 "title": "Not covered by tests",
                 "message": f"{where}: no test of the Windows lanes that ran ({ran}) runs them.",
             })
+    # Ranges first: MAX_ANNOTATIONS keeps the first ones, and a range says more than a branch of a covered line
+    annotations = range_annotations + branch_annotations
     annotation_count = len(annotations)
     annotations = annotations[:MAX_ANNOTATIONS]
 
