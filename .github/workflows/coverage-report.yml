@@ -182,8 +182,8 @@ jobs:
               output = {"title": check["title"], "summary": check["summary"], "annotations": annotations[i:i + 50]}
               body = {"output": output}
               if i == 0:
-                  body.update(name="Coverage", head_sha=sys.argv[1], status="completed", conclusion="neutral",
-                              details_url=sys.argv[2])
+                  body.update(name="Coverage", head_sha=sys.argv[1], status="completed",
+                              conclusion=check.get("conclusion", "neutral"), details_url=sys.argv[2])
               print(json.dumps(body))
           EOF
           check_id=
