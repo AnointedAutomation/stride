@@ -1,0 +1,30 @@
+# Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
+# Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
+
+name: Test Smell Gate
+
+# Fails when a PR adds a test smell to a test file. Only added lines are checked, so a smell that is already on the
+# base branch is never reported. .github/scripts/test-smell-gate.py says what a test smell is.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  Test-Smell-Gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Test the gate script
+        run: python3 -m unittest discover -s .github/scripts/tests -p 'test_test_smell_gate.py'
+      - name: Check the test smells the PR adds
+        run: >-
+          python3 .github/scripts/test-smell-gate.py
+          --base ${{ github.event.pull_request.base.sha }}
+          --head ${{ github.event.pull_request.head.sha }}
