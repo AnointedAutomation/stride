@@ -64,11 +64,10 @@ jobs:
               exit "$status"
             fi
             if ! find "$output" -name mutation-report.json -print -quit 2>/dev/null | grep -q .; then
-              # A run that exits 0 and writes no report found nothing to mutate: count it as an empty report,
-              # so a change with no mutable statement is not mistaken for a Stryker failure
-              mkdir -p "$output"
-              printf '{"schemaVersion": "1", "files": {}}\n' > "$output/mutation-report.json"
-              echo "No mutant found in $project." >> "$GITHUB_STEP_SUMMARY"
+              # Stryker writes the report even when it has nothing to mutate, so a missing report is a failure,
+              # not an empty run: continuing would turn the check into a silent pass
+              echo "::error::Stryker exited 0 but wrote no mutation-report.json for $project."
+              exit 1
             fi
             index=$((index + 1))
           done < plan.tsv
