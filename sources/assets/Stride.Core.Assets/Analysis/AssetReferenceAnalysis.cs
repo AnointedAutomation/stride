@@ -300,6 +300,8 @@ public static class AssetReferenceAnalysis
                     (guid, location) =>
                     {
                         var link = UrlReferenceBase.New(urlReference.GetType(), guid ?? urlReference.Id, location);
+                        // UrlReferenceBase has reference equality, so the repaired link is a new item: drop the stale one first.
+                        descriptor.Remove(setObject, urlReference);
                         descriptor.Add(setObject, link);
                         return link;
                     });

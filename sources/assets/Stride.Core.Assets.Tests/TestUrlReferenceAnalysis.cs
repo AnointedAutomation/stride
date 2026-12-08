@@ -159,7 +159,9 @@ public class TestUrlReferenceAnalysis : TestBase
         var result = ProcessAssetReferences(package);
 
         Assert.False(result.HasErrors);
-        Assert.Contains(asset.UrlSet, u => u is UrlReference<AssetObjectTest> t && t.Url == "new/location" && t.Id == target.Id);
+        var fixedUrl = Assert.IsType<UrlReference<AssetObjectTest>>(Assert.Single(asset.UrlSet));
+        Assert.Equal("new/location", fixedUrl.Url);
+        Assert.Equal(target.Id, fixedUrl.Id);
         Assert.True(assetItem.IsDirty);
         GC.KeepAlive(session);
     }
