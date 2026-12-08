@@ -111,10 +111,12 @@ class PlanTest(unittest.TestCase):
                 cwd=directory, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             with open(os.path.join(directory, "plan.json"), encoding="utf-8") as file:
+                # Character offsets, not line numbers: Stryker reads {start..end} as a TextSpan.FromBounds.
+                # Lines 3-4 are characters 32..50 of the head file, line 11 is characters 124..149.
                 self.assertEqual(json.load(file), [{
                     "project": "lib/Widget/Widget.csproj",
                     "tests": "lib/Widget.Tests/Widget.Tests.csproj",
-                    "mutate": ["Widget.cs{3..4}", "Widget.cs{11..11}"],
+                    "mutate": ["Widget.cs{32..50}", "Widget.cs{124..149}"],
                 }])
 
 
@@ -161,6 +163,42 @@ class CheckTest(unittest.TestCase):
                 capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout, "")
+
+    def test_non_empty_plan_with_no_report_fails_fast(self):
+        with tempfile.TemporaryDirectory() as directory:
+            plan = os.path.join(directory, "plan.json")
+            with open(plan, "w", encoding="utf-8") as file:
+                json.dump([{"project": "lib/Widget/Widget.csproj", "tests": "t.csproj", "mutate": ["Widget.cs{0..5}"]}],
+                          file)
+            empty = os.path.join(directory, "reports")
+            os.makedirs(empty)
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "check", "--report-dir", empty, "--plan", plan],
+                capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("no mutation-report.json", result.stderr)
+
+    def test_empty_plan_with_no_report_passes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            plan = os.path.join(directory, "plan.json")
+            with open(plan, "w", encoding="utf-8") as file:
+                json.dump([], file)
+            empty = os.path.join(directory, "reports")
+            os.makedirs(empty)
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "check", "--report-dir", empty, "--plan", plan],
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_malformed_report_fails_fast(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with open(os.path.join(directory, "mutation-report.json"), "w", encoding="utf-8") as file:
+                json.dump({"schemaVersion": "1"}, file)  # no "files" key
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "check", "--report-dir", directory],
+                capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("malformed", result.stderr)
 
 
 if __name__ == "__main__":

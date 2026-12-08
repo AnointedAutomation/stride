@@ -79,6 +79,33 @@ def ranges(numbers):
     return result
 
 
+def head_text(head, path, root):
+    """The head version of a repo file, as text."""
+    result = subprocess.run(
+        ["git", "show", f"{head}:{path}"],
+        cwd=root, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return result.stdout
+
+
+def line_starts(text):
+    """0-based character offset where each line begins; index i is the start of line i + 1."""
+    starts = [0]
+    for index, character in enumerate(text):
+        if character == "\n":
+            starts.append(index + 1)
+    return starts
+
+
+def character_span(starts, length, first, last):
+    """The 0-based [start, end) character offsets of lines first..last (1-based), as Stryker reads {start..end}.
+
+    Stryker.NET parses {start..end} as a Roslyn TextSpan.FromBounds(start, end): start is the first character and
+    end is one past the last, so end is the start of the line after last (or the end of the file)."""
+    start = starts[first - 1]
+    end = starts[last] if last < len(starts) else length
+    return start, end
+
+
 def build_plan(base, head, root, mapping):
     """One entry per mapped directory that the PR changes, with Stryker mutate patterns for its changed lines."""
     added = added_lines(base, head, root)
@@ -89,24 +116,37 @@ def build_plan(base, head, root, mapping):
             if not path.startswith(prefix) or not is_production(path):
                 continue
             relative = os.path.relpath(path, os.path.dirname(entry["project"])).replace(os.sep, "/")
-            patterns += [f"{relative}{{{first}..{last}}}" for first, last in ranges(added[path])]
+            text = head_text(head, path, root)
+            starts = line_starts(text)
+            for first, last in ranges(added[path]):
+                start, end = character_span(starts, len(text), first, last)
+                patterns.append(f"{relative}{{{start}..{end}}}")
         if patterns:
             plan.append({"project": entry["project"], "tests": entry["tests"], "mutate": patterns})
     return plan
 
 
-def failing_mutants(directory):
-    """The mutants of the Stryker JSON reports under directory that survived or that no test covered."""
+def find_reports(directory):
+    """The Stryker mutation-report.json files under directory, sorted."""
     reports = []
     for current, directories, files in os.walk(directory):
         directories.sort()
         reports += [os.path.join(current, name) for name in files if name == "mutation-report.json"]
+    return sorted(reports)
+
+
+def failing_mutants(reports):
+    """The mutants of the given Stryker JSON reports that survived or that no test covered."""
     mutants = []
-    for path in sorted(reports):
+    for path in reports:
         with open(path, encoding="utf-8") as file:
             report = json.load(file)
-        for source, source_report in sorted(report.get("files", {}).items()):
-            for mutant in source_report.get("mutants", []):
+        if "files" not in report:
+            raise SystemExit(f"mutation-gate: {path} has no 'files' key; the Stryker report is malformed")
+        for source, source_report in sorted(report["files"].items()):
+            if "mutants" not in source_report:
+                raise SystemExit(f"mutation-gate: {path} has no 'mutants' for {source}; the Stryker report is malformed")
+            for mutant in source_report["mutants"]:
                 if mutant.get("status") in FAILING:
                     mutants.append({
                         "file": source,
@@ -163,7 +203,15 @@ def plan(args):
 
 
 def check(args):
-    mutants = failing_mutants(args.report_dir)
+    reports = find_reports(args.report_dir)
+    if args.plan and os.path.exists(args.plan):
+        with open(args.plan, encoding="utf-8") as file:
+            planned = json.load(file)
+        if planned and not reports:
+            raise SystemExit(
+                f"mutation-gate: the plan has {len(planned)} project(s) to mutate but no mutation-report.json "
+                f"was found under {args.report_dir}; Stryker produced no report")
+    mutants = failing_mutants(reports)
     for mutant in mutants:
         print(describe(mutant))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -185,6 +233,8 @@ def main(argv=None):
     plan_parser.set_defaults(run=plan)
     check_parser = commands.add_parser("check", help="fail on the mutants no test killed")
     check_parser.add_argument("--report-dir", required=True, help="directory holding the Stryker JSON reports")
+    check_parser.add_argument("--plan", default="plan.json",
+                              help="the plan JSON, to fail when it is non-empty but produced no report (default plan.json if present)")
     check_parser.set_defaults(run=check)
     args = parser.parse_args(argv)
     return args.run(args)
