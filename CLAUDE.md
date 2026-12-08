@@ -2,4 +2,4 @@
 
 Read [AGENTS.md](AGENTS.md) for how to work in this repository.
 
-**FreeBuff:** a Claude session that manages FreeBuff here must read and follow [FREEBUFF.md](FREEBUFF.md) first; it overrides anything else for that work.
+A Claude session that manages FreeBuff here reads [FREEBUFF.md](FREEBUFF.md) first. It governs the FreeBuff workflow only; AGENTS.md and the Claude Bible still apply, and the stricter rule wins.
