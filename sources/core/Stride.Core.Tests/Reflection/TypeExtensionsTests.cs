@@ -15,12 +15,16 @@ public class TypeExtensionsTests
 
     private struct PureStruct
     {
-        public int Value;
+        public PureStruct() { }
+
+        public int Value = 0;
     }
 
     private struct MixedStruct
     {
-        public string? Text;
+        public MixedStruct() { }
+
+        public string? Text = null;
     }
 
     [Fact]

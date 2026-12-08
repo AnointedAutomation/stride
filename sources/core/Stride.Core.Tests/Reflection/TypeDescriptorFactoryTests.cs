@@ -11,12 +11,19 @@ public class TypeDescriptorFactoryTests
     private class Sample
     {
         public int Number { get; set; }
-        public string? Text;
+        public string? Text = null;
 
         [DataMemberIgnore]
         public int Ignored { get; set; }
 
         private int Hidden { get; set; }
+    }
+
+    private static DescriptorCategory CategoryOf(TypeDescriptorFactory factory, Type type)
+    {
+        var descriptor = factory.Find(type);
+        Assert.NotNull(descriptor);
+        return descriptor.Category;
     }
 
     [Fact]
@@ -30,13 +37,13 @@ public class TypeDescriptorFactoryTests
     {
         var factory = new TypeDescriptorFactory();
 
-        Assert.Equal(DescriptorCategory.Primitive, factory.Find(typeof(int))!.Category);
-        Assert.Equal(DescriptorCategory.List, factory.Find(typeof(List<int>))!.Category);
-        Assert.Equal(DescriptorCategory.Dictionary, factory.Find(typeof(Dictionary<string, int>))!.Category);
-        Assert.Equal(DescriptorCategory.Set, factory.Find(typeof(HashSet<int>))!.Category);
-        Assert.Equal(DescriptorCategory.Array, factory.Find(typeof(int[]))!.Category);
-        Assert.Equal(DescriptorCategory.Nullable, factory.Find(typeof(int?))!.Category);
-        Assert.Equal(DescriptorCategory.Object, factory.Find(typeof(Sample))!.Category);
+        Assert.Equal(DescriptorCategory.Primitive, CategoryOf(factory, typeof(int)));
+        Assert.Equal(DescriptorCategory.List, CategoryOf(factory, typeof(List<int>)));
+        Assert.Equal(DescriptorCategory.Dictionary, CategoryOf(factory, typeof(Dictionary<string, int>)));
+        Assert.Equal(DescriptorCategory.Set, CategoryOf(factory, typeof(HashSet<int>)));
+        Assert.Equal(DescriptorCategory.Array, CategoryOf(factory, typeof(int[])));
+        Assert.Equal(DescriptorCategory.Nullable, CategoryOf(factory, typeof(int?)));
+        Assert.Equal(DescriptorCategory.Object, CategoryOf(factory, typeof(Sample)));
     }
 
     [Fact]
@@ -59,7 +66,8 @@ public class TypeDescriptorFactoryTests
     {
         var descriptor = new TypeDescriptorFactory().Find(typeof(int[,]));
 
-        Assert.Equal(DescriptorCategory.NotSupportedObject, descriptor!.Category);
+        Assert.NotNull(descriptor);
+        Assert.Equal(DescriptorCategory.NotSupportedObject, descriptor.Category);
     }
 
     [Fact]

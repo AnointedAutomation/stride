@@ -1,9 +1,8 @@
-// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
+// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
 using FsCheck;
 using FsCheck.Xunit;
-using Stride.Core.Tests;
 
 namespace Stride.Core.Tests.Serialization;
 
@@ -27,11 +26,17 @@ public class BinarySerializationPropertyTests
     public bool Boolean_RoundTrips(bool v) => RoundTrip(v) == v;
 
     [Property(MaxTest = 200)]
-    public bool String_RoundTrips(NonNull<string> v) => RoundTrip(v.Get) == v.Get;
+    public bool String_RoundTrips(NonNull<string> v) => string.Equals(RoundTrip(v.Get), v.Get, StringComparison.Ordinal);
 
     [Property(MaxTest = 200)]
     public bool Guid_RoundTrips(Guid v) => RoundTrip(v) == v;
 
     [Property(MaxTest = 200)]
-    public bool ByteArray_RoundTrips(byte[] v) => v == null ? RoundTrip(v) == null : RoundTrip(v)!.SequenceEqual(v);
+    public bool ByteArray_RoundTrips(byte[] v)
+    {
+        var result = RoundTrip(v);
+        if (v is null)
+            return result is null;
+        return result is not null && result.SequenceEqual(v);
+    }
 }

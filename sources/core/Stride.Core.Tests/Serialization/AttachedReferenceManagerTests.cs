@@ -57,7 +57,8 @@ public class AttachedReferenceManagerTests
 
         var proxy = AttachedReferenceManager.CreateProxyObject<Proxy>(id, "assets/proxy");
 
-        var reference = AttachedReferenceManager.GetAttachedReference(proxy)!;
+        var reference = AttachedReferenceManager.GetAttachedReference(proxy);
+        Assert.NotNull(reference);
         Assert.True(reference.IsProxy);
         Assert.Equal(id, reference.Id);
         Assert.Equal("assets/proxy", reference.Url);

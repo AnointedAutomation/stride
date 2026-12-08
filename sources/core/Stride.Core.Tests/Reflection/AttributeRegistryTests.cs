@@ -52,7 +52,9 @@ public class AttributeRegistryTests
     {
         var registry = new AttributeRegistry();
 
-        Assert.Equal("declared", registry.GetAttribute<TagAttribute>(typeof(Tagged))!.Value);
+        var declared = registry.GetAttribute<TagAttribute>(typeof(Tagged));
+        Assert.NotNull(declared);
+        Assert.Equal("declared", declared.Value);
         Assert.Null(registry.GetAttribute<TagAttribute>(typeof(Plain)));
     }
 
@@ -60,7 +62,9 @@ public class AttributeRegistryTests
     public void Register_ReplacesADeclaredAttributeOfTheSameTypeEvenAfterTheCacheIsFilled()
     {
         var registry = new AttributeRegistry();
-        Assert.Equal("declared", registry.GetAttribute<TagAttribute>(typeof(Tagged))!.Value);
+        var declared = registry.GetAttribute<TagAttribute>(typeof(Tagged));
+        Assert.NotNull(declared);
+        Assert.Equal("declared", declared.Value);
 
         registry.Register(typeof(Tagged), new TagAttribute("registered"));
 
