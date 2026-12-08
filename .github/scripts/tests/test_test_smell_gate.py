@@ -124,6 +124,29 @@ class TestSmellGateTests(unittest.TestCase):
             "tests/Sample.cs:3: NOASSERT: [Fact]",
             "::error file=tests/Sample.cs,line=3,title=NOASSERT::Test method added without an assertion"])
 
+    def test_commented_out_assertion_is_not_an_assertion(self):
+        status, output = self.run_gate({"tests/Sample.cs": source("public class Sample", "{", "}")},
+                                       {"tests/Sample.cs": source(
+                                           "public class Sample", "{", "    [Fact]", "    public void Method()",
+                                           "    {", "        // Assert.True(true);", "        DoSomething();",
+                                           "    }", "}")})
+        self.assertEqual(status, 1)
+        self.assertEqual(output, [
+            "tests/Sample.cs:3: NOASSERT: [Fact]",
+            "::error file=tests/Sample.cs,line=3,title=NOASSERT::Test method added without an assertion"])
+
+    def test_fact_on_the_same_line_as_its_method_is_checked(self):
+        # The body is the one after the attribute on its own line, not the next method's.
+        status, output = self.run_gate({"tests/Sample.cs": source("public class Sample", "{", "}")},
+                                       {"tests/Sample.cs": source(
+                                           "public class Sample", "{",
+                                           "    [Fact] public void Method() { DoSomething(); }",
+                                           "    public void Other() { Assert.True(true); }", "}")})
+        self.assertEqual(status, 1)
+        self.assertEqual(output, [
+            "tests/Sample.cs:3: NOASSERT: [Fact] public void Method() { DoSomething(); }",
+            "::error file=tests/Sample.cs,line=3,title=NOASSERT::Test method added without an assertion"])
+
     # One test per rule: the same text already on the base, unchanged, is not reported
 
     def test_skip_parameter_on_the_base_is_not_reported(self):

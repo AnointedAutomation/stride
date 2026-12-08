@@ -142,15 +142,24 @@ def method_body(lines, declaration):
 
 
 def missing_assertion(lines, attribute):
-    """Whether the method declared after lines[attribute] has no assertion."""
-    declaration = None
-    for index in range(attribute + 1, len(lines)):
-        if "(" in lines[index] and not lines[index].lstrip().startswith("["):
-            declaration = index
+    """Whether the method declared on or after lines[attribute] has no assertion."""
+    # The declaration can share the attribute's line: [Fact] public void Method() { ... }
+    remainder = lines[attribute]
+    while remainder.lstrip().startswith("["):
+        close = remainder.find("]")
+        if close < 0:
             break
+        remainder = remainder[close + 1:]
+    declaration = attribute if "(" in remainder else None
+    if declaration is None:
+        for index in range(attribute + 1, len(lines)):
+            if "(" in lines[index] and not lines[index].lstrip().startswith("["):
+                declaration = index
+                break
     if declaration is None:
         return True
-    body = method_body(lines, declaration)
+    # A commented-out Assert is not an assertion.
+    body = uncommented(method_body(lines, declaration))
     return not any(assertion in body for assertion in ASSERTIONS)
 
 
