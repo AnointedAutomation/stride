@@ -82,9 +82,20 @@ def uncommented(text):
     while index < length:
         character = text[index]
         if character in "\"'":
+            verbatim = character == '"' and index > 0 and text[index - 1] == "@"
             end = index + 1
-            while end < length and text[end] != character:
-                end += 2 if text[end] == "\\" else 1
+            if verbatim:
+                # In a C# verbatim string (@"..."), a backslash is literal and "" is an escaped quote.
+                while end < length:
+                    if text[end] == '"':
+                        if text.startswith('""', end):
+                            end += 2
+                            continue
+                        break
+                    end += 1
+            else:
+                while end < length and text[end] != character:
+                    end += 2 if text[end] == "\\" else 1
             end = min(end + 1, length)
         elif text.startswith("//", index):
             end = text.find("\n", index)
@@ -176,9 +187,11 @@ def main(argv=None):
         if ATTRIBUTE.match(text):
             if path not in heads:
                 shown = git("show", f"{args.head}:{path}")
-                heads[path] = shown.stdout.splitlines() if shown.returncode == 0 else None
-            lines = heads[path]
-            if lines is not None and missing_assertion(lines, number - 1):
+                if shown.returncode != 0:
+                    sys.stderr.write(shown.stderr)
+                    return 2
+                heads[path] = shown.stdout.splitlines()
+            if missing_assertion(heads[path], number - 1):
                 findings.append(Finding(path, number, NOASSERT[0], text.strip(), NOASSERT[1]))
 
     for finding in findings:

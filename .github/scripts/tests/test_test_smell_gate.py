@@ -173,6 +173,29 @@ class TestSmellGateTests(unittest.TestCase):
             "        return true;", "    }", "}")})
         self.assertEqual((status, output), (0, []))
 
+    def test_file_in_a_tests_directory_is_a_test_file(self):
+        # The usual Stride layout: a directory whose name ends with Tests, not a tests/ prefix.
+        self.assert_added_line_reports(
+            "sources/core/Stride.Core.Tests/Sample.cs", class_with_body(),
+            class_with_body("        Thread.Sleep(10);"),
+            5, "SLEEP", "Thread.Sleep(10);", "Thread.Sleep added in a test")
+
+    def test_tests_only_in_the_file_name_is_not_a_test_file(self):
+        # "Tests" in the file name but not in a directory name: not a test file, so a smell is not reported.
+        status, output = self.run_gate({"README.md": "base\n"},
+                                       {"README.md": "base\n",
+                                        "src/FooTests.cs": class_with_body("        Thread.Sleep(10);")})
+        self.assertEqual((status, output), (0, []))
+
+    def test_verbatim_string_with_trailing_backslash_does_not_hide_an_assertion(self):
+        # @"C:\temp\" ends with a backslash before its closing quote; the scanner must not read that quote as escaped.
+        status, output = self.run_gate({"tests/Sample.cs": source("public class Sample", "{", "}")},
+                                       {"tests/Sample.cs": source(
+                                           "public class Sample", "{", "    [Fact]", "    public void Method()",
+                                           "    {", '        var path = @"C:\\temp\\";', "        Assert.True(true);",
+                                           "    }", "}")})
+        self.assertEqual((status, output), (0, []))
+
 
 if __name__ == "__main__":
     unittest.main()
