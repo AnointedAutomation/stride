@@ -1,4 +1,4 @@
-// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
+// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
 using Stride.Core.Assets.Analysis;
@@ -20,9 +20,9 @@ public class TestUrlReferenceAnalysis : TestBase
         var result = ProcessAssetReferences(package);
 
         Assert.False(result.HasErrors);
-        Assert.Equal("new/location", asset.Url.Url);
-        Assert.Equal(target.Id, asset.Url.Id);
-        Assert.IsType<UrlReference<AssetObjectTest>>(asset.Url);
+        var fixedUrl = Assert.IsType<UrlReference<AssetObjectTest>>(asset.Url);
+        Assert.Equal("new/location", fixedUrl.Url);
+        Assert.Equal(target.Id, fixedUrl.Id);
         Assert.True(assetItem.IsDirty);
         GC.KeepAlive(session);
     }
@@ -37,9 +37,9 @@ public class TestUrlReferenceAnalysis : TestBase
         var result = ProcessAssetReferences(package);
 
         Assert.False(result.HasErrors);
-        Assert.Equal("new/location", asset.Untyped.Url);
-        Assert.Equal(target.Id, asset.Untyped.Id);
-        Assert.IsType<UrlReference>(asset.Untyped);
+        var fixedUrl = Assert.IsType<UrlReference>(asset.Untyped);
+        Assert.Equal("new/location", fixedUrl.Url);
+        Assert.Equal(target.Id, fixedUrl.Id);
         Assert.True(assetItem.IsDirty);
         GC.KeepAlive(session);
     }
@@ -109,8 +109,58 @@ public class TestUrlReferenceAnalysis : TestBase
 
         var copy = Assert.IsType<AssetWithUrlReference>(outputs[1].Asset);
         Assert.NotEqual(target.Id, outputs[0].Id);
-        Assert.Equal(outputs[0].Id, copy.Url.Id);
-        Assert.Equal(outputs[0].Location.ToString(), copy.Url.Url);
+        var copyUrl = Assert.IsType<UrlReference<AssetObjectTest>>(copy.Url);
+        Assert.Equal(outputs[0].Id, copyUrl.Id);
+        Assert.Equal(outputs[0].Location.ToString(), copyUrl.Url);
+        GC.KeepAlive(session);
+    }
+
+    [Fact]
+    public void StaleUrlInArrayIsFixedById()
+    {
+        var target = new AssetObjectTest();
+        var asset = new AssetWithUrlReference { UrlArray = [new UrlReference<AssetObjectTest>(target.Id, "old/location")] };
+        var package = CreatePackage(asset, target, out var assetItem, out var session);
+
+        var result = ProcessAssetReferences(package);
+
+        Assert.False(result.HasErrors);
+        var fixedUrl = Assert.IsType<UrlReference<AssetObjectTest>>(Assert.Single(asset.UrlArray));
+        Assert.Equal("new/location", fixedUrl.Url);
+        Assert.Equal(target.Id, fixedUrl.Id);
+        Assert.True(assetItem.IsDirty);
+        GC.KeepAlive(session);
+    }
+
+    [Fact]
+    public void StaleUrlInDictionaryIsFixedById()
+    {
+        var target = new AssetObjectTest();
+        var asset = new AssetWithUrlReference { UrlMap = { ["key"] = new UrlReference<AssetObjectTest>(target.Id, "old/location") } };
+        var package = CreatePackage(asset, target, out var assetItem, out var session);
+
+        var result = ProcessAssetReferences(package);
+
+        Assert.False(result.HasErrors);
+        var fixedUrl = Assert.IsType<UrlReference<AssetObjectTest>>(asset.UrlMap["key"]);
+        Assert.Equal("new/location", fixedUrl.Url);
+        Assert.Equal(target.Id, fixedUrl.Id);
+        Assert.True(assetItem.IsDirty);
+        GC.KeepAlive(session);
+    }
+
+    [Fact]
+    public void StaleUrlInSetIsFixedById()
+    {
+        var target = new AssetObjectTest();
+        var asset = new AssetWithUrlReference { UrlSet = { new UrlReference<AssetObjectTest>(target.Id, "old/location") } };
+        var package = CreatePackage(asset, target, out var assetItem, out var session);
+
+        var result = ProcessAssetReferences(package);
+
+        Assert.False(result.HasErrors);
+        Assert.Contains(asset.UrlSet, u => u is UrlReference<AssetObjectTest> t && t.Url == "new/location" && t.Id == target.Id);
+        Assert.True(assetItem.IsDirty);
         GC.KeepAlive(session);
     }
 
@@ -139,7 +189,10 @@ public class TestUrlReferenceAnalysis : TestBase
 [AssetDescription(".sdtesturl")]
 public class AssetWithUrlReference : Asset
 {
-    public UrlReference<AssetObjectTest> Url { get; set; }
-    public UrlReference Untyped { get; set; }
+    public UrlReference<AssetObjectTest>? Url { get; set; }
+    public UrlReference? Untyped { get; set; }
     public List<UrlReference<AssetObjectTest>> Urls { get; set; } = new();
+    public UrlReference<AssetObjectTest>[] UrlArray { get; set; } = [];
+    public Dictionary<string, UrlReference<AssetObjectTest>> UrlMap { get; set; } = new();
+    public HashSet<UrlReference<AssetObjectTest>> UrlSet { get; set; } = new();
 }
