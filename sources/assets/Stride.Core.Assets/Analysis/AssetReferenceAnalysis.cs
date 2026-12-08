@@ -12,7 +12,7 @@ namespace Stride.Core.Assets.Analysis;
 
 /// <summary>
 /// This analysis provides a method for visiting asset and file references 
-/// (<see cref="Serialization.Contents.IReference" /> or <see cref="UFile" /> or <see cref="UDirectory" />)
+/// (<see cref="Serialization.Contents.IReference" /> or <see cref="UrlReferenceBase" /> or <see cref="UFile" /> or <see cref="UDirectory" />)
 /// </summary>
 public static class AssetReferenceAnalysis
 {
@@ -121,6 +121,16 @@ public static class AssetReferenceAnalysis
                         return newValue;
                     });
             }
+            else if (item is UrlReferenceBase urlReference)
+            {
+                AddLink(urlReference,
+                    (guid, location) =>
+                    {
+                        var newValue = UrlReferenceBase.New(urlReference.GetType(), guid ?? urlReference.Id, location);
+                        array.SetValue(newValue, index);
+                        return newValue;
+                    });
+            }
             else if (item is UFile)
             {
                 AddLink(item,
@@ -172,6 +182,15 @@ public static class AssetReferenceAnalysis
                     return link;
                 });
             }
+            else if (item is UrlReferenceBase urlReference)
+            {
+                AddLink(urlReference, (guid, location) =>
+                {
+                    var link = UrlReferenceBase.New(urlReference.GetType(), guid ?? urlReference.Id, location);
+                    descriptor.SetValue(collection, index, link);
+                    return link;
+                });
+            }
             else if (item is UFile)
             {
                 AddLink(item, (guid, location) =>
@@ -214,6 +233,16 @@ public static class AssetReferenceAnalysis
                     {
                         // Concrete content type from the value, not descriptor.ValueType (may be an interface).
                         var newValue = guid.HasValue && guid.Value != AssetId.Empty ? AttachedReferenceManager.CreateProxyObject(value!.GetType(), guid.Value, location) : null;
+                        descriptor.SetValue(dictionaryObj, key, newValue);
+                        return newValue;
+                    });
+            }
+            else if (value is UrlReferenceBase urlReference)
+            {
+                AddLink(urlReference,
+                    (guid, location) =>
+                    {
+                        var newValue = UrlReferenceBase.New(urlReference.GetType(), guid ?? urlReference.Id, location);
                         descriptor.SetValue(dictionaryObj, key, newValue);
                         return newValue;
                     });
@@ -265,6 +294,16 @@ public static class AssetReferenceAnalysis
                         return link;
                     });
             }
+            else if (item is UrlReferenceBase urlReference)
+            {
+                AddLink(urlReference,
+                    (guid, location) =>
+                    {
+                        var link = UrlReferenceBase.New(urlReference.GetType(), guid ?? urlReference.Id, location);
+                        descriptor.Add(setObject, link);
+                        return link;
+                    });
+            }
             else if (item is UFile)
             {
                 AddLink(item,
@@ -309,6 +348,16 @@ public static class AssetReferenceAnalysis
                     {
                         // Concrete content type from the value, not member.Type (may be an interface).
                         var newValue = guid.HasValue && guid.Value != AssetId.Empty ? AttachedReferenceManager.CreateProxyObject(value!.GetType(), guid.Value, location) : null;
+                        member.Set(container, newValue);
+                        return newValue;
+                    });
+            }
+            else if (value is UrlReferenceBase urlReference)
+            {
+                AddLink(urlReference,
+                    (guid, location) =>
+                    {
+                        var newValue = UrlReferenceBase.New(urlReference.GetType(), guid ?? urlReference.Id, location);
                         member.Set(container, newValue);
                         return newValue;
                     });
