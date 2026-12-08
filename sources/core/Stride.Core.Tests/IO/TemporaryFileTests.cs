@@ -68,7 +68,9 @@ public class TemporaryFileTests
 
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            string? directory = Path.GetDirectoryName(path);
+            Assert.NotNull(directory);
+            Directory.CreateDirectory(directory);
             File.WriteAllBytes(path, new byte[] { 0 });
 
             tempFile.DisposeFromFinalizer();
@@ -89,7 +91,9 @@ public class TemporaryFileTests
     [Fact]
     public void TemporaryFile_DeclaresAFinalizer()
     {
-        Assert.Equal(typeof(TemporaryFile), typeof(TemporaryFile).GetMethod("Finalize", BindingFlags.NonPublic | BindingFlags.Instance)!.DeclaringType);
+        MethodInfo? finalizer = typeof(TemporaryFile).GetMethod("Finalize", BindingFlags.NonPublic | BindingFlags.Instance);
+        Assert.NotNull(finalizer);
+        Assert.Equal(typeof(TemporaryFile), finalizer.DeclaringType);
     }
 
     [Fact]
