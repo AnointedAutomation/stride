@@ -19,25 +19,28 @@ public class MicroThreadSynchronizationContext : SynchronizationContext, IMicroT
 
     public override void Post(SendOrPostCallback d, object? state)
     {
-        // There is two case:
-        // 1/ We are either in normal MicroThread inside Scheduler.Step() (CurrentThread test),
-        // in which case we will directly execute the callback to avoid further processing from scheduler.
-        // Also, note that Wait() sends us event that are supposed to come back into scheduler.
+        // There are three cases:
+        // 1/ We are in the normal MicroThread inside Scheduler.Step() (CurrentThread test),
+        // in which case we directly execute the callback to avoid further processing from scheduler.
+        // Also, note that Wait() sends us events that are supposed to come back into scheduler.
         // Note: As it will end up on the callstack, it might be better to Schedule it instead (to avoid overflow)?
-        // 2/ Otherwise, we just received an external task continuation (i.e. Task.Sleep()), or a microthread triggering another,
+        // 2/ The owning microthread has finished (Completed, Failed or Canceled): the continuation arrived
+        // late (e.g. a Task.Delay firing after it ended), so run it as fresh work on the scheduler rather than
+        // throwing on the thread-pool thread or scheduling onto a microthread that never runs again.
+        // 3/ Otherwise, we just received an external task continuation (i.e. Task.Sleep()), or a microthread triggering another,
         // so schedule it so that it comes back in our regular scheduler.
         if (microThread.Scheduler.RunningMicroThread == microThread)
         {
             d(state);
         }
-        else if (microThread.State is MicroThreadState.Completed or MicroThreadState.Canceled or MicroThreadState.Failed)
+        else if (microThread.State == MicroThreadState.Completed || microThread.State == MicroThreadState.Canceled || microThread.State == MicroThreadState.Failed)
         {
             // The microthread that owned this context has finished; run the late continuation as new scheduler work.
             microThread.Scheduler.Add(() =>
             {
                 d(state);
                 return Task.CompletedTask;
-            });
+            }, microThread.Flags);
         }
         else
         {
