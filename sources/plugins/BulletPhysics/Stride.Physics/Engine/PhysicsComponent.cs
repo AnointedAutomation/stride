@@ -587,24 +587,27 @@ namespace Stride.Engine
         }
 
         /// <summary>
+        /// Disposes the composed collider shape unless it belongs to a loaded asset, and clears <see cref="ColliderShape"/>.
+        /// </summary>
+        public void ReleaseColliderShape()
+        {
+            if (ColliderShape == null)
+                return;
+
+            if (!ColliderShape.IsPartOfAsset)
+                ColliderShape.Dispose();
+
+            ColliderShape = null;
+        }
+
+        /// <summary>
         /// Made virtual for added behavior in CharacterComponent with UAF exception
         /// </summary>
         public virtual void ComposeShape()
         {
             ColliderShapeChanged = false;
 
-            if (ColliderShape != null)
-            {
-                if (!ColliderShape.IsPartOfAsset)
-                {
-                    ColliderShape.Dispose();
-                    ColliderShape = null;
-                }
-                else
-                {
-                    ColliderShape = null;
-                }
-            }
+            ReleaseColliderShape();
 
             CanScaleShape = true;
             foreach (var desc in ColliderShapes)
