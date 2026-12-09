@@ -1,4 +1,4 @@
-// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
+// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
 using Stride.Core.Assets.Serializers;
@@ -36,9 +36,8 @@ public class TestFixupObjectReferencesUnresolvablePath
         var exception = Record.Exception(() => FixupObjectReferences.RunFixupPass(root, objectReferences, true, false, logger));
 
         Assert.Null(exception);
-        var warnings = logger.Messages.Where(x => x.Type == LogMessageType.Warning).ToList();
-        Assert.NotEmpty(warnings);
-        Assert.All(warnings, warning => Assert.Contains(brokenPath.ToString(), warning.Text));
+        var warning = Assert.Single(logger.Messages, x => x.Type == LogMessageType.Warning);
+        Assert.Contains(brokenPath.ToString(), warning.Text);
     }
 
     [Fact]

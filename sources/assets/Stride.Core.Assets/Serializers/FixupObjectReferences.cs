@@ -36,10 +36,9 @@ public static class FixupObjectReferences
         var referencePaths = new HashSet<MemberPath>();
         foreach (var objectReference in objectReferences)
         {
+            // An unresolvable path is reported and dropped exactly once in FixupReferences; skip it silently here.
             if (objectReference.Key.TryToMemberPath(root, out var referencePath))
                 referencePaths.Add(referencePath);
-            else
-                logger?.Warning($"Object reference [{objectReference.Key}] no longer matches the asset and was removed");
         }
 
         var visitor = new FixupObjectReferenceVisitor(referencePaths, throwOnDuplicateIds, logger);
