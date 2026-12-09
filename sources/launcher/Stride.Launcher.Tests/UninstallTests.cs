@@ -61,6 +61,42 @@ public sealed class UninstallTests
         Assert.Equal(["Core/shared", "Engine/4.4", "GameStudio/4.4"], removable.Order());
     }
 
+    /// <summary>
+    /// Proves that the Visual Studio extension packages are removed with the releases, after the release packages.
+    /// </summary>
+    [Fact]
+    public void FindRemovable_AddsExtensionPackages()
+    {
+        var removable = StridePackageReferences.FindRemovable(["GameStudio/4.4"], [], ["Vsix/4.4"], Dependencies, StringComparer.Ordinal);
+
+        Assert.Equal(1, removable.Count(package => package == "Vsix/4.4"));
+        Assert.Equal("Vsix/4.4", removable[^1]);
+    }
+
+    /// <summary>
+    /// Proves that an extension package that the releases already use as a dependency is in the result only once.
+    /// </summary>
+    [Fact]
+    public void FindRemovable_ExtensionNotDuplicated()
+    {
+        // Tool/4.4 is a dependency of GameStudio/4.4, so it is in the result before the extension packages are added
+        var removable = StridePackageReferences.FindRemovable(["GameStudio/4.4"], [], ["Tool/4.4"], Dependencies, StringComparer.Ordinal);
+
+        Assert.Equal(1, removable.Count(package => package == "Tool/4.4"));
+    }
+
+    /// <summary>
+    /// Proves that an install with no Visual Studio extension keeps the removal list it had.
+    /// </summary>
+    [Fact]
+    public void FindRemovable_NoExtension_Unchanged()
+    {
+        var withExtensionList = StridePackageReferences.FindRemovable(["GameStudio/4.4", "GameStudio/4.3"], [], [], Dependencies, StringComparer.Ordinal);
+        var withoutExtensionList = StridePackageReferences.FindRemovable(["GameStudio/4.4", "GameStudio/4.3"], [], Dependencies, StringComparer.Ordinal);
+
+        Assert.Equal(withoutExtensionList, withExtensionList);
+    }
+
     [Fact]
     public void Find_ExcludesMainPackages()
     {

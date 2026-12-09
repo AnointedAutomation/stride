@@ -260,7 +260,7 @@ internal static class Launcher
     {
         var mainPackages = store.GetPackagesInstalled(store.MainPackageIds).FilterStrideMainPackages().ToList();
         var releases = mainPackages.Where(x => !store.IsDevRedirectPackage(x)).ToList();
-        if (releases.Count == 0)
+        if (releases.Count == 0 && store.GetPackagesInstalled([store.VsixPackageId]).Count == 0)
             return null;
 
         var packages = StridePackageReferences.FindRemovable(store, releases, [.. mainPackages.Where(store.IsDevRedirectPackage)]);
