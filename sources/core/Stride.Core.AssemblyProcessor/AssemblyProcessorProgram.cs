@@ -10,11 +10,12 @@ public class AssemblyProcessorProgram
 {
     public static readonly string ExeName = Path.GetFileName(System.Reflection.Assembly.GetExecutingAssembly().Location);
 
-    public int Run(string[] args, TextWriter? logger = null)
+    public int Run(string[] args, TextWriter? logger = null, Action<string?, Exception?>? onError = null)
     {
         logger ??= Console.Out;
 
         var app = CreateAssemblyProcessorApp(args, logger, out var p, out var showHelp, out var outputFilePath, out var inputFiles);
+        app.OnErrorEvent = onError;
         if (showHelp)
         {
             p.WriteOptionDescriptions(logger);
