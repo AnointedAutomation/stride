@@ -43,7 +43,10 @@ namespace Stride.Audio.Assets
             {
                 var trackAsset = AssetCloner.Clone(asset);
                 trackAsset.Index = audioTrack.Index;
-                trackAsset.SampleRate = audioTrack.SampleRate ?? trackAsset.SampleRate;
+                if (audioTrack.SampleRate.HasValue)
+                {
+                    trackAsset.SampleRate = SoundAsset.GetImportSampleRate(audioTrack.SampleRate.Value);
+                }
                 var trackLocation = audioTracks.Count > 1 ? (UFile)(location + " track " + audioTrack.Index) : location;
                 yield return new AssetItem(trackLocation, trackAsset);
             }

@@ -1,6 +1,7 @@
 // Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
+using System;
 using System.ComponentModel;
 using Stride.Core.Assets;
 using Stride.Core;
@@ -31,6 +32,16 @@ namespace Stride.Audio.Assets
         [DataMember]
         public int Index { get; set; } = 0;
 
+        /// <summary>
+        /// The lowest sample rate the Celt encoder supports, in Hz.
+        /// </summary>
+        public const int MinSampleRate = 8000;
+
+        /// <summary>
+        /// The highest sample rate the Celt encoder supports, in Hz.
+        /// </summary>
+        public const int MaxSampleRate = 96000;
+
         [DefaultValue(44100)]
         public int SampleRate { get; set; } = 44100;
 
@@ -41,5 +52,13 @@ namespace Stride.Audio.Assets
         public bool StreamFromDisk { get; set; }
 
         public bool Spatialized { get; set; }
+
+        /// <summary>
+        /// Gets the sample rate to store for an imported source, capped to the highest rate the encoder supports.
+        /// </summary>
+        internal static int GetImportSampleRate(int sourceSampleRate)
+        {
+            return Math.Min(sourceSampleRate, MaxSampleRate);
+        }
     }
 }

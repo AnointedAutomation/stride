@@ -48,6 +48,12 @@ namespace Stride.Audio.Assets
                 var assetDirectory = Parameters.Source.GetParent();
                 var assetSource = UPath.Combine(assetDirectory, Parameters.Source);
 
+                // The Celt encoder only accepts these rates, so fail with the reason rather than the encoder's bare exception
+                if (Parameters.SampleRate < SoundAsset.MinSampleRate || Parameters.SampleRate > SoundAsset.MaxSampleRate)
+                {
+                    throw new AssetException($"Failed to compile a sound asset, sample rate {Parameters.SampleRate} Hz of {assetSource} is outside the supported range {SoundAsset.MinSampleRate} to {SoundAsset.MaxSampleRate} Hz.");
+                }
+
                 // Execute ffmpeg to convert source to PCM and then encode with Celt
                 var tempFile = Path.GetTempFileName();
                 try
