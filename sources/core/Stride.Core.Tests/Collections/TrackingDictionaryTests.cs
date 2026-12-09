@@ -62,6 +62,89 @@ public class TrackingDictionaryTests
     }
 
     [Fact]
+    public void Remove_KeyValuePair_MatchingPair_RaisesOneRemoveEvent()
+    {
+        var dict = new TrackingDictionary<string, int> { { "key", 42 } };
+        var removeCount = 0;
+        TrackingCollectionChangedEventArgs? eventArgs = null;
+        dict.CollectionChanged += (sender, args) =>
+        {
+            if (args.Action == NotifyCollectionChangedAction.Remove)
+            {
+                removeCount++;
+                eventArgs = args;
+            }
+        };
+
+        var result = ((ICollection<KeyValuePair<string, int>>)dict).Remove(new KeyValuePair<string, int>("key", 42));
+
+        Assert.True(result);
+        Assert.Equal(1, removeCount);
+        Assert.NotNull(eventArgs);
+        Assert.Equal(NotifyCollectionChangedAction.Remove, eventArgs.Action);
+        Assert.Equal("key", eventArgs.Key);
+        Assert.Equal(42, eventArgs.Item);
+        Assert.Empty(dict);
+    }
+
+    [Fact]
+    public void Remove_KeyValuePair_NotifiesBeforeRemoving()
+    {
+        var dict = new TrackingDictionary<string, int> { { "key", 42 } };
+        var containedDuringEvent = false;
+        dict.CollectionChanged += (sender, args) =>
+        {
+            if (args.Action == NotifyCollectionChangedAction.Remove)
+                containedDuringEvent = dict.ContainsKey("key");
+        };
+
+        var result = ((ICollection<KeyValuePair<string, int>>)dict).Remove(new KeyValuePair<string, int>("key", 42));
+
+        Assert.True(result);
+        Assert.True(containedDuringEvent);
+        Assert.Empty(dict);
+    }
+
+    [Fact]
+    public void Remove_KeyValuePair_MismatchedValue_ReturnsFalseAndNoEvent()
+    {
+        var dict = new TrackingDictionary<string, int> { { "key", 42 } };
+        var eventCount = 0;
+        dict.CollectionChanged += (sender, args) => eventCount++;
+
+        var result = ((ICollection<KeyValuePair<string, int>>)dict).Remove(new KeyValuePair<string, int>("key", 7));
+
+        Assert.False(result);
+        Assert.Equal(1, dict.Count);
+        Assert.Equal(0, eventCount);
+    }
+
+    [Fact]
+    public void Remove_KeyValuePair_MissingKey_ReturnsFalseAndNoEvent()
+    {
+        var dict = new TrackingDictionary<string, int> { { "key", 42 } };
+        var eventCount = 0;
+        dict.CollectionChanged += (sender, args) => eventCount++;
+
+        var result = ((ICollection<KeyValuePair<string, int>>)dict).Remove(new KeyValuePair<string, int>("missing", 1));
+
+        Assert.False(result);
+        Assert.Equal(1, dict.Count);
+        Assert.Equal(0, eventCount);
+    }
+
+    [Fact]
+    public void Remove_KeyValuePair_NoSubscriber_StillRemoves()
+    {
+        var dict = new TrackingDictionary<string, int> { { "key", 42 } };
+
+        var result = ((ICollection<KeyValuePair<string, int>>)dict).Remove(new KeyValuePair<string, int>("key", 42));
+
+        Assert.True(result);
+        Assert.Empty(dict);
+    }
+
+    [Fact]
     public void Indexer_Set_UpdatesValueAndTriggersEvents()
     {
         var dict = new TrackingDictionary<string, int> { { "key1", 10 } };
