@@ -62,6 +62,7 @@
     <Compile Include="TestPauseProceduralInstances.cs" />
     <Compile Include="TestSoundEffect.cs" />
     <Compile Include="TestSoundEffectInstance.cs" />
+    <Compile Include="TestSoundInstancePosition.cs" />
     <Compile Include="TestSoundMusic.cs" />
     <Compile Include="VideoSmokeTest.cs" />
   </ItemGroup>
