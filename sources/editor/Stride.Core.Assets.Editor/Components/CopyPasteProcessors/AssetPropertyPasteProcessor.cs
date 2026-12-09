@@ -36,12 +36,14 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
 
             var sourceCategory = sourceTypeDescriptor.Category;
             var targetCategory = targetTypeDescriptor.Category;
-            // Can only paste a collection into another collection, or a dictionary into a dictionary
+            // Can only paste a collection into another collection, or a dictionary into a dictionary.
+            // Lists, sets and other collections are interchangeable: a collection declared as an interface is one of them.
             if (sourceCategory != targetCategory &&
                 (sourceCategory == DescriptorCategory.List ||
                     sourceCategory == DescriptorCategory.Dictionary ||
                     sourceCategory == DescriptorCategory.Set ||
-                    sourceCategory == DescriptorCategory.Collection))
+                    sourceCategory == DescriptorCategory.Collection) &&
+                !(IsItemCollection(sourceCategory) && IsItemCollection(targetCategory)))
             {
                 return false;
             }
@@ -59,6 +61,11 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
             var sourceType = TypeDescriptorFactory.Default.Find(pastedDataType).GetInnerCollectionType();
             var destinationType = TypeDescriptorFactory.Default.Find(targetMemberType).GetInnerCollectionType();
             return TypeConverterHelper.CanConvert(sourceType, destinationType);
+        }
+
+        private static bool IsItemCollection(DescriptorCategory category)
+        {
+            return category is DescriptorCategory.List or DescriptorCategory.Set or DescriptorCategory.Collection;
         }
 
         /// <inheritdoc />
@@ -566,6 +573,30 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
             public object Data { get; set; }
         }
 
+        /// <summary>
+        /// Creates the collection that holds the pasted items until they are added to the target.
+        /// It cannot be the declared type when that type is an interface or an abstract class.
+        /// </summary>
+        private static object CreateCarrierCollection(Type declaredType, Type concreteGenericDefinition, params Type[] typeArguments)
+        {
+            if (declaredType.IsInterface || declaredType.IsAbstract)
+            {
+                return Activator.CreateInstance(concreteGenericDefinition.MakeGenericType(typeArguments));
+            }
+
+            return Activator.CreateInstance(declaredType, true);
+        }
+
+        private static CollectionDescriptor GetCollectionDescriptor(object collection)
+        {
+            return (CollectionDescriptor)TypeDescriptorFactory.Default.Find(collection.GetType());
+        }
+
+        private static DictionaryDescriptor GetDictionaryDescriptor(object dictionary)
+        {
+            return (DictionaryDescriptor)TypeDescriptorFactory.Default.Find(dictionary.GetType());
+        }
+
         private static bool ConvertForCollection(CollectionDescriptor collectionDescriptor, [NotNull] ref object data)
         {
             if (CollectionDescriptor.IsCollection(data.GetType()))
@@ -579,8 +610,8 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
                 if (!TypeConverterHelper.TryConvert(data, collectionDescriptor.ElementType, out convertedData))
                     return false;
 
-                var convertedCollection = Activator.CreateInstance(collectionDescriptor.Type, true);
-                collectionDescriptor.Add(convertedCollection, convertedData);
+                var convertedCollection = CreateCarrierCollection(collectionDescriptor.Type, typeof(List<>), collectionDescriptor.ElementType);
+                GetCollectionDescriptor(convertedCollection).Add(convertedCollection, convertedData);
                 data = convertedCollection;
             }
             return true;
@@ -599,8 +630,8 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
                 if (!TypeConverterHelper.TryConvert(data, listDescriptor.ElementType, out convertedData))
                     return false;
 
-                var convertedCollection = Activator.CreateInstance(listDescriptor.Type, true);
-                listDescriptor.Add(convertedCollection, convertedData);
+                var convertedCollection = CreateCarrierCollection(listDescriptor.Type, typeof(List<>), listDescriptor.ElementType);
+                GetCollectionDescriptor(convertedCollection).Add(convertedCollection, convertedData);
                 data = convertedCollection;
             }
             return true;
@@ -619,8 +650,8 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
                 if (!TypeConverterHelper.TryConvert(data, setDescriptor.ElementType, out convertedData))
                     return false;
 
-                var convertedCollection = Activator.CreateInstance(setDescriptor.Type, true);
-                setDescriptor.Add(convertedCollection, convertedData);
+                var convertedCollection = CreateCarrierCollection(setDescriptor.Type, typeof(HashSet<>), setDescriptor.ElementType);
+                GetCollectionDescriptor(convertedCollection).Add(convertedCollection, convertedData);
                 data = convertedCollection;
             }
             return true;
@@ -645,8 +676,8 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
                 if (value == null || !TypeConverterHelper.TryConvert(value, dictionaryDescriptor.ValueType, out value))
                     return false;
 
-                convertedDictionary = Activator.CreateInstance(dictionaryDescriptor.Type, true);
-                dictionaryDescriptor.SetValue(convertedDictionary, key, value);
+                convertedDictionary = CreateCarrierCollection(dictionaryDescriptor.Type, typeof(Dictionary<,>), dictionaryDescriptor.KeyType, dictionaryDescriptor.ValueType);
+                GetDictionaryDescriptor(convertedDictionary).SetValue(convertedDictionary, key, value);
             }
             data = convertedDictionary;
             return true;
@@ -704,14 +735,15 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
             try
             {
                 var sourceCollectionType = sourceCollection.GetType();
-                // Already same type
-                if (collectionDescriptor.Type == sourceCollectionType)
+                // Already compatible with the declared type
+                if (collectionDescriptor.Type.IsAssignableFrom(sourceCollectionType))
                 {
                     convertedCollection = sourceCollection;
                     return true;
                 }
 
-                convertedCollection = Activator.CreateInstance(collectionDescriptor.Type, true);
+                convertedCollection = CreateCarrierCollection(collectionDescriptor.Type, typeof(List<>), collectionDescriptor.ElementType);
+                var convertedCollectionDescriptor = GetCollectionDescriptor(convertedCollection);
                 var sourceCollectionDescriptor = (CollectionDescriptor)TypeDescriptorFactory.Default.Find(sourceCollectionType);
                 foreach (var item in EnumerateCollection(sourceCollection, sourceCollectionDescriptor))
                 {
@@ -721,9 +753,9 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
                         // (optimistic) try to convert the remaining items
                         continue;
                     }
-                    collectionDescriptor.Add(convertedCollection, obj);
+                    convertedCollectionDescriptor.Add(convertedCollection, obj);
                 }
-                return collectionDescriptor.GetCollectionCount(convertedCollection) > 0;
+                return convertedCollectionDescriptor.GetCollectionCount(convertedCollection) > 0;
             }
             catch (InvalidCastException) { }
             catch (InvalidOperationException) { }
@@ -751,14 +783,15 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
             try
             {
                 var sourceListType = sourceList.GetType();
-                // Already same type
-                if (listDescriptor.Type == sourceListType)
+                // Already compatible with the declared type
+                if (listDescriptor.Type.IsAssignableFrom(sourceListType))
                 {
                     convertedList = sourceList;
                     return true;
                 }
 
-                convertedList = Activator.CreateInstance(listDescriptor.Type, true);
+                convertedList = CreateCarrierCollection(listDescriptor.Type, typeof(List<>), listDescriptor.ElementType);
+                var convertedListDescriptor = (ListDescriptor)TypeDescriptorFactory.Default.Find(convertedList.GetType());
                 var sourceListDescriptor = (ListDescriptor)TypeDescriptorFactory.Default.Find(sourceListType);
                 foreach (var item in EnumerateList(sourceList, sourceListDescriptor))
                 {
@@ -768,9 +801,9 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
                         // (optimistic) try to convert the remaining items
                         continue;
                     }
-                    listDescriptor.Add(sourceList, obj);
+                    convertedListDescriptor.Add(convertedList, obj);
                 }
-                return listDescriptor.GetCollectionCount(convertedList) > 0;
+                return convertedListDescriptor.GetCollectionCount(convertedList) > 0;
             }
             catch (InvalidCastException) { }
             catch (InvalidOperationException) { }
@@ -798,14 +831,15 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
             try
             {
                 var sourceSetType = sourceSet.GetType();
-                // Already same type
-                if (setDescriptor.Type == sourceSetType)
+                // Already compatible with the declared type
+                if (setDescriptor.Type.IsAssignableFrom(sourceSetType))
                 {
                     convertedSet = sourceSet;
                     return true;
                 }
 
-                convertedSet = Activator.CreateInstance(setDescriptor.Type, true);
+                convertedSet = CreateCarrierCollection(setDescriptor.Type, typeof(HashSet<>), setDescriptor.ElementType);
+                var convertedSetDescriptor = (SetDescriptor)TypeDescriptorFactory.Default.Find(convertedSet.GetType());
                 var sourceSetDescriptor = (ListDescriptor)TypeDescriptorFactory.Default.Find(sourceSetType);
                 foreach (var item in EnumerateList(sourceSet, sourceSetDescriptor))
                 {
@@ -815,9 +849,9 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
                         // (optimistic) try to convert the remaining items
                         continue;
                     }
-                    setDescriptor.Add(sourceSet, obj);
+                    convertedSetDescriptor.Add(convertedSet, obj);
                 }
-                return setDescriptor.GetCollectionCount(convertedSet) > 0;
+                return convertedSetDescriptor.GetCollectionCount(convertedSet) > 0;
             }
             catch (InvalidCastException) { }
             catch (InvalidOperationException) { }
@@ -845,14 +879,15 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
             try
             {
                 var sourceDictionaryType = sourceDictionary.GetType();
-                // Already same type
-                if (dictionaryDescriptor.Type == sourceDictionary.GetType())
+                // Already compatible with the declared type
+                if (dictionaryDescriptor.Type.IsAssignableFrom(sourceDictionaryType))
                 {
                     convertedDictionary = sourceDictionary;
                     return true;
                 }
 
-                convertedDictionary = Activator.CreateInstance(dictionaryDescriptor.Type, true);
+                convertedDictionary = CreateCarrierCollection(dictionaryDescriptor.Type, typeof(Dictionary<,>), dictionaryDescriptor.KeyType, dictionaryDescriptor.ValueType);
+                var convertedDictionaryDescriptor = GetDictionaryDescriptor(convertedDictionary);
                 var sourceDictionaryDescriptor = (DictionaryDescriptor)TypeDescriptorFactory.Default.Find(sourceDictionaryType);
                 foreach (var k in sourceDictionaryDescriptor.GetKeys(sourceDictionary))
                 {
@@ -868,9 +903,9 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
                         // (optimistic) try to convert the remaining items
                         continue;
                     }
-                    dictionaryDescriptor.SetValue(convertedDictionary, key, value);
+                    convertedDictionaryDescriptor.SetValue(convertedDictionary, key, value);
                 }
-                return dictionaryDescriptor.GetKeys(convertedDictionary)?.Count > 0;
+                return convertedDictionaryDescriptor.GetKeys(convertedDictionary)?.Count > 0;
             }
             catch (InvalidCastException) { }
             catch (InvalidOperationException) { }
