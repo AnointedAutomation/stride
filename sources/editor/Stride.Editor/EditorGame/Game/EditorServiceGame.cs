@@ -117,11 +117,12 @@ namespace Stride.Editor.EditorGame.Game
         public bool Faulted { get; set; }
 
         /// <summary>
-        /// Gets or sets whether the editor asked the game to exit while it was faulted.
+        /// Gets or sets whether the editor asked the game to exit.
         /// </summary>
         /// <remarks>
-        /// A faulted game does not run its script system, so an exit posted there never runs: the game ends its loop
-        /// from its next update instead.
+        /// The editor asks every game it closes, because a running game can fault before the shutdown posted to its script
+        /// system runs. <see cref="Update"/> acts on the request only while the game is faulted, where that shutdown never
+        /// runs: the game ends its loop from its next update instead.
         /// </remarks>
         public bool ExitRequested
         {

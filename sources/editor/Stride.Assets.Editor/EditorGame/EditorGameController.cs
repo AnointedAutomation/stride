@@ -185,12 +185,12 @@ public abstract class EditorGameController<TEditorGame> : IEditorGameController
         // Clean after everything. A faulted game never runs its script system, so the shutdown posted there would never
         // run and the game thread would live on with its graphics memory: it ends its loop on its next update instead.
         // The request is set even for a running game, since it can fault after this check: whichever path comes first ends
-        // the loop, and the services are disposed once by either of them.
+        // the loop, and the services are disposed once by either of them. A shutdown that ended on a fault is logged where
+        // the game thread ends.
         Game.ExitRequested = true;
         Task shutdown;
         if (Game.Faulted)
         {
-            Logger.Warning($"The game of [{Asset.Url}] faulted: shutting it down without running its scripts.");
             shutdown = GameEnded;
         }
         else
@@ -534,6 +534,9 @@ public abstract class EditorGameController<TEditorGame> : IEditorGameController
                 // The viewport still has to go: its frame exporter holds GPU objects of the game's device
                 Logger.Error($"Unable to dispose the services of the game of [{Asset.Url}].", e);
             }
+            // A game that faulted ends here, whether the editor asked it to exit or posted its shutdown before the fault
+            if (Game.Faulted)
+                Logger.Warning($"The game of [{Asset.Url}] faulted: it shut down without running its scripts.");
             Viewport.Dispose();
         }
         finally
