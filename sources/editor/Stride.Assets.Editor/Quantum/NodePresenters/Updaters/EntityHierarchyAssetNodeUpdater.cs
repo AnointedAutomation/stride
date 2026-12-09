@@ -8,6 +8,7 @@ using Stride.Core;
 using Stride.Core.Annotations;
 using Stride.Core.Assets.Editor.Quantum.NodePresenters.Commands;
 using Stride.Core.Assets.Editor.Quantum.NodePresenters.Keys;
+using Stride.Core.Assets.Editor.ViewModels;
 using Stride.Core.Assets.Presentation.Quantum.NodePresenters;
 using Stride.Core.Extensions;
 using Stride.Core.Reflection;
@@ -77,7 +78,13 @@ internal sealed class EntityHierarchyAssetNodeUpdater : AssetNodePresenterUpdate
         if (typeof(EntityComponent).IsAssignableFrom(node.Type)
             || node.Type.IsInterface && node.Type.IsImplementedOnAny<EntityComponent>())
         {
-            node.AttachedProperties.Add(ReferenceData.Key, new ComponentReferenceViewModel());
+            // SessionNodeUpdater runs before this updater (SessionObjectPropertiesViewModel registers it, StrideNodePresenters
+            // the Stride ones), so a type that is content as well as a component, such as IIdentifiable, already has a content
+            // reference here: it gets one that accepts both instead of a second reference under the same key.
+            if (node.AttachedProperties.TryGetValue(ReferenceData.Key, out var existing) && existing is ContentReferenceViewModel contentReference)
+                node.AttachedProperties.Set(ReferenceData.Key, new ComponentOrContentReferenceViewModel(contentReference));
+            else
+                node.AttachedProperties.Add(ReferenceData.Key, new ComponentReferenceViewModel());
         }
         if (typeof(Entity) == node.Type)
         {
