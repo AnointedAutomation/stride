@@ -528,6 +528,18 @@ namespace Stride.Graphics
                 clipped = true
             };
 
+            // A mutable image lets an sRGB and a UNORM view of the same back buffer exist; the list must start
+            // with the image format. Direct3D swapchains are non-sRGB, so only Vulkan needs this.
+            var viewFormats = GraphicsDevice.HasSwapchainMutableFormatSupport ? GetSwapchainViewFormats(backBufferFormat) : Array.Empty<VkFormat>();
+            var hasViewFormatList = viewFormats.Length == 2;
+            var imageFormatListInfo = new VkImageFormatListCreateInfo
+            {
+                sType = VkStructureType.ImageFormatListCreateInfo,
+                viewFormatCount = (uint)viewFormats.Length,
+            };
+            if (hasViewFormatList)
+                swapchainCreateInfo.flags |= VkSwapchainCreateFlagsKHR.MutableFormat;
+
             // Exclusive full screen when the presenter is full screen; otherwise never, so a borderless
             // full-screen window is not promoted to exclusive by the driver
             var fullScreenExclusiveInfo = new VkSurfaceFullScreenExclusiveInfoEXT
@@ -536,18 +548,52 @@ namespace Stride.Graphics
                 fullScreenExclusive = Description.IsFullScreen ? VkFullScreenExclusiveEXT.Allowed : VkFullScreenExclusiveEXT.Disallowed,
             };
             if (GraphicsDevice.HasFullScreenExclusiveSupport)
-                swapchainCreateInfo.pNext = &fullScreenExclusiveInfo;
-            else if (Description.IsFullScreen && Platform.Type == PlatformType.Windows && !hasWarnedFullScreenExclusiveUnavailable)
             {
-                hasWarnedFullScreenExclusiveUnavailable = true;
-                Log.Warning("VK_EXT_full_screen_exclusive is not available: the driver decides whether the full-screen window gets exclusive mode");
+                if (hasViewFormatList)
+                    fullScreenExclusiveInfo.pNext = &imageFormatListInfo;
+                swapchainCreateInfo.pNext = &fullScreenExclusiveInfo;
             }
-            GraphicsDevice.CheckResult(GraphicsDevice.NativeDeviceApi.vkCreateSwapchainKHR(GraphicsDevice.NativeDevice, &swapchainCreateInfo, null, out var newSwapChain));
+            else
+            {
+                if (hasViewFormatList)
+                    swapchainCreateInfo.pNext = &imageFormatListInfo;
+                if (Description.IsFullScreen && Platform.Type == PlatformType.Windows && !hasWarnedFullScreenExclusiveUnavailable)
+                {
+                    hasWarnedFullScreenExclusiveUnavailable = true;
+                    Log.Warning("VK_EXT_full_screen_exclusive is not available: the driver decides whether the full-screen window gets exclusive mode");
+                }
+            }
+
+            // pViewFormats must stay pinned until the swapchain is created
+            VkResult createResult;
+            VkSwapchainKHR newSwapChain;
+            fixed (VkFormat* pViewFormats = viewFormats)
+            {
+                imageFormatListInfo.pViewFormats = pViewFormats;
+                createResult = GraphicsDevice.NativeDeviceApi.vkCreateSwapchainKHR(GraphicsDevice.NativeDevice, &swapchainCreateInfo, null, out newSwapChain);
+            }
+            GraphicsDevice.CheckResult(createResult);
 
             DestroySwapchain();
 
             swapChain = newSwapChain;
             CreateBackBuffers();
+        }
+
+        /// <summary>
+        ///   Gets the formats a swapchain image can be viewed with, the image format first: the sRGB format and its
+        ///   UNORM twin for the 8-bit formats, and no other format for anything else.
+        /// </summary>
+        internal static VkFormat[] GetSwapchainViewFormats(VkFormat format)
+        {
+            return format switch
+            {
+                VkFormat.B8G8R8A8Srgb => new[] { format, VkFormat.B8G8R8A8Unorm },
+                VkFormat.B8G8R8A8Unorm => new[] { format, VkFormat.B8G8R8A8Srgb },
+                VkFormat.R8G8B8A8Srgb => new[] { format, VkFormat.R8G8B8A8Unorm },
+                VkFormat.R8G8B8A8Unorm => new[] { format, VkFormat.R8G8B8A8Srgb },
+                _ => Array.Empty<VkFormat>(),
+            };
         }
 
         private unsafe void RecreateSurface()
