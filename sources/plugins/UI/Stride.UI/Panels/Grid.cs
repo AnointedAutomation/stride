@@ -70,6 +70,8 @@ namespace Stride.UI.Panels
             RowDefinitions.CollectionChanged += DefinitionCollectionChanged;
             ColumnDefinitions.CollectionChanged += DefinitionCollectionChanged;
             LayerDefinitions.CollectionChanged += DefinitionCollectionChanged;
+
+            UpdateComputedStripDefinitions();
         }
 
         private void DefinitionCollectionChanged(object sender, TrackingCollectionChangedEventArgs trackingCollectionChangedEventArgs)
@@ -683,10 +685,7 @@ namespace Stride.UI.Panels
 
         private void CheckChildrenPositionsAndAdjustGridSize()
         {
-            // Setup strips (use a default entry if nothing is set)
-            CreateDefaultStripIfNecessary(ref dimensionData[0].StripDefinitions, ColumnDefinitions);
-            CreateDefaultStripIfNecessary(ref dimensionData[1].StripDefinitions, RowDefinitions);
-            CreateDefaultStripIfNecessary(ref dimensionData[2].StripDefinitions, LayerDefinitions);
+            UpdateComputedStripDefinitions();
 
             // add default strip definitions as long as one element is partially outside of the grid
             foreach (var child in VisualChildrenCollection)
@@ -699,6 +698,16 @@ namespace Stride.UI.Panels
                         logger.Warning($"Element 'Name={child}' is outside of the grid 'Name={Name}' definition for [{(dim == 0 ? "Column" : dim == 1 ? "Row" : "Layer")}].");
                 }
             }
+        }
+
+        /// <summary>
+        /// Sets up the computed strip definitions, using a default entry if the user defines none.
+        /// </summary>
+        private void UpdateComputedStripDefinitions()
+        {
+            CreateDefaultStripIfNecessary(ref dimensionData[0].StripDefinitions, ColumnDefinitions);
+            CreateDefaultStripIfNecessary(ref dimensionData[1].StripDefinitions, RowDefinitions);
+            CreateDefaultStripIfNecessary(ref dimensionData[2].StripDefinitions, LayerDefinitions);
         }
 
         private static void CreateDefaultStripIfNecessary(ref StripDefinitionCollection computedCollection, StripDefinitionCollection userCollection)
