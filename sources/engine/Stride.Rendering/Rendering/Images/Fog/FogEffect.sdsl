@@ -13,6 +13,7 @@ namespace Stride.Rendering.Images
         stage float zFar = 1000.0f;
         stage float zNear = 0.1f;
         stage bool skipBG = false;
+        stage float BackgroundDistance;
 
         [Color]
         stage float3 FogColor = float3(1.0, 1.0, 1.0);
@@ -22,10 +23,12 @@ namespace Stride.Rendering.Images
         {
             float4 color = Texture0.Sample(PointSampler, streams.TexCoord);
             float z_b = DepthTexture.SampleLevel(PointSampler, streams.TexCoord, 0.0).x;
-            
-            if (!skipBG || z_b < 1.0) {
-                float z_n = 2.0 * z_b - 1.0;
-                float dist = 2.0 * zNear * zFar / (zFar + zNear - z_n * (zFar - zNear));
+
+            // Stride projections write depth in [0, 1], so undo that to get the view distance in meters.
+            float dist = zNear * zFar / (zFar - z_b * (zFar - zNear));
+
+            // Skip the cleared depth, and anything the user calls background such as a sky mesh.
+            if (!skipBG || (z_b < 1.0 && dist < BackgroundDistance)) {
                 dist -= FogStart;
             
                 float fogAmount = clamp(exp(dist * -Density), 0.0, 1.0);
