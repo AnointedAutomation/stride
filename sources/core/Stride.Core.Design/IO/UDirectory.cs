@@ -36,13 +36,20 @@ public sealed class UDirectory : UPath
     }
 
     /// <summary>
-    /// Gets the name of the directory.
+    /// Gets the name of the directory, which is its last path component.
     /// </summary>
-    /// <returns>The name of the directory.</returns>
+    /// <returns>
+    /// The name of the directory, or an empty string for a path that names no directory: "." and ".." refer to
+    /// another directory, and a root such as "/" or "C:/" has no name.
+    /// </returns>
     public string GetDirectoryName()
     {
         var index = FullPath.IndexOfReverse(DirectorySeparatorChar);
-        return index >= 0 ? FullPath[(index + 1)..] : string.Empty;
+        var name = index >= 0 ? FullPath[(index + 1)..] : FullPath;
+        // "." and ".." point to another directory, and a path that is only a drive ("C:") names no directory.
+        // ':' rather than Path.VolumeSeparatorChar: that is '/' outside Windows, where "C:/" normalizes to "C:".
+        var isCurrentOrParent = string.Equals(name, ".", StringComparison.Ordinal) || string.Equals(name, "..", StringComparison.Ordinal);
+        return isCurrentOrParent || name.EndsWith(':') ? string.Empty : name;
     }
 
     /// <summary>
