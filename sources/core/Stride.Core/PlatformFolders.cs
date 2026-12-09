@@ -11,7 +11,8 @@ namespace Stride.Core;
 /// </summary>
 public static class PlatformFolders
 {
-    // TODO: This class should not try to initialize directories...etc. Try to find another way to do this
+    // On desktop, the writable folders live in a per-user folder, outside the application folder, which may be read-only.
+    private static readonly string? configuredWritableRoot = PlatformFolderOptions.Freeze();
 
     /// <summary>
     /// The system temporary directory.
@@ -90,8 +91,7 @@ public static class PlatformFolders
         Directory.CreateDirectory(directory);
         return directory;
 #else
-        // TODO: Should we add "local" ?
-        var directory = Path.Combine(GetApplicationBinaryDirectory(), "local");
+        var directory = Path.Combine(GetDesktopWritableRoot(), "local");
         Directory.CreateDirectory(directory);
         return directory;
 #endif
@@ -110,8 +110,7 @@ public static class PlatformFolders
         Directory.CreateDirectory(directory);
         return directory;
 #else
-        // TODO: Should we add "local" ?
-        var directory = Path.Combine(GetApplicationBinaryDirectory(), "roaming");
+        var directory = Path.Combine(GetDesktopWritableRoot(), "roaming");
         Directory.CreateDirectory(directory);
         return directory;
 #endif
@@ -126,11 +125,27 @@ public static class PlatformFolders
 #elif STRIDE_PLATFORM_IOS
         var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "..", "Library", "Caches");
 #else
-        // TODO: Should we add "local" ?
-        var directory = Path.Combine(GetApplicationBinaryDirectory(), "cache");
+        var directory = Path.Combine(GetDesktopWritableRoot(), "cache");
 #endif
         Directory.CreateDirectory(directory);
         return directory;
+    }
+
+    private static string GetDesktopWritableRoot()
+    {
+        return ResolveWritableRoot(configuredWritableRoot, GetApplicationExecutablePath(), Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+    }
+
+    internal static string ResolveWritableRoot(string? configuredRoot, string? executablePath, string localApplicationData)
+    {
+        if (!string.IsNullOrEmpty(configuredRoot))
+            return configuredRoot;
+        if (string.IsNullOrEmpty(executablePath))
+            throw new InvalidOperationException("Cannot choose a writable folder: the executable name is unknown. Set PlatformFolderOptions.WritableRoot before using PlatformFolders.");
+        if (string.IsNullOrEmpty(localApplicationData))
+            throw new InvalidOperationException("Cannot choose a writable folder: the local application data folder is unknown. Set PlatformFolderOptions.WritableRoot before using PlatformFolders.");
+
+        return Path.Combine(localApplicationData, "Stride", Path.GetFileNameWithoutExtension(executablePath));
     }
 
     [UnconditionalSuppressMessage("SingleFile", "IL3000", Justification = "Falls back to Environment.ProcessPath when Location is empty.")]
