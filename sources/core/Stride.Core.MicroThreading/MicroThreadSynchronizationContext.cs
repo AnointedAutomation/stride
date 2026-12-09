@@ -30,9 +30,14 @@ public class MicroThreadSynchronizationContext : SynchronizationContext, IMicroT
         {
             d(state);
         }
-        else if (microThread.State == MicroThreadState.Completed)
+        else if (microThread.State is MicroThreadState.Completed or MicroThreadState.Canceled or MicroThreadState.Failed)
         {
-            throw new InvalidOperationException("MicroThread is already completed but still posting continuations.");
+            // The microthread that owned this context has finished; run the late continuation as new scheduler work.
+            microThread.Scheduler.Add(() =>
+            {
+                d(state);
+                return Task.CompletedTask;
+            });
         }
         else
         {

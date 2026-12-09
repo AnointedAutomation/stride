@@ -370,4 +370,46 @@ public class TestMicroThread
         }
         Assert.True(completed);
     }
+
+    [Fact]
+    public void PostToFinishedMicroThreadDoesNotThrow()
+    {
+        var scheduler = new Scheduler();
+        SynchronizationContext? captured = null;
+        var microThread = scheduler.Add(() =>
+        {
+            captured = SynchronizationContext.Current;
+            return Task.CompletedTask;
+        });
+        scheduler.Run();
+
+        Assert.NotNull(captured);
+        var context = Assert.IsType<MicroThreadSynchronizationContext>(captured);
+        Assert.Equal(MicroThreadState.Completed, microThread.State);
+
+        Assert.Null(Record.Exception(() => context.Post(_ => { }, null)));
+    }
+
+    [Fact]
+    public void PostToFinishedMicroThreadRunsContinuationOnScheduler()
+    {
+        var scheduler = new Scheduler();
+        SynchronizationContext? captured = null;
+        scheduler.Add(() =>
+        {
+            captured = SynchronizationContext.Current;
+            return Task.CompletedTask;
+        });
+        scheduler.Run();
+
+        Assert.NotNull(captured);
+        var context = Assert.IsType<MicroThreadSynchronizationContext>(captured);
+
+        var ran = false;
+        context.Post(_ => ran = true, null);
+        Assert.False(ran);
+
+        scheduler.Run();
+        Assert.True(ran);
+    }
 }
