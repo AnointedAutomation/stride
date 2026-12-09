@@ -34,6 +34,7 @@ public sealed class ThumbnailServiceTests
         private readonly SemaphoreSlim compiled = new(0);
         private readonly List<AssetItem> compiledAssets = [];
         private volatile bool holdNextCompilation;
+        private volatile bool throwNextCompilation;
 
         private Harness(ServicesSessionFixture fixture)
         {
@@ -88,6 +89,11 @@ public sealed class ThumbnailServiceTests
         public void Release() => gate.Set();
 
         /// <summary>
+        /// Makes the next compilation record itself as usual, then throw: its build steps could not be prepared.
+        /// </summary>
+        public void ThrowOnNextCompilation() => throwNextCompilation = true;
+
+        /// <summary>
         /// Waits until <paramref name="count"/> more compilations happened.
         /// </summary>
         public async Task WaitForCompilations(int count)
@@ -110,6 +116,11 @@ public sealed class ThumbnailServiceTests
                 Compiled.Add(asset.Location.GetFileName());
             }
             compiled.Release();
+            if (throwNextCompilation)
+            {
+                throwNextCompilation = false;
+                throw new InvalidOperationException("Test failure");
+            }
             return new ListBuildStep();
         }
 
@@ -186,6 +197,55 @@ public sealed class ThumbnailServiceTests
 
         service.NotifyThumbnailBuilt(new ThumbnailBuiltEventArgs { AssetId = asset.Id, Url = asset.Url, Result = ThumbnailBuildResult.Succeeded, ThumbnailId = ObjectId.New() });
         await harness.WaitForCompilations(1);
+
+        Assert.Equal(["A", "A"], harness.Compiled);
+    }
+
+    /// <summary>
+    ///   Proves that a thumbnail whose build preparation throws does not stay in progress: the next request for it is
+    ///   built again instead of only setting a continuation.
+    /// </summary>
+    [Fact]
+    public async Task AThumbnailWhosePreparationThrowsIsBuiltAgainOnTheNextRequest()
+    {
+        await using var fixture = await OpenAsync("A");
+        using var harness = await Harness.CreateAsync(fixture, holdNextCompilation: false);
+        var service = harness.Service;
+        var asset = fixture.Asset("Textures/A");
+
+        harness.ThrowOnNextCompilation();
+        service.AddThumbnailAssetItems([asset.AssetItem], QueuePosition.First);
+        await harness.WaitForCompilations(1);
+
+        // The preparation threw: the asset must not be in progress anymore
+        service.AddThumbnailAssetItems([asset.AssetItem], QueuePosition.First);
+        await harness.WaitForCompilations(1);
+
+        Assert.Equal(["A", "A"], harness.Compiled);
+    }
+
+    /// <summary>
+    ///   Proves that a request made while a thumbnail's preparation throws is kept as a continuation and built after it,
+    ///   once the failed preparation has ended the in-progress entry.
+    /// </summary>
+    [Fact]
+    public async Task ARequestWhilePreparationThrowsIsQueuedAfterIt()
+    {
+        await using var fixture = await OpenAsync("A");
+        using var harness = await Harness.CreateAsync(fixture, holdNextCompilation: true);
+        var service = harness.Service;
+        var asset = fixture.Asset("Textures/A");
+
+        harness.ThrowOnNextCompilation();
+        service.AddThumbnailAssetItems([asset.AssetItem], QueuePosition.First);
+        await ExclusiveDispatcherService.WaitUntilAsync(() => harness.Holding.IsSet, "the held compilation", Timeout);
+
+        // The asset is in progress, so this request becomes a continuation
+        service.AddThumbnailAssetItems([asset.AssetItem], QueuePosition.First);
+        Assert.Equal(0, service.PendingThumbnailCount);
+
+        harness.Release();
+        await harness.WaitForCompilations(2);
 
         Assert.Equal(["A", "A"], harness.Compiled);
     }

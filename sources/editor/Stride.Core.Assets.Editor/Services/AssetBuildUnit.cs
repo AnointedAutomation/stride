@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Stride.Core.BuildEngine;
+using Stride.Core.Diagnostics;
 using Stride.Core.Serialization.Contents;
 
 namespace Stride.Core.Assets.Editor.Services
@@ -26,6 +27,7 @@ namespace Stride.Core.Assets.Editor.Services
 
     public abstract class AssetBuildUnit : IComparable<AssetBuildUnit>
     {
+        private static readonly Logger Log = GlobalLogger.GetLogger("AssetBuildUnit");
         private readonly TaskCompletionSource<ResultStatus> taskCompletionSource = new TaskCompletionSource<ResultStatus>();
         private ListBuildStep buildStep;
 
@@ -59,10 +61,10 @@ namespace Stride.Core.Assets.Editor.Services
             {
                 buildStep = Prepare();
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                // TODO: properly log errors
-                //Builder.Logger.Error("An exception was triggered during the compilation of the preview items '{0}':\n" + e.Message, AssetItem.Location);
+                // The builder skips a unit whose build steps could not be prepared.
+                Log.Error($"The build steps of the build unit '{Identifier.AssetIdentifier}' of context '{Identifier.ContextIdentifier}' could not be prepared.", e);
                 return null;
             }
             if (buildStep != null)
