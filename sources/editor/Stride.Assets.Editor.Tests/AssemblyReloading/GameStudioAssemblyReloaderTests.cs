@@ -87,6 +87,41 @@ public sealed class GameStudioAssemblyReloaderTests
         Assert.Equal(7, reloaded.GetType().GetField("Size")!.GetValue(reloaded));
     }
 
+    /// <summary>
+    /// Proves that a reloaded component is serialized with its own object references only: a reference to a component
+    /// that another component of the same entity holds under the same member name is not applied to it.
+    /// </summary>
+    [Fact]
+    public async Task AComponentKeepsItsOwnMembersWhenAnotherComponentHasAReferenceWithTheSameName()
+    {
+        await using var probe = new ProbeAssemblies();
+        await using var fixture = await AssetsSessionFixture.OpenAsync(initializeEditor: false, [("MainScene", new SceneAsset())]);
+        Assert.False(fixture.Result.HasErrors, fixture.Log);
+        var loadedAssembly = probe.LoadFirstVersion(fixture);
+
+        var model = new ModelComponent();
+        var link = new ModelNodeLinkComponent { Target = model };
+        var component = (EntityComponent)Activator.CreateInstance(loadedAssembly.Assembly!.GetType(ProbeAssemblies.TypeName)!)!;
+        component.GetType().GetField("Target")!.SetValue(component, "abc");
+        AddEntity(fixture, new Entity("Probe") { model, link, component });
+
+        var log = new LoggerResult();
+        var undoRedo = fixture.Session.UndoRedoService;
+        Assert.NotNull(undoRedo);
+        using (undoRedo.CreateTransaction())
+        {
+            GameStudioAssemblyReloader.Reload(fixture.Session, log, () => { }, () => { }, new() { [loadedAssembly] = probe.SecondVersionPath });
+        }
+        Assert.DoesNotContain(log.Messages, x => x.Type >= LogMessageType.Warning);
+
+        var reloaded = ProbeComponent(fixture);
+        Assert.NotSame(probe.FirstVersion, reloaded.GetType().Assembly);
+        Assert.Equal("abc", reloaded.GetType().GetField("Target")!.GetValue(reloaded));
+
+        var entity = ((SceneAsset)fixture.Asset("MainScene").Asset).Hierarchy.Parts.Values.Single().Entity;
+        Assert.Same(model, entity.Components.OfType<ModelNodeLinkComponent>().Single().Target);
+    }
+
     private static void AddEntity(AssetsSessionFixture fixture, Entity entity)
     {
         var graph = (AssetCompositeHierarchyPropertyGraph<EntityDesign, Entity>)fixture.Asset<SceneViewModel>("MainScene").PropertyGraph;

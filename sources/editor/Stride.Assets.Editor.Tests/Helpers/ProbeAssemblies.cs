@@ -103,6 +103,7 @@ internal sealed class ProbeAssemblies : IAsyncDisposable
         var type = module.DefineType(TypeName, TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.Class, typeof(EntityComponent));
         type.SetCustomAttribute(new CustomAttributeBuilder(typeof(DataContractAttribute).GetConstructor([typeof(string)])!, [name]));
         type.DefineField("Speed", typeof(int), FieldAttributes.Public);
+        type.DefineField("Target", typeof(string), FieldAttributes.Public);
         if (withRange)
             type.DefineField("Range", typeof(float), FieldAttributes.Public);
         type.DefineDefaultConstructor(MethodAttributes.Public);
