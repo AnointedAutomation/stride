@@ -101,6 +101,46 @@ public class DispatcherTests
         Assert.Equal(started, Volatile.Read(ref counts[1]));
     }
 
+    /// <summary>
+    /// Proves that <see cref="Dispatcher.ForBatched{TJob}"/> finishes while another thread keeps starting GCs, because its wait
+    /// loop yields to the OS when it has no work instead of spinning in pure user code.
+    /// </summary>
+    [Fact]
+    public void ForBatched_Completes_While_Another_Thread_Forces_GCs()
+    {
+        const int items = 64;
+        var hits = new int[items];
+
+        // A GC must be able to suspend the thread waiting in ForBatched, which it can once that loop yields to the OS
+        var gcThread = new Thread(() =>
+        {
+            for (int i = 0; i < 20; i++)
+            {
+                GC.Collect();
+                Thread.Sleep(1);
+            }
+        });
+        gcThread.Start();
+
+        try
+        {
+            var task = Task.Run(() => Dispatcher.ForBatched(items, hits, static (hits, from, toExclusive) =>
+            {
+                Thread.Sleep(1);
+                for (int i = from; i < toExclusive; i++)
+                    Interlocked.Increment(ref hits[i]);
+            }));
+
+            Assert.True(task.Wait(TimeSpan.FromSeconds(30)), "ForBatched did not return within 30 seconds");
+        }
+        finally
+        {
+            gcThread.Join();
+        }
+
+        Assert.All(hits, hit => Assert.Equal(1, hit));
+    }
+
     public static TheoryData<string, int> SortCases() => new()
     {
         // Over 2,048 items the sort splits the list and sorts the parts on several threads
