@@ -127,6 +127,8 @@ namespace Stride.UI.Controls
 
         private bool isSelectionActive;
 
+        private bool selectionActivationPending;
+
         private Func<char, bool> characterFilterPredicate;
         private int minLines = 1;
         private int maxLines = int.MaxValue;
@@ -137,38 +139,52 @@ namespace Stride.UI.Controls
         /// <summary>
         /// Gets a value that indicates whether the text box has focus and selected text.
         /// </summary>
+        /// <remarks>A <see langword="true"/> value set before the element is on a page is applied on its first update there.</remarks>
         [DataMemberIgnore]
         public bool IsSelectionActive
         {
             get { return isSelectionActive; }
             set
             {
+                if (!value)
+                    selectionActivationPending = false;
+
                 if (isSelectionActive == value)
                     return;
 
                 if (IsReadOnly && value) // prevent selection when the Edit is read only
                     return;
 
-                var uiSystem = UIElementServices.Services?.GetService<UISystem>();
-                var inputManager = UIElementServices.Services?.GetService<InputManager>();
-                if (inputManager is null || uiSystem is null)
+                var services = UIElementServices.Services;
+                if (services == null)
+                {
+                    selectionActivationPending = value;
                     return;
-
-                isSelectionActive = value;
-                if (isSelectionActive)
-                {
-                    if (uiSystem.FocusedElement is EditText previousEditText)
-                        previousEditText.IsSelectionActive = false;
-
-                    uiSystem.FocusedElement = this;
-                    ActivateEditTextImpl(inputManager);
                 }
-                else
-                {
-                    uiSystem.FocusedElement = null;
-                    DeactivateEditTextImpl(inputManager);
-                    Composition = "";
-                }
+
+                var uiSystem = services.GetSafeServiceAs<UISystem>();
+                var inputManager = services.GetSafeServiceAs<InputManager>();
+
+                ApplySelectionActive(value, uiSystem, inputManager);
+            }
+        }
+
+        private void ApplySelectionActive(bool value, UISystem uiSystem, InputManager inputManager)
+        {
+            isSelectionActive = value;
+            if (isSelectionActive)
+            {
+                if (uiSystem.FocusedElement is EditText previousEditText)
+                    previousEditText.IsSelectionActive = false;
+
+                uiSystem.FocusedElement = this;
+                ActivateEditTextImpl(inputManager);
+            }
+            else
+            {
+                uiSystem.FocusedElement = null;
+                DeactivateEditTextImpl(inputManager);
+                Composition = "";
             }
         }
 
@@ -176,8 +192,13 @@ namespace Stride.UI.Controls
         {
             set
             {
-                if (!value && IsSelectionActive)
-                    IsSelectionActive = false;
+                if (!value)
+                {
+                    selectionActivationPending = false;
+
+                    if (IsSelectionActive)
+                        IsSelectionActive = false;
+                }
 
                 base.IsEnabled = value;
             }
@@ -510,6 +531,14 @@ namespace Stride.UI.Controls
         protected override void Update(GameTime time)
         {
             base.Update(time);
+
+            // The services of the page are copied by the base update, so a selection asked for before they were
+            // there is applied here, the same way it would have been applied when it was set
+            if (selectionActivationPending && IsEnabled && !IsReadOnly && UIElementServices.Services != null)
+            {
+                selectionActivationPending = false;
+                IsSelectionActive = true;
+            }
 
             if (!IsEnabled)
                 return;
