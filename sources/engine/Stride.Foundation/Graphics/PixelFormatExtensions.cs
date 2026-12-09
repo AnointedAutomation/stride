@@ -170,6 +170,11 @@ public static class PixelFormatExtensions
         public bool HasAlpha => format.AlphaSizeInBits != 0;
 
         /// <summary>
+        ///   Gets a value indicating if the <see cref="PixelFormat"/> stores depth and stencil together in one plane.
+        /// </summary>
+        public bool HasDepthAndStencil => format is D24_UNorm_S8_UInt or D32_Float_S8X24_UInt;
+
+        /// <summary>
         ///   Gets a value indicating if the <see cref="PixelFormat"/> uses packed color channels.
         /// </summary>
         /// <remarks>

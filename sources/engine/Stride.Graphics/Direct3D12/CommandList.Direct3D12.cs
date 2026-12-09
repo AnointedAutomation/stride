@@ -1670,6 +1670,10 @@ namespace Stride.Graphics
             //
             void CopyTextureToStagingTexture(Texture sourceTexture, Texture sourceParent, Texture destinationTexture)
             {
+                // Direct3D 12 copies one plane at a time, so a combined depth-stencil texture cannot be read back in one copy
+                if (sourceTexture.Format.HasDepthAndStencil)
+                    throw new NotSupportedException($"Reading back a combined depth-stencil texture (format {sourceTexture.Format}) is not supported on {GraphicsDevice.Platform}. Copy depth into a color texture with a shader instead.");
+
                 ResourceBarrierTransition(sourceTexture, BarrierLayout.CopySource);
                 ResourceBarrierTransition(destinationTexture, BarrierLayout.CopyDest);
                 FlushResourceBarriers();
