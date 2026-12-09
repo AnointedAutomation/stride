@@ -42,7 +42,7 @@ public class TestUDirectory
 
     /// <summary>
     /// Proves that the name of a directory is its last component, whether the path is absolute or relative,
-    /// and that a path with no name such as "/" reports an empty string.
+    /// and that a path with no name such as "/" or a drive root reports an empty string.
     /// </summary>
     [Theory]
     [InlineData("/path/to/directory", "directory")]
@@ -50,6 +50,8 @@ public class TestUDirectory
     [InlineData("/root", "root")]
     [InlineData("folder", "folder")] // Relative path with a single component still has a name
     [InlineData("/", "")]
+    [InlineData("C:/", "")] // A drive root names no directory
+    [InlineData("C:/folder", "folder")] // A directory on a drive is named by its last component
     public void GetDirectoryName_ReturnsCorrectName(string path, string expected)
     {
         var dir = new UDirectory(path);
