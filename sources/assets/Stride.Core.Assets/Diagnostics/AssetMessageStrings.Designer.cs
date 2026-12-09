@@ -97,6 +97,15 @@ namespace Stride.Core.Assets.Diagnostics {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to [{0}] of package [{1}] has the id [{2}], which [{3}] of package [{4}] already uses. Two assets cannot share an id: remove the copy or give it a new id..
+        /// </summary>
+        internal static string AssetIdCollisionAcrossPackages {
+            get {
+                return ResourceManager.GetString("AssetIdCollisionAcrossPackages", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Failed to load asset from path [{0}]. Reason: {1}.
         /// </summary>
         internal static string AssetLoadingFailed {
@@ -138,6 +147,15 @@ namespace Stride.Core.Assets.Diagnostics {
         internal static string AssetUrlCollision {
             get {
                 return ResourceManager.GetString("AssetUrlCollision", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to [{0}] of package [{1}] has the URL [{2}], which [{3}] of package [{4}] already uses. A game loads content by URL, so URLs must be unique across its packages. Rename or move one of the two files..
+        /// </summary>
+        internal static string AssetUrlCollisionAcrossPackages {
+            get {
+                return ResourceManager.GetString("AssetUrlCollisionAcrossPackages", resourceCulture);
             }
         }
         
