@@ -27,6 +27,10 @@ public class TestDegenerateGltfImport
         var vertices = ImportTriangleAndDegenerateLineStrip();
 
         Assert.Equal(3, vertices.Count);
+        // The surviving mesh is the triangle, not the dropped line strip.
+        Assert.Equal(
+            new[] { new Vector3(0, 0, 0), new Vector3(0, 1, 0), new Vector3(1, 0, 0) },
+            vertices.Select(v => v.Position).OrderBy(p => p.X).ThenBy(p => p.Y).ThenBy(p => p.Z));
         Assert.All(vertices, v => Assert.Equal(1.0f, new Vector3(v.Tangent.X, v.Tangent.Y, v.Tangent.Z).Length(), 3));
     }
 
