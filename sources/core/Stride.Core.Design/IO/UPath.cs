@@ -258,7 +258,7 @@ public abstract class UPath : IEquatable<UPath>, IComparable
 
     private static int ComputeStringHashCodeCaseInsensitive(string text)
     {
-        return text.Aggregate(0, (current, t) => (current * 397) ^ char.ToLowerInvariant(t));
+        return StringComparer.OrdinalIgnoreCase.GetHashCode(text);
     }
 
     public int CompareTo(object? obj)
