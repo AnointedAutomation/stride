@@ -48,6 +48,7 @@
     <Compile Include="EffectSkipWhileCompilingTest.cs" />
     <Compile Include="GatedEffectCompiler.cs" />
     <Compile Include="DirectionalShadowCascadeFitTests.cs" />
+    <Compile Include="ShadowMapAtlasOverflowTests.cs" />
     <Compile Include="RenderSystemDrawJobExceptionTest.cs" />
     <Compile Include="EffectSystemTests.cs" />
     <Compile Include="TestEntity.cs" />

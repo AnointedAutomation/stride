@@ -92,6 +92,7 @@ namespace Stride.Rendering.Shadows
             FilterType = Shadow.Filter == null || !Shadow.Filter.RequiresCustomBuffer() ? null : Shadow.Filter.GetType();
             Renderer = renderer;
             Atlas = null; // Reset the atlas, It will be setup after
+            ShaderData = null; // The pooled texture might carry the data of an earlier frame
             CascadeCount = 1;
 
             ShadowType = renderer.GetShadowType(Shadow);
