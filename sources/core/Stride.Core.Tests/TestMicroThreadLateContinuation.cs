@@ -93,7 +93,9 @@ public class TestMicroThreadLateContinuation
         var ran = false;
         scheduler.Add(() =>
         {
-            SynchronizationContext.Current!.Post(_ => ran = true, null);
+            SynchronizationContext? current = SynchronizationContext.Current;
+            Assert.NotNull(current);
+            current.Post(_ => ran = true, null);
             Assert.True(ran);
             return Task.CompletedTask;
         });
