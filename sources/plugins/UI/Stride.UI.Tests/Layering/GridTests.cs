@@ -1787,5 +1787,56 @@ namespace Stride.UI.Tests.Layering
             Assert.True(grid.ColumnDefinitions[1].ActualSize >= 75);
             Assert.True(grid.ColumnDefinitions[1].ActualSize <= 150);
         }
+
+        /// <summary>
+        /// Tests that the actual definitions are available before the first measure.
+        /// </summary>
+        [Fact]
+        public void TestActualDefinitionsExistBeforeMeasure()
+        {
+            var grid = new Grid();
+
+            Assert.NotNull(grid.ActualColumnDefinitions);
+            Assert.NotNull(grid.ActualRowDefinitions);
+            Assert.NotNull(grid.ActualLayerDefinitions);
+            Assert.Single(grid.ActualColumnDefinitions);
+            Assert.Single(grid.ActualRowDefinitions);
+            Assert.Single(grid.ActualLayerDefinitions);
+        }
+
+        /// <summary>
+        /// Tests that arranging a grid that was never measured does not throw.
+        /// </summary>
+        [Fact]
+        public void TestArrangeWithoutMeasureDoesNotThrow()
+        {
+            var grid = new Grid();
+            grid.Children.Add(new Canvas());
+
+            var exception = Record.Exception(() => grid.Arrange(new Vector3(100, 100, 0), false));
+
+            Assert.Null(exception);
+            Assert.Equal(new Vector3(100, 100, 0), grid.RenderSize);
+        }
+
+        /// <summary>
+        /// Tests that the user definitions replace the default ones when the grid is measured after an arrange.
+        /// </summary>
+        [Fact]
+        public void TestMeasureAfterArrangeStillUsesUserDefinitions()
+        {
+            var grid = new Grid();
+
+            grid.Arrange(new Vector3(100, 100, 0), false);
+
+            grid.RowDefinitions.Add(new StripDefinition(StripType.Fixed, 30));
+            grid.RowDefinitions.Add(new StripDefinition(StripType.Fixed, 30));
+
+            grid.Measure(new Vector3(100, 100, 0));
+            grid.Arrange(new Vector3(100, 100, 0), false);
+
+            Assert.Same(grid.RowDefinitions, grid.ActualRowDefinitions);
+            Assert.Equal(2, grid.ActualRowDefinitions.Count);
+        }
     }
 }
