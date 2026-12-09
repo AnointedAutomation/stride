@@ -101,18 +101,42 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
             name = templateDescription.DefaultOutputName ?? templateDescription.AssetTypeName;
         }
 
-        // The Add asset menu passes no files: a template that imports them picks them here, before the copy prompt of the
-        // creation, so that a file picked outside the resource folders is offered to be copied as a dropped one is. A cancelled
-        // picker passes no files on: the template creates nothing from them, or offers to create its asset without a source, as
-        // it does when it asks for them itself.
-        if (files is null && templateDescription.ImportSource)
+        var parameters = new AssetTemplateGeneratorParameters(directory.Path, files)
         {
-            files = await BrowseForSourceFilesAsync(templateDescription) ?? [];
+            Name = name,
+            Description = templateDescription,
+            Package = directory.Package.Package,
+            Logger = loggerResult,
+            Namespace = ComputeNamespace(directory),
+        };
+
+        if (customParameters.HasValue)
+        {
+            foreach (var tag in customParameters.Value)
+            {
+                parameters.Tags[tag.Key] = tag.Value;
+            }
+        }
+
+        var generator = TemplateManager.FindTemplateGenerator(parameters);
+        if (generator is null)
+        {
+            await Dialogs.MessageBoxAsync(Tr._p("Message", "Unable to retrieve template generator for the selected template. Aborting."), MessageBoxButton.OK, MessageBoxImage.Error);
+            return [];
+        }
+
+        // The Add asset menu passes no files: the template that imports them asks for them here, through its generator's own
+        // picker, before the copy prompt, so that a file picked outside the resource folders is offered to be copied as a dropped
+        // one is. The generator remembers that it was asked, so a cancelled pick leads to its usual creation without a source
+        // rather than to a second picker.
+        if (files is null && templateDescription.ImportSource && generator is ISourceFilesTemplateGenerator sourceFilesGenerator)
+        {
+            await sourceFilesGenerator.PickSourceFilesAsync(parameters);
         }
 
         try
         {
-            return await InvokeAddAssetTemplateAsync(loggerResult, name, directory, templateDescription, files, customParameters);
+            return await InvokeAddAssetTemplateAsync(loggerResult, parameters, generator, directory);
         }
         finally
         {
@@ -315,33 +339,11 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
     }
 
     /// <summary>
-    /// Asks for the source files of a template that imports them, remembering their folder for the next time.
-    /// </summary>
-    /// <returns>The picked files, or <c>null</c> when the picker was cancelled.</returns>
-    private async Task<IList<UFile>> BrowseForSourceFilesAsync(TemplateAssetDescription templateDescription)
-    {
-        var extensions = templateDescription.GetSupportedExtensions();
-        List<FilePickerFilter> filters =
-        [
-            new(extensions.Description) { Patterns = extensions.SingleExtensions.ToList() },
-            new("All files") { Patterns = ["*.*"] },
-        ];
-
-        var lastDirectory = InternalSettings.FileDialogLastImportDirectory.GetValue();
-        var picked = await Dialogs.OpenMultipleFilesPickerAsync(string.IsNullOrEmpty(lastDirectory) ? null : new UDirectory(lastDirectory), filters);
-        if (picked.Count == 0)
-            return null;
-
-        InternalSettings.FileDialogLastImportDirectory.SetValue(picked[0].GetFullDirectory());
-        InternalSettings.Save();
-        return picked.ToList();
-    }
-
-    /// <summary>
     /// Asks, for each file outside the package's resource folders, whether to copy it into them, and copies the files asked for.
     /// </summary>
-    /// <returns>The files to import, a copy replacing each original; <c>null</c> when the user aborted the creation.</returns>
-    private async Task<IList<UFile>> CopySourceFilesIntoResourcesAsync(LoggerResult logger, DirectoryBaseViewModel directory, IList<UFile> files)
+    /// <param name="files">The files to import, a copy replacing each original.</param>
+    /// <returns><c>false</c> when the user aborted the creation.</returns>
+    private async Task<bool> CopySourceFilesIntoResourcesAsync(LoggerResult logger, DirectoryBaseViewModel directory, IList<UFile> files)
     {
         const int DialogClosed = 0;
         const int DialogYes = 1;
@@ -431,7 +433,7 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
 
                         if (copyResult is DialogClosed)
                         {
-                            return null;
+                            return false;
                         }
 
                         if (copyResult is DialogNo)
@@ -460,11 +462,11 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
             {
                 var message = Tr._p("Message", "An error occurred while copying the asset to the resources folder: {0}").ToFormat(ex.Message);
                 await Dialogs.MessageBoxAsync(message, MessageBoxButton.OK, MessageBoxImage.Error);
-                return null;
+                return false;
             }
         }
 
-        return files;
+        return true;
     }
 
     private async Task<string> GetAssetCopyDirectoryAsync(DirectoryBaseViewModel directory, UFile file)
@@ -503,7 +505,7 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
         return finalPath;
     }
 
-    private async Task<List<AssetViewModel>> InvokeAddAssetTemplateAsync(LoggerResult logger, string name, DirectoryBaseViewModel directory, TemplateAssetDescription templateDescription, IList<UFile>? files, PropertyContainer? customParameters)
+    private async Task<List<AssetViewModel>> InvokeAddAssetTemplateAsync(LoggerResult logger, AssetTemplateGeneratorParameters parameters, ITemplateGenerator<AssetTemplateGeneratorParameters> generator, DirectoryBaseViewModel directory)
     {
         var newAssets = new List<AssetViewModel>();
 
@@ -517,36 +519,8 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
         };
         workProgress.RegisterProgressStatus(logger, true);
 
-        if (files is not null)
-        {
-            files = await CopySourceFilesIntoResourcesAsync(logger, directory, files);
-            if (files is null)
-                return newAssets;
-        }
-
-        var parameters = new AssetTemplateGeneratorParameters(directory.Path, files)
-        {
-            Name = name,
-            Description = templateDescription,
-            Package = directory.Package.Package,
-            Logger = logger,
-            Namespace = ComputeNamespace(directory),
-        };
-
-        if (customParameters.HasValue)
-        {
-            foreach (var tag in customParameters.Value)
-            {
-                parameters.Tags[tag.Key] = tag.Value;
-            }
-        }
-
-        var generator = TemplateManager.FindTemplateGenerator(parameters);
-        if (generator is null)
-        {
-            await Dialogs.MessageBoxAsync(Tr._p("Message", "Unable to retrieve template generator for the selected template. Aborting."), MessageBoxButton.OK, MessageBoxImage.Error);
+        if (!await CopySourceFilesIntoResourcesAsync(logger, directory, parameters.SourceFiles))
             return newAssets;
-        }
 
         try
         {
