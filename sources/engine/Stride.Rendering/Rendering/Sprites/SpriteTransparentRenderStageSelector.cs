@@ -12,7 +12,7 @@ namespace Stride.Rendering.Sprites
             {
                 var renderSprite = (RenderSprite)renderObject;
 
-                var renderStage = renderSprite.Sprite.IsTransparent ? TransparentRenderStage : OpaqueRenderStage;
+                var renderStage = renderSprite.Sprite.IsTransparent || renderSprite.IgnoreDepth ? TransparentRenderStage : OpaqueRenderStage;
                 if (renderStage != null)
                     renderObject.ActiveRenderStages[renderStage.Index] = new ActiveRenderStage(EffectName);
             }

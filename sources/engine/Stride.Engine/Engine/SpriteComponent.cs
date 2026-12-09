@@ -73,6 +73,7 @@ namespace Stride.Engine
 
         /// <summary>
         /// Ignore the depth of other elements of the scene when rendering the sprite by disabling the depth test.
+        /// A sprite that ignores depth is drawn with the transparent objects, after the opaque scene.
         /// </summary>
         /// <userdoc>Ignore the depth of other elements of the scene when rendering the sprite. When checked, the sprite is always put on top of previous elements.</userdoc>
         [DataMember(60)]
