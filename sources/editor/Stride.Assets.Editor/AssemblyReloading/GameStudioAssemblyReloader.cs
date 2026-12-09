@@ -792,14 +792,15 @@ namespace Stride.Assets.Editor.AssemblyReloading
                     NodeIndex index;
                     var settings = new SerializerContextSettings(Log);
                     var path = GraphNodePath.From(propertyGraph.RootNode, CurrentPath, out index);
+                    var collectionNode = path.GetNode();
 
-                    var overrides = AssetPropertyGraph.GenerateOverridesForSerialization(path.GetNode());
-                    overrides = RemoveFirstIndexInYamlPath(overrides, index);
+                    var overrides = AssetPropertyGraph.GenerateOverridesForSerialization(collectionNode);
+                    overrides = MetadataOfItem(overrides, collectionNode, index);
                     if (overrides != null)
                         settings.Properties.Add(AssetObjectSerializerBackend.OverrideDictionaryKey, overrides);
 
-                    var objectReferences = propertyGraph.GenerateObjectReferencesForSerialization(path.GetNode());
-                    objectReferences = RemoveFirstIndexInYamlPath(objectReferences, index);
+                    var objectReferences = propertyGraph.GenerateObjectReferencesForSerialization(collectionNode);
+                    objectReferences = MetadataOfItem(objectReferences, collectionNode, index);
                     if (objectReferences != null)
                         settings.Properties.Add(AssetObjectSerializerBackend.ObjectReferencesKey, objectReferences);
 
@@ -818,24 +819,29 @@ namespace Stride.Assets.Editor.AssemblyReloading
                 return false;
             }
 
-            private static YamlAssetMetadata<T> RemoveFirstIndexInYamlPath<T>([CanBeNull] YamlAssetMetadata<T> metadata, NodeIndex index)
+            /// <summary>
+            /// Keeps the metadata of the item to reload, relative to the item: the metadata comes from the whole collection,
+            /// so it holds entries of every item. Entries of the other items are dropped.
+            /// </summary>
+            private static YamlAssetMetadata<T> MetadataOfItem<T>([CanBeNull] YamlAssetMetadata<T> metadata, IGraphNode collectionNode, NodeIndex index)
             {
-                if (metadata != null)
+                // A member that is not a collection item carries the metadata of its own object directly
+                if (metadata == null || index == NodeIndex.Empty)
+                    return metadata;
+
+                var itemElement = CollectionItemIdHelper.TryGetCollectionItemIds(collectionNode.Retrieve(), out var ids)
+                    ? new YamlAssetPath.Element(YamlAssetPath.ElementType.ItemId, ids[index.Value])
+                    : new YamlAssetPath.Element(YamlAssetPath.ElementType.Index, index.Value);
+
+                // We're filling a new dictionary because we are destroying hash codes by muting the keys
+                var fixedMetadata = new YamlAssetMetadata<T>();
+                foreach (var entry in metadata)
                 {
-                    // If we had an index we need to remove it from our override paths
-                    if (index != NodeIndex.Empty)
-                    {
-                        var fixedMetadata = new YamlAssetMetadata<T>();
-                        foreach (var entry in metadata)
-                        {
-                            // We're filling a new dictionary because we are destroying hash codes by muting the keys
-                            var newPath = entry.Key.Elements.Count > 0 ? new YamlAssetPath(entry.Key.Elements.Skip(1)) : entry.Key;
-                            fixedMetadata.Set(newPath, entry.Value);
-                        }
-                        metadata = fixedMetadata;
-                    }
+                    if (entry.Key.Elements.Count == 0 || entry.Key.Elements[0] != itemElement)
+                        continue;
+                    fixedMetadata.Set(new YamlAssetPath(entry.Key.Elements.Skip(1)), entry.Value);
                 }
-                return metadata;
+                return fixedMetadata;
             }
         }
 
