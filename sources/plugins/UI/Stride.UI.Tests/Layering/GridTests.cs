@@ -1799,9 +1799,9 @@ namespace Stride.UI.Tests.Layering
             Assert.NotNull(grid.ActualColumnDefinitions);
             Assert.NotNull(grid.ActualRowDefinitions);
             Assert.NotNull(grid.ActualLayerDefinitions);
-            Assert.Equal(1, grid.ActualColumnDefinitions.Count);
-            Assert.Equal(1, grid.ActualRowDefinitions.Count);
-            Assert.Equal(1, grid.ActualLayerDefinitions.Count);
+            Assert.Single(grid.ActualColumnDefinitions);
+            Assert.Single(grid.ActualRowDefinitions);
+            Assert.Single(grid.ActualLayerDefinitions);
         }
 
         /// <summary>
