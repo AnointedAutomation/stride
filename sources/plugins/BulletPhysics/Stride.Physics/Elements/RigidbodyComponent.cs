@@ -357,12 +357,12 @@ namespace Stride.Physics
 
         protected override void OnDetach()
         {
+            // A rigidbody without a collider shape never attaches, so there is no motion state to release
+            if (NativeCollisionObject == null)
+                return;
 
             MotionState.Dispose();
             MotionState.Clear();
-
-            if (NativeCollisionObject == null)
-                return;
 
             //Remove constraints safely
             var toremove = new List<Constraint>();
