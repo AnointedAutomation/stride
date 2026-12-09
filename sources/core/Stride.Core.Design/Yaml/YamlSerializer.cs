@@ -82,6 +82,7 @@ public class YamlSerializer : YamlSerializerBase
                     Attributes = new AttributeRegistry(),
                     PreferredIndent = 4,
                     EmitShortTypeName = true,
+                    RestrictTagTypes = true,
                     ComparerForKeySorting = new DefaultMemberComparer(),
                     SerializerFactorySelector = CreateSelector(),
                 };

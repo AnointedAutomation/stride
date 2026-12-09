@@ -66,6 +66,7 @@ namespace Stride.Core.Yaml.Serialization
         private string specialCollectionMember;
         private IObjectSerializerBackend objectSerializerBackend;
         private IMemberNamingConvention _namingConvention;
+        private bool restrictTagTypes;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="SerializerSettings"/> class.
@@ -208,6 +209,19 @@ namespace Stride.Core.Yaml.Serialization
                 if (value == null)
                     throw new ArgumentNullException("value", $"{nameof(NamingConvention)} can not be null");
                 _namingConvention = value;
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether a tag may only resolve to a type Stride serializes on purpose. Default is false.
+        /// </summary>
+        public bool RestrictTagTypes
+        {
+            get { return restrictTagTypes; }
+            set
+            {
+                restrictTagTypes = value;
+                AssemblyRegistry.RestrictTagTypes = value;
             }
         }
 

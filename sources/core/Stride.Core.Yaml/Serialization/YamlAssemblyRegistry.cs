@@ -62,11 +62,34 @@ namespace Stride.Core.Yaml.Serialization
     {
         private static readonly Logger Log = GlobalLogger.GetLogger("YamlAssemblyRegistry");
 
+        private static readonly HashSet<Type> StandardCollectionDefinitions = new HashSet<Type>
+        {
+            typeof(List<>),
+            typeof(Dictionary<,>),
+            typeof(HashSet<>),
+            typeof(LinkedList<>),
+            typeof(Queue<>),
+            typeof(Stack<>),
+            typeof(SortedDictionary<,>),
+            typeof(SortedList<,>),
+            typeof(SortedSet<>),
+            typeof(IList<>),
+            typeof(IDictionary<,>),
+            typeof(ICollection<>),
+            typeof(IEnumerable<>),
+            typeof(ISet<>),
+            typeof(IReadOnlyList<>),
+            typeof(IReadOnlyCollection<>),
+            typeof(IReadOnlyDictionary<,>),
+        };
+
         private readonly IYamlSchema schema;
         private readonly Dictionary<string, MappedType> tagToType;
         private readonly Dictionary<Type, string> typeToTag;
+        private readonly HashSet<Type> tagMappedTypes = new HashSet<Type>();
         private readonly List<Assembly> lookupAssemblies;
         private readonly object lockCache = new object();
+        private IAttributeRegistry attributeRegistry;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="YamlAssemblyRegistry"/> class.
@@ -94,10 +117,17 @@ namespace Stride.Core.Yaml.Serialization
         /// <value><c>true</c> if [use short type name]; otherwise, <c>false</c>.</value>
         public bool UseShortTypeName { get; set; } = true;
 
+        /// <summary>
+        /// Gets or sets a value indicating whether a tag may only resolve to a type Stride serializes on purpose.
+        /// </summary>
+        public bool RestrictTagTypes { get; set; }
+
         public void RegisterAssembly(Assembly assembly, IAttributeRegistry attributeRegistry)
         {
             if (assembly == null) throw new ArgumentNullException(nameof(assembly));
             if (attributeRegistry == null) throw new ArgumentNullException(nameof(attributeRegistry));
+
+            this.attributeRegistry = attributeRegistry;
 
             // Add automatically the assembly for lookup
             if (!lookupAssemblies.Contains(assembly))
@@ -175,6 +205,7 @@ namespace Stride.Core.Yaml.Serialization
             lock (lockCache)
             {
                 tagToType[tag] = new MappedType(type, alias);
+                tagMappedTypes.Add(type);
 
                 // Only register types that are not aliases
                 if (!alias)
@@ -222,6 +253,13 @@ namespace Stride.Core.Yaml.Serialization
                 // Try to resolve the type from registered assemblies
                 type = ResolveType(tagAsType);
 
+                // A type resolved by name is only trusted when Stride serializes it on purpose; the caller
+                // reports the refusal with the member being read, and the type is left out of the cache.
+                if (type != null && RestrictTagTypes && !IsAllowedTagType(type))
+                {
+                    throw new TagTypeNotAllowedException(type);
+                }
+
                 // Register a type that was found
                 tagToType.Add(shortTag, new MappedType(type, false));
                 if (type != null && !typeToTag.ContainsKey(type))
@@ -263,6 +301,40 @@ namespace Stride.Core.Yaml.Serialization
             }
 
             return Uri.EscapeUriString(tagName);
+        }
+
+        private bool IsAllowedTagType(Type type)
+        {
+            if (type == null)
+                return false;
+
+            if (tagMappedTypes.Contains(type))
+                return true;
+
+            if (attributeRegistry?.GetAttribute<DataContractAttribute>(type) != null)
+                return true;
+
+            if (type.IsArray)
+                return IsAllowedTagType(type.GetElementType());
+
+            var underlyingType = Nullable.GetUnderlyingType(type);
+            if (underlyingType != null)
+                return IsAllowedTagType(underlyingType);
+
+            if (PrimitiveDescriptor.IsPrimitive(type) || type == typeof(Guid))
+                return true;
+
+            if (type.IsGenericType && StandardCollectionDefinitions.Contains(type.GetGenericTypeDefinition()))
+            {
+                foreach (var genericArgument in type.GetGenericArguments())
+                {
+                    if (!IsAllowedTagType(genericArgument))
+                        return false;
+                }
+                return true;
+            }
+
+            return false;
         }
 
         public virtual Type ResolveType(string typeName)
@@ -499,6 +571,21 @@ namespace Stride.Core.Yaml.Serialization
             }
             return assemblyName;
         }
+
+        /// <summary>
+        /// Signals that a tag names a type that the tag type policy does not allow.
+        /// </summary>
+        internal sealed class TagTypeNotAllowedException : Exception
+        {
+            public TagTypeNotAllowedException(Type refusedType)
+                : base($"Tag type '{refusedType.FullName}' is not allowed")
+            {
+                RefusedType = refusedType;
+            }
+
+            public Type RefusedType { get; }
+        }
+
         struct MappedType
         {
             public MappedType(Type type, bool remapped)
