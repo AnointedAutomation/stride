@@ -115,10 +115,11 @@ public class TrackingHashSet<T> : ISet<T>, IReadOnlySet<T>, ITrackingCollectionC
     {
         ArgumentNullException.ThrowIfNull(other);
 
-        // The items are read first, so that other may enumerate this set while it changes.
-        foreach (var item in other.ToArray())
+        // A symmetric difference toggles each item once: it leaves when present and arrives when absent.
+        // Reading the items into a set deduplicates them, so a repeated item toggles once, and it lets
+        // other be this set while it changes.
+        foreach (var item in new HashSet<T>(other, innerHashSet.Comparer))
         {
-            // A symmetric difference toggles each item: it leaves when present and arrives when absent.
             if (!Remove(item))
             {
                 Add(item);

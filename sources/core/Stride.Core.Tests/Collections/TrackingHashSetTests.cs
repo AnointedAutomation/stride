@@ -107,6 +107,28 @@ public class TrackingHashSetTests
     }
 
     /// <summary>
+    /// Proves that SymmetricExceptWith toggles each distinct item once when the other sequence repeats
+    /// items: a repeated item the set holds is removed once, a repeated item it lacks is added once, and
+    /// no event is raised for the repetitions.
+    /// </summary>
+    [Fact]
+    public void SymmetricExceptWith_WithDuplicatesInOther_TogglesEachItemOnce()
+    {
+        var set = CreateSet(out var events, 1, 2);
+
+        set.SymmetricExceptWith([2, 3, 3]);
+
+        Assert.Equal([1, 3], Sorted(set));
+        Assert.Equal(2, events.Count);
+
+        var removed = Assert.Single(events, args => args.Action == NotifyCollectionChangedAction.Remove);
+        Assert.Equal(2, removed.Item);
+
+        var added = Assert.Single(events, args => args.Action == NotifyCollectionChangedAction.Add);
+        Assert.Equal(3, added.Item);
+    }
+
+    /// <summary>
     /// Proves that SymmetricExceptWith with the set itself empties it without failing on its own
     /// enumeration, raising a remove event for every item.
     /// </summary>
