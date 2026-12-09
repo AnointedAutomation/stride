@@ -176,7 +176,8 @@ namespace Stride.Rendering.Images
         public IScreenSpaceAntiAliasingEffect Antialiasing { get; set; } // TODO: Unload previous anti aliasing
 
         /// <summary>
-        /// Disables all post processing effects.
+        /// Disables every post processing effect a user can enable. The private passes of the effect keep running when
+        /// another effect needs them.
         /// </summary>
         public void DisableAll()
         {
@@ -189,8 +190,6 @@ namespace Stride.Rendering.Images
             LightStreak.Enabled = false;
             LensFlare.Enabled = false;
             Antialiasing.Enabled = false;
-            rangeCompress.Enabled = false;
-            rangeDecompress.Enabled = false;
             colorTransformsGroup.Enabled = false;
         }
 
