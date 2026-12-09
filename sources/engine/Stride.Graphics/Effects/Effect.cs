@@ -336,13 +336,25 @@ namespace Stride.Graphics
             return ParameterKeys.FindByName(name) ?? ParameterKeys.NewObject<T>(default(T), name);
         }
 
-        private static ParameterKey FindOrCreateValueKey<T>(ref EffectValueDescription binding) where T : unmanaged
+        internal static ParameterKey FindOrCreateValueKey<T>(ref EffectValueDescription binding) where T : unmanaged
         {
             var name = binding.KeyInfo.KeyName;
-            var key = ParameterKeys.FindByName(name) as ValueParameterKey<T> ?? ParameterKeys.NewValue<T>(name: name);
+
+            // One name, one type: a key already declared with this name is reused, and a shader member of
+            // another type fails here instead of binding a value that does not match the reflected slot.
+            var key = ParameterKeys.FindByName(name);
+            if (key == null)
+            {
+                key = ParameterKeys.NewValue<T>(name: name);
+            }
+            else if (key is not ValueParameterKey<T>)
+            {
+                throw new InvalidOperationException($"Parameter '{name}' is declared as {key.PropertyType} but the shader reflects it as {typeof(T)}.");
+            }
+
             // Update the default value with the one from the shader
-            if (binding.DefaultValue is T defaultValue)
-                key.DefaultValueMetadataT.DefaultValue = defaultValue;
+            if (key is ValueParameterKey<T> typedKey && binding.DefaultValue is T defaultValue)
+                typedKey.DefaultValueMetadataT.DefaultValue = defaultValue;
             return key;
         }
 

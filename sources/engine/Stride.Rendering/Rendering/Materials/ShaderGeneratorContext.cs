@@ -90,6 +90,11 @@ namespace Stride.Rendering.Materials
 
             key = parameterKeyIndex == 0 ? baseKey : baseKey.ComposeWith("i" + parameterKeyIndex.ToString(CultureInfo.InvariantCulture));
 
+            // A name can be registered with another type by a shader or an effect. Generating from that key
+            // would declare a member of a type the caller does not set, so fail instead.
+            if (key.PropertyType != baseKey.PropertyType)
+                throw new InvalidOperationException($"Parameter '{key.Name}' is registered as {key.PropertyType} but is declared as {baseKey.PropertyType}.");
+
             parameterKeyIndex++;
             parameterKeyIndices[baseKey] = parameterKeyIndex;
             return key;
