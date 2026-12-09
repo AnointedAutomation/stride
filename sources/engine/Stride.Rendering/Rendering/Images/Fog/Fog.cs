@@ -17,6 +17,7 @@ namespace Stride.Rendering.Images
         private readonly ImageEffectShader fogFilter;
         private Texture depthTexture;
         private float zMin, zMax;
+        private float backgroundDistance = float.PositiveInfinity;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="Fog"/> class.
@@ -45,8 +46,29 @@ namespace Stride.Rendering.Images
         [DataMember(30)]
         public float FogStart { get; set; } = 10f;
 
+        /// <summary>
+        /// Gets or sets whether the background is left unfogged. A pixel counts as background when its depth is
+        /// still the cleared value, or when its view distance is at or beyond <see cref="BackgroundDistance"/>.
+        /// </summary>
         [DataMember(40)]
         public bool SkipBackground { get; set; } = false;
+
+        /// <summary>
+        /// With <see cref="SkipBackground"/>, pixels at or beyond this view distance in meters are treated as
+        /// background and not fogged. Set it just inside your sky mesh radius.
+        /// </summary>
+        [DataMember(50)]
+        public float BackgroundDistance
+        {
+            get => backgroundDistance;
+            set
+            {
+                // NaN and non-positive distances would make the cutoff skip every pixel.
+                if (!(value > 0))
+                    throw new ArgumentOutOfRangeException(nameof(value), value, "The background distance must be greater than zero.");
+                backgroundDistance = value;
+            }
+        }
 
         protected override void InitializeCore() 
         {
@@ -92,6 +114,7 @@ namespace Stride.Rendering.Images
             fogFilter.Parameters.Set(FogEffectKeys.zNear, zMin);
             fogFilter.Parameters.Set(FogEffectKeys.FogStart, FogStart);
             fogFilter.Parameters.Set(FogEffectKeys.skipBG, SkipBackground);
+            fogFilter.Parameters.Set(FogEffectKeys.BackgroundDistance, BackgroundDistance);
 
             fogFilter.SetInput(0, color);
             fogFilter.SetOutput(output);
