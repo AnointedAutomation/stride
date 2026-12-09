@@ -10,11 +10,11 @@ namespace Stride.Core.AssemblyProcessor.Tests;
 public class TestAssemblyProcessorTaskLogging
 {
     /// <summary>
-    /// Proves that a failure inside the assembly processor reaches MSBuild as an error carrying the exception, so an
-    /// editor or IDE error list shows the cause and not only the two generic lines.
+    /// Proves that a failure inside the assembly processor reaches MSBuild as an error carrying the exception message
+    /// and its stack trace, so an editor or IDE error list shows the cause and not only the two generic lines.
     /// </summary>
     [Fact]
-    public void Execute_MissingInput_LogsExceptionAsError()
+    public void Execute_MissingInput_LogsExceptionAndStackTraceAsErrors()
     {
         var directory = Directory.CreateTempSubdirectory("stride-assembly-processor-");
         try
@@ -25,10 +25,16 @@ public class TestAssemblyProcessorTaskLogging
 
             Assert.False(task.Execute());
 
-            Assert.Contains(buildEngine.Errors, error =>
-                !error.Contains("Failed to run assembly processor")
-                && !error.Contains("Check the previous logs")
-                && error.Contains("MissingInput.dll"));
+            var reportedErrors = buildEngine.Errors
+                .Where(error => !error.Contains("Failed to run assembly processor") && !error.Contains("Check the previous logs"))
+                .ToList();
+
+            // The exception message names the missing file.
+            Assert.Contains(reportedErrors, error => error.Contains("MissingInput.dll"));
+            // Its stack trace follows the message in the same error, so the error list shows where it came from too.
+            Assert.Contains(reportedErrors, error => error.Contains(" at ") && error.Contains("AssemblyProcessorApp.Run"));
+            // The exception text is an error now, not a high importance message that the error list ignores.
+            Assert.DoesNotContain(buildEngine.Messages, message => message.Contains("MissingInput.dll"));
         }
         finally
         {
