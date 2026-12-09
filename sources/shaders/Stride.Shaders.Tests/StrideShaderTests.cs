@@ -10,6 +10,9 @@ using Stride.Core.IO;
 using Stride.Core.Storage;
 using Stride.Shaders.Compilers;
 using Stride.Shaders.Compilers.SDSL;
+using Stride.Shaders.Parsing;
+using Stride.Shaders.Parsing.SDSL;
+using Stride.Shaders.Parsing.SDSL.AST;
 using Stride.Shaders.Spirv.Building;
 using Stride.Shaders.Spirv.Core.Buffers;
 using Stride.Shaders.Spirv.Tools;
@@ -1237,6 +1240,25 @@ new ShaderMacro("class", "shader"),
         var shaderSource = EnvironmentLightMixin(samples, new ShaderClassSource("LightProbeShader", 3));
 
         TestCore($"LightProbeShader{samples}", shaderSource, "./assets/Stride/SDSL");
+    }
+
+    /// <summary>
+    /// Proves that the probe index cutoff the shader compares the unsigned probe indices with is unsigned too, so fxc
+    /// has no signed/unsigned mismatch to warn about (X3203) in any forward shading permutation.
+    /// </summary>
+    [Fact]
+    public void LightProbeShaderDeclaresUnsignedIgnoredProbeStart()
+    {
+        var path = Directory.GetFiles("./assets/Stride/SDSL", "LightProbeShader.sdsl").Single();
+        var text = MonoGamePreProcessor.OpenAndRun(path, []);
+        var result = SDSLParser.Parse(text);
+        Assert.True(result.Errors.Count == 0, path + Environment.NewLine + string.Join(Environment.NewLine, result.Errors.Select(x => x.ToString())));
+
+        var file = (ShaderFile)result.AST!;
+        var shader = file.RootDeclarations.Concat(file.Namespaces.SelectMany(x => x.Declarations)).OfType<ShaderClass>().Single();
+        var ignoredProbeStart = shader.Elements.OfType<CBuffer>().SelectMany(x => x.Members).Single(x => x.Name.Name == "IgnoredProbeStart");
+
+        Assert.Equal("uint", ignoredProbeStart.TypeName.Name);
     }
 
     /// <summary>
