@@ -38,6 +38,7 @@ using Stride.Core.Translation.Providers;
 using Stride.CrashReport;
 using Stride.Editor;
 using Stride.Editor.Build;
+using Stride.Editor.Engine;
 using Stride.Editor.Preview;
 using Stride.GameStudio.Helpers;
 using Stride.GameStudio.Layout;
@@ -412,6 +413,16 @@ public static partial class Program
         try
         {
             var serviceProvider = InitializeServiceProvider();
+
+            // The embedded game cannot create its device without feature level 10_0, which would otherwise crash the preview game thread
+            var graphicsRequirementMessage = EditorGraphicsRequirement.GetUnsupportedMessage();
+            if (graphicsRequirementMessage != null)
+            {
+                GlobalLogger.GetLogger("GameStudio").Error(graphicsRequirementMessage);
+                await serviceProvider.Get<IDialogService>().MessageBoxAsync(graphicsRequirementMessage, Core.Presentation.Services.MessageBoxButton.OK, Core.Presentation.Services.MessageBoxImage.Error);
+                app.Shutdown(1);
+                return;
+            }
 
             try
             {
