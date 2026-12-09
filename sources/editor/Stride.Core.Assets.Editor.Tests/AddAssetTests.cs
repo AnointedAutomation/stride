@@ -333,6 +333,33 @@ public sealed class AddAssetTests
         Assert.Equal([new UFile(copy)], Generator.LastParameters!.SourceFiles);
     }
 
+    /// <summary>
+    /// Proves that a package without resource folders imports a file where it is: no copy prompt, no exception, and no
+    /// file created under the package's <c>Resources</c> folder.
+    /// </summary>
+    [Fact]
+    public async Task AddingFilesToAPackageWithoutResourceFoldersImportsInPlace()
+    {
+        await using var fixture = await OpenAsync();
+        using var files = new TemporaryFiles();
+        var wood = files.Write("Wood" + TestTemplatePackage.OtherImportExtension);
+        fixture.OnUiThread(() =>
+        {
+            fixture.Package.Package.ResourceFolders.Clear();
+            fixture.Assets.SelectedLocations.Add(fixture.Package);
+        });
+
+        await AddFilesAsync(fixture, [wood]);
+
+        // Nowhere to copy to: the file is imported in place, without asking
+        Assert.Empty(fixture.Dialogs.Messages);
+        var asset = Assert.Single(fixture.Session.AllAssets);
+        Assert.Equal(wood.FullPath, Assert.IsType<TestOtherEditorAsset>(asset.Asset).Value);
+        Assert.Equal([wood], Generator.LastParameters!.SourceFiles);
+        var resources = Path.Combine(fixture.Directory, EditorSessionFixture.PackageName, "Resources");
+        Assert.False(Directory.Exists(resources), resources);
+    }
+
     [Fact]
     public async Task AddingFilesSeveralTemplatesImportAsksWhichOne()
     {

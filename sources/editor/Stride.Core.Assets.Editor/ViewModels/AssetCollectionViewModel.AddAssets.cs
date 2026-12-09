@@ -303,6 +303,10 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
         };
     }
 
+    /// <summary>
+    /// Asks where to copy a source file: the default location or one the user picks.
+    /// </summary>
+    /// <remarks>The package has at least one resource folder: it is where the file goes.</remarks>
     private async Task<string> GetAssetCopyDirectoryAsync(DirectoryBaseViewModel directory, UFile file)
     {
         var path = directory.Path;
@@ -385,10 +389,12 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
 
         if (files is not null)
         {
+            // A package without resource folders has nowhere to copy a file to: every file is imported where it is.
+            var resourceFolders = directory.Package.Package.ResourceFolders;
             for (var i = 0; i < files.Count; i++)
             {
                 var file = files[i];
-                var inResourceFolder = directory.Package.Package.ResourceFolders.Any(x => file.FullPath.StartsWith(x.FullPath, StringComparison.Ordinal));
+                var inResourceFolder = resourceFolders.Count == 0 || resourceFolders.Any(x => file.FullPath.StartsWith(x.FullPath, StringComparison.Ordinal));
 
                 if (inResourceFolder)
                 {
