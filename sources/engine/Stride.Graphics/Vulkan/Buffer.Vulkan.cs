@@ -319,7 +319,15 @@ namespace Stride.Graphics
 
             if (NativeMemory != VkDeviceMemory.Null)
             {
-                GraphicsDevice.CheckResult(GraphicsDevice.NativeDeviceApi.vkBindBufferMemory(GraphicsDevice.NativeDevice, NativeBuffer, NativeMemory, 0));
+                var bindResult = GraphicsDevice.NativeDeviceApi.vkBindBufferMemory(GraphicsDevice.NativeDevice, NativeBuffer, NativeMemory, 0);
+                if (bindResult != VkResult.Success)
+                {
+                    GraphicsDevice.NativeDeviceApi.vkFreeMemory(GraphicsDevice.NativeDevice, NativeMemory, null);
+                    NativeMemory = VkDeviceMemory.Null;
+                    GraphicsDevice.NativeDeviceApi.vkDestroyBuffer(GraphicsDevice.NativeDevice, NativeBuffer, null);
+                    NativeBuffer = VkBuffer.Null;
+                }
+                GraphicsDevice.CheckResult(bindResult, "vkBindBufferMemory");
             }
 
             // Without data or a clear, the contents stay undefined and nothing is submitted

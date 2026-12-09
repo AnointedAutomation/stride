@@ -74,11 +74,15 @@ public class TestVulkanMemoryTypeSelection
 public class TestVulkanAllocationFailure : BackendTestGameBase
 {
     /// <summary>
-    /// Proves that a buffer larger than the device memory throws at creation and names vkAllocateMemory, instead of
-    /// coming back with no memory bound.
+    /// Proves that a texture larger than the device memory throws at creation, naming the Vulkan call that could not give
+    /// it memory, instead of coming back with no memory bound.
     /// </summary>
+    /// <remarks>
+    /// A driver that tracks the memory of its heaps fails in <c>vkAllocateMemory</c>; a driver that does not, such as
+    /// Lavapipe, allocates the memory and fails in <c>vkBindImageMemory</c> when the image does not fit it.
+    /// </remarks>
     [SkippableFact]
-    public void OversizedBufferThrowsAtCreation()
+    public void OversizedTextureThrowsAtCreation()
     {
         PerformTest(game =>
         {
@@ -88,6 +92,7 @@ public class TestVulkanAllocationFailure : BackendTestGameBase
             unsafe
             {
                 device.NativeInstanceApi.vkGetPhysicalDeviceMemoryProperties(device.NativePhysicalDevice, out var memoryProperties);
+                device.NativeInstanceApi.vkGetPhysicalDeviceProperties(device.NativePhysicalDevice, out var properties);
 
                 ulong largestDeviceLocalHeap = 0;
                 for (var i = 0; i < memoryProperties.memoryHeapCount; i++)
@@ -96,22 +101,40 @@ public class TestVulkanAllocationFailure : BackendTestGameBase
                     if ((heap.flags & VkMemoryHeapFlags.DeviceLocal) != 0 && heap.size > largestDeviceLocalHeap)
                         largestDeviceLocalHeap = heap.size;
                 }
+                Skip.If(largestDeviceLocalHeap == 0, "The device has no device-local heap.");
 
-                // Twice the largest heap cannot fit; a Buffer counts its size in a 32-bit number of bytes, and a raw
-                // Buffer is a multiple of 4 bytes
-                var size = Math.Min(largestDeviceLocalHeap * 2, (ulong)(int.MaxValue & ~3));
-                var description = new BufferDescription((int)size, BufferFlags.RawBuffer, GraphicsResourceUsage.Default);
+                // A texture is not limited to the 32-bit byte count of a Buffer: one layer of the largest 2D texture
+                // already holds several gigabytes
+                const ulong bytesPerTexel = 4 * sizeof(float); // R32G32B32A32_Float
+                var maxDimension = properties.limits.maxImageDimension2D;
+                var layerSize = (ulong)maxDimension * maxDimension * bytesPerTexel;
 
-                // A 32-bit Buffer size cannot ask for more than the heap of a device with 1 GB or more: the allocation succeeds
-                Skip.If(size <= largestDeviceLocalHeap,
-                    $"A Buffer holds at most {size} bytes, which the {largestDeviceLocalHeap} bytes of the largest device-local heap can hold");
+                // More than twice the largest heap, as far as the array layer limit allows: no device can hold it
+                var arraySize = Math.Min(2 * largestDeviceLocalHeap / layerSize + 1, properties.limits.maxImageArrayLayers);
+                Skip.If(arraySize * layerSize <= largestDeviceLocalHeap,
+                    $"The device allows {arraySize} array layers of {layerSize} bytes, which the {largestDeviceLocalHeap} bytes of its largest device-local heap can hold");
 
-                var exception = Record.Exception(() => Buffer.New(device, description));
-                if (exception is InvalidOperationException creationFailure && creationFailure.Message.Contains("vkCreateBuffer"))
+                var description = new TextureDescription
+                {
+                    Dimension = TextureDimension.Texture2D,
+                    Width = (int)maxDimension,
+                    Height = (int)maxDimension,
+                    ArraySize = (int)arraySize,
+                    MipLevelCount = 1,
+                    Format = PixelFormat.R32G32B32A32_Float,
+                    Flags = TextureFlags.ShaderResource,
+                    MultisampleCount = MultisampleCount.None,
+                    Usage = GraphicsResourceUsage.Default,
+                };
+
+                var exception = Record.Exception(() => Texture.New(device, description));
+                // The allocation path needs a device that creates the image; some reject the image itself
+                if (exception is InvalidOperationException creationFailure && creationFailure.Message.Contains("vkCreateImage"))
                     Skip.If(true, creationFailure.Message);
 
                 var allocationFailure = Assert.IsType<InvalidOperationException>(exception);
-                Assert.Contains("vkAllocateMemory", allocationFailure.Message);
+                Assert.True(allocationFailure.Message.Contains("vkAllocateMemory") || allocationFailure.Message.Contains("vkBindImageMemory"),
+                    allocationFailure.Message);
             }
         });
     }

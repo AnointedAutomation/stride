@@ -284,7 +284,15 @@ namespace Stride.Graphics
 
             if (NativeMemory != VkDeviceMemory.Null)
             {
-                GraphicsDevice.CheckResult(GraphicsDevice.NativeDeviceApi.vkBindBufferMemory(GraphicsDevice.NativeDevice, NativeBuffer, NativeMemory, 0));
+                var bindResult = GraphicsDevice.NativeDeviceApi.vkBindBufferMemory(GraphicsDevice.NativeDevice, NativeBuffer, NativeMemory, 0);
+                if (bindResult != VkResult.Success)
+                {
+                    GraphicsDevice.NativeDeviceApi.vkFreeMemory(GraphicsDevice.NativeDevice, NativeMemory, null);
+                    NativeMemory = VkDeviceMemory.Null;
+                    GraphicsDevice.NativeDeviceApi.vkDestroyBuffer(GraphicsDevice.NativeDevice, NativeBuffer, null);
+                    NativeBuffer = VkBuffer.Null;
+                }
+                GraphicsDevice.CheckResult(bindResult, "vkBindBufferMemory");
             }
         }
 
@@ -376,7 +384,15 @@ namespace Stride.Graphics
 
             if (NativeMemory != VkDeviceMemory.Null)
             {
-                GraphicsDevice.CheckResult(GraphicsDevice.NativeDeviceApi.vkBindImageMemory(GraphicsDevice.NativeDevice, NativeImage, NativeMemory, 0));
+                var bindResult = GraphicsDevice.NativeDeviceApi.vkBindImageMemory(GraphicsDevice.NativeDevice, NativeImage, NativeMemory, 0);
+                if (bindResult != VkResult.Success)
+                {
+                    GraphicsDevice.NativeDeviceApi.vkFreeMemory(GraphicsDevice.NativeDevice, NativeMemory, null);
+                    NativeMemory = VkDeviceMemory.Null;
+                    GraphicsDevice.NativeDeviceApi.vkDestroyImage(GraphicsDevice.NativeDevice, NativeImage, null);
+                    NativeImage = VkImage.Null;
+                }
+                GraphicsDevice.CheckResult(bindResult, "vkBindImageMemory");
             }
         }
 
