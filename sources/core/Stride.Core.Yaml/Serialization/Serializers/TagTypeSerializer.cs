@@ -75,7 +75,15 @@ namespace Stride.Core.Yaml.Serialization.Serializers
             if (!string.IsNullOrEmpty(node.Tag))
             {
                 bool remapped;
-                typeFromTag = objectContext.SerializerContext.TypeFromTag(node.Tag, out remapped);
+                try
+                {
+                    typeFromTag = objectContext.SerializerContext.TypeFromTag(node.Tag, out remapped);
+                }
+                catch (YamlAssemblyRegistry.TagTypeNotAllowedException ex)
+                {
+                    throw new YamlException(parsingEvent.Start, parsingEvent.End, $"Tag type '{ex.RefusedType.FullName}' is not allowed for {DescribeNode(ref objectContext)}: it is not registered and has no [DataContract].", ex);
+                }
+
                 if (typeFromTag == null)
                 {
                     throw new YamlException(parsingEvent.Start, parsingEvent.End, $"Unable to resolve tag [{node.Tag}] to type from tag resolution or registered assemblies");
@@ -85,6 +93,16 @@ namespace Stride.Core.Yaml.Serialization.Serializers
                 if (remapped)
                 {
                     objectContext.SerializerContext.HasRemapOccurred = true;
+                }
+            }
+
+            // A tag must not replace the declared member type with an unrelated type
+            if (objectContext.Settings.RestrictTagTypes && typeFromTag != null && type != null && type != typeof(object))
+            {
+                var assignableType = Nullable.GetUnderlyingType(type) ?? type;
+                if (!assignableType.IsAssignableFrom(typeFromTag))
+                {
+                    throw new YamlException(parsingEvent.Start, parsingEvent.End, $"Tag type '{typeFromTag.FullName}' is not assignable to {DescribeNode(ref objectContext)}, which is declared as '{type.FullName}'.");
                 }
             }
 
@@ -150,6 +168,16 @@ namespace Stride.Core.Yaml.Serialization.Serializers
                 objectContext.Descriptor = objectContext.SerializerContext.FindTypeDescriptor(((NullableDescriptor) objectContext.Descriptor).UnderlyingType);
             }
             return base.ReadYaml(ref objectContext);
+        }
+
+        private static string DescribeNode(ref ObjectContext objectContext)
+        {
+            if (objectContext.ParentTypeMemberDescriptor != null)
+                return $"member '{objectContext.ParentTypeMemberDescriptor.Name}' of type '{objectContext.ParentTypeDescriptor?.Type.FullName}'";
+
+            // The document root and collection items have no member: the ObjectContext carries no parent for them,
+            // so the message names both possibilities.
+            return "the document root or a collection item";
         }
 
         public override void WriteYaml(ref ObjectContext objectContext)

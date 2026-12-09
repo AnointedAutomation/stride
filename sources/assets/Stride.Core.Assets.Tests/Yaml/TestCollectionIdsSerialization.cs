@@ -10,6 +10,7 @@ namespace Stride.Core.Assets.Tests.Yaml;
 
 public class TestCollectionIdsSerialization
 {
+    [DataContract]
     public class ContainerCollection
     {
         public ContainerCollection() { }
@@ -22,6 +23,7 @@ public class TestCollectionIdsSerialization
         public List<ContainerCollection> Objects { get; set; } = [];
     }
 
+    [DataContract]
     public class ContainerDictionary
     {
         public ContainerDictionary() { }
@@ -34,6 +36,7 @@ public class TestCollectionIdsSerialization
         public Dictionary<string, ContainerCollection> Objects { get; set; } = [];
     }
 
+    [DataContract]
     public class ContainerNonIdentifiableCollection
     {
         public ContainerNonIdentifiableCollection() { }
@@ -48,6 +51,7 @@ public class TestCollectionIdsSerialization
         public List<ContainerCollection> NonIdentifiableObjects { get; set; } = [];
     }
 
+    [DataContract]
     public class ContainerNonIdentifiableDictionary
     {
         public ContainerNonIdentifiableDictionary() { }
@@ -62,22 +66,26 @@ public class TestCollectionIdsSerialization
         public Dictionary<string, ContainerCollection> NonIdentifiableObjects { get; set; } = [];
     }
 
+    [DataContract]
     public class ContainerCollectionWithInitialData
     {
         public List<string> Strings { get; set; } = ["InitialData"];
     }
 
+    [DataContract]
     public class ContainerDictionaryWithInitialData
     {
         public Dictionary<string, string> Strings { get; set; } = new() { { "InitialDataK", "InitialDataV" } };
     }
 
+    [DataContract]
     public class ContainerCollectionWithInitialDataNonId
     {
         [NonIdentifiableCollectionItems]
         public List<string> Strings { get; set; } = ["InitialDataNonId"];
     }
 
+    [DataContract]
     public class ContainerDictionaryWithInitialDataNonId
     {
         [NonIdentifiableCollectionItems]

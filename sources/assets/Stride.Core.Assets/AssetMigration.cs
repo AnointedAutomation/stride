@@ -62,7 +62,16 @@ public static class AssetMigration
         yamlEventReader.Expect<StreamStart>();
         yamlEventReader.Expect<DocumentStart>();
         var mappingStart = yamlEventReader.Expect<MappingStart>();
-        var assetType = AssetYamlSerializer.Default.GetSerializerSettings().TagTypeRegistry.TypeFromTag(mappingStart.Tag, out _);
+        Type? assetType;
+        try
+        {
+            assetType = AssetYamlSerializer.Default.GetSerializerSettings().TagTypeRegistry.TypeFromTag(mappingStart.Tag, out _);
+        }
+        catch (YamlException)
+        {
+            // The tag names a type the tag type policy refuses: the asset loads as an unloadable one.
+            return null;
+        }
         if (assetType is null)
             return null;
 
@@ -122,7 +131,15 @@ public static class AssetMigration
             var mappingStart = yamlEventReader.Expect<MappingStart>();
 
             var tagTypeRegistry = AssetYamlSerializer.Default.GetSerializerSettings().TagTypeRegistry;
-            assetType = tagTypeRegistry.TypeFromTag(mappingStart.Tag, out var typeAliased);
+            try
+            {
+                assetType = tagTypeRegistry.TypeFromTag(mappingStart.Tag, out var typeAliased);
+            }
+            catch (YamlException)
+            {
+                // The tag names a type the tag type policy refuses: nothing is migrated.
+                return false;
+            }
 
             // The type is not loaded (the package providing it is missing or did not build): it declares no version
             // and no upgrader, so there is nothing to migrate. The asset loads as an unloadable one, file untouched.

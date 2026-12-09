@@ -37,8 +37,17 @@ internal class PropertyKeyYamlSerializer : AssetScalarSerializerBase
 
         var className = fromScalar.Value[..lastDot];
 
-        var containingClass = objectContext.SerializerContext.TypeFromTag("!" + className, out var typeAliased)
-            ?? throw new YamlException(fromScalar.Start, fromScalar.End, "Unable to find class from tag [{0}]".ToFormat(className)); // Readd initial '!'
+        Type? containingClass;
+        try
+        {
+            containingClass = objectContext.SerializerContext.TypeFromTag("!" + className, out var typeAliased); // Readd initial '!'
+        }
+        catch (YamlException ex)
+        {
+            throw new YamlException(fromScalar.Start, fromScalar.End, ex.Message, ex);
+        }
+        if (containingClass == null)
+            throw new YamlException(fromScalar.Start, fromScalar.End, "Unable to find class from tag [{0}]".ToFormat(className));
 
         var propertyName = fromScalar.Value[(lastDot + 1)..];
         var propertyField = containingClass.GetField(propertyName, BindingFlags.Public | BindingFlags.Static)

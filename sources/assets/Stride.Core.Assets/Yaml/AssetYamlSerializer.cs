@@ -169,6 +169,7 @@ public class AssetYamlSerializer : YamlSerializerBase
                     Attributes = new AttributeRegistry(),
                     PreferredIndent = 4,
                     EmitShortTypeName = true,
+                    RestrictTagTypes = true,
                     ComparerForKeySorting = new DefaultMemberComparer(),
                     PreSerializer = new ContextAttributeSerializer(),
                     PostSerializer = new ErrorRecoverySerializer(),

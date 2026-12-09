@@ -17,6 +17,7 @@ public class TestObjectReferenceSerialization
         string? Value { get; set; }
     }
 
+    [DataContract]
     public class Referenceable : IReferenceable
     {
         [NonOverridable]
@@ -25,6 +26,7 @@ public class TestObjectReferenceSerialization
         public string? Value { get; set; }
     }
 
+    [DataContract]
     public class CollectionContainer
     {
         public List<Referenceable> ConcreteRefList { get; set; } = [];
@@ -33,6 +35,7 @@ public class TestObjectReferenceSerialization
         public Dictionary<string, IReferenceable> AbstractRefDictionary { get; set; } = [];
     }
 
+    [DataContract]
     public class NonIdentifiableCollectionContainer
     {
         [NonIdentifiableCollectionItems]
@@ -45,6 +48,7 @@ public class TestObjectReferenceSerialization
         public Dictionary<string, IReferenceable> AbstractRefDictionary { get; set; } = [];
     }
 
+    [DataContract]
     public class Container
     {
         public Referenceable? Referenceable1 { get; set; }

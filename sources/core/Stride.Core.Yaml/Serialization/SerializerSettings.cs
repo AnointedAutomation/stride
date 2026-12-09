@@ -66,6 +66,7 @@ namespace Stride.Core.Yaml.Serialization
         private string specialCollectionMember;
         private IObjectSerializerBackend objectSerializerBackend;
         private IMemberNamingConvention _namingConvention;
+        private bool restrictTagTypes;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="SerializerSettings"/> class.
@@ -90,8 +91,8 @@ namespace Stride.Core.Yaml.Serialization
             LimitPrimitiveFlowSequence = 0;
             DefaultStyle = DataStyle.Normal;
             this.schema = schema ?? new CoreSchema();
-            AssemblyRegistry = new YamlAssemblyRegistry(Schema);
             attributeRegistry = new AttributeRegistry();
+            AssemblyRegistry = new YamlAssemblyRegistry(Schema, attributeRegistry);
             ObjectFactory = new DefaultObjectFactory();
             ObjectSerializerBackend = new DefaultObjectSerializerBackend();
             ComparerForKeySorting = new DefaultMemberComparer();
@@ -212,6 +213,19 @@ namespace Stride.Core.Yaml.Serialization
         }
 
         /// <summary>
+        /// Gets or sets a value indicating whether a tag may only resolve to a type Stride serializes on purpose. Default is false.
+        /// </summary>
+        public bool RestrictTagTypes
+        {
+            get { return restrictTagTypes; }
+            set
+            {
+                restrictTagTypes = value;
+                AssemblyRegistry.RestrictTagTypes = value;
+            }
+        }
+
+        /// <summary>
         /// Gets or sets a value indicating whether to emit short type name (type, assembly name) or full <see cref="Type.AssemblyQualifiedName"/>. Default is false.
         /// </summary>
         /// <value><c>true</c> to emit short type name; otherwise, <c>false</c>.</value>
@@ -273,6 +287,7 @@ namespace Stride.Core.Yaml.Serialization
                 if (value == null)
                     throw new ArgumentNullException("value", $"{nameof(Attributes)} can not be null");
                 attributeRegistry = value;
+                AssemblyRegistry.AttributeRegistry = value;
             }
         }
 
