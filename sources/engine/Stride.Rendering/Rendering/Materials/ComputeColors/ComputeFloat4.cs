@@ -1,6 +1,8 @@
 // Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
+using System;
+
 using Stride.Core;
 using Stride.Core.Mathematics;
 using Stride.Shaders;
@@ -86,7 +88,8 @@ namespace Stride.Rendering.Materials.ComputeColors
             }
             else
             {
-                context.Log.Error($"Unexpected ParameterKey [{key}] for type [{key.PropertyType}]. Expecting a [Vector3/Color3] or [Vector4/Color4]");
+                // A member of another type would not receive the value this node sets.
+                throw new InvalidOperationException($"Parameter '{key.Name}' is of type {key.PropertyType}, which cannot store a color. Expecting a Vector3/Color3 or Vector4/Color4.");
             }
             UsedKey = key;
 

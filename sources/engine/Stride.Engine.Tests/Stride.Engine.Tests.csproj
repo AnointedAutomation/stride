@@ -28,6 +28,8 @@
     <Compile Include="ForwardRendererTransparentTargetsTest.cs" />
     <Compile Include="ParameterCollectionAttachedReferenceTest.cs" />
     <Compile Include="ParameterCollectionLayoutTypeTest.cs" />
+    <Compile Include="EffectValueKeyTypeTest.cs" />
+    <Compile Include="ComputeColorShaderTypeTest.cs" />
     <Compile Include="ParameterCollectionUpdateEngineTest.cs" />
     <Compile Include="RenderFeatureTestBase.cs" />
     <Compile Include="RenderFeatureTests.cs" />
