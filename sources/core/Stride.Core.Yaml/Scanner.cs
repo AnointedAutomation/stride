@@ -506,6 +506,11 @@ namespace Stride.Core.Yaml
             }
 
             // If we don't determine the token type so far, it is an error.
+            if (analyzer.Check('\t'))
+            {
+                throw new SyntaxErrorException(mark, mark, "While scanning for the next token, found a TAB character. YAML does not allow TABs for indentation; use spaces.");
+            }
+
             throw new SyntaxErrorException(mark, mark, "While scanning for the next token, find character that cannot start any token.");
         }
 
