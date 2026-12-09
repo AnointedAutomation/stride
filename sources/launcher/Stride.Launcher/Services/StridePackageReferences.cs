@@ -23,10 +23,11 @@ internal static class StridePackageReferences
 
     /// <summary>
     /// The packages to remove with <paramref name="releases"/>: themselves first, then the packages they use that
-    /// <paramref name="localBuilds"/> don't use. Local builds are never removed.
+    /// <paramref name="localBuilds"/> don't use, then the Visual Studio extension packages. Local builds are never
+    /// removed.
     /// </summary>
     public static List<NugetLocalPackage> FindRemovable(NugetStore store, IReadOnlyCollection<NugetLocalPackage> releases, IReadOnlyCollection<NugetLocalPackage> localBuilds)
-        => FindRemovable(releases, localBuilds, InstalledDependencies(store), Comparer);
+        => FindRemovable(releases, localBuilds, [.. store.GetPackagesInstalled([store.VsixPackageId])], InstalledDependencies(store), Comparer);
 
     /// <summary>
     /// The packages of <paramref name="previous"/> that <paramref name="current"/> no longer has, for the cleanup
@@ -57,11 +58,19 @@ internal static class StridePackageReferences
     }
 
     internal static List<T> FindRemovable<T>(IReadOnlyCollection<T> releases, IReadOnlyCollection<T> localBuilds, Func<T, IEnumerable<T>> dependencies, IEqualityComparer<T> comparer)
+        => FindRemovable(releases, localBuilds, [], dependencies, comparer);
+
+    internal static List<T> FindRemovable<T>(IReadOnlyCollection<T> releases, IReadOnlyCollection<T> localBuilds, IReadOnlyCollection<T> extensionPackages, Func<T, IEnumerable<T>> dependencies, IEqualityComparer<T> comparer)
     {
         var kept = Find(localBuilds, dependencies, comparer);
         kept.UnionWith(localBuilds);
         var added = new HashSet<T>(comparer);
-        return [.. releases.Concat(Find(releases, dependencies, comparer)).Where(package => !kept.Contains(package) && added.Add(package))];
+        var removable = releases.Concat(Find(releases, dependencies, comparer))
+            .Where(package => !kept.Contains(package) && added.Add(package))
+            .ToList();
+        // The extension packages only go with a removal of every version, and only once: one of them may be a dependency too
+        removable.AddRange(extensionPackages.Where(added.Add));
+        return removable;
     }
 
     // The installed Stride dependencies of a package. Lookups are kept per dependency (id and version range): the
