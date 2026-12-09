@@ -24,6 +24,7 @@
     <Compile Include="CharacterTest.cs" />
     <Compile Include="ColliderShapesTest.cs" />
     <Compile Include="GameTest.cs" />
+    <Compile Include="ReleaseColliderShapeTest.cs" />
     <Compile Include="SkinnedTest.cs" />
   </ItemGroup>
   <ItemGroup>

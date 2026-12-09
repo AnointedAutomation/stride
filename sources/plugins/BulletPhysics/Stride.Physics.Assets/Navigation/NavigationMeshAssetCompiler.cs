@@ -167,7 +167,11 @@ namespace Stride.Navigation.Assets
                 }
 
                 var result = navigationMeshBuilder.Build(asset.BuildSettings, groups, asset.IncludedCollisionGroups, boundingBoxes, CancellationToken.None);
-                
+
+                // The builder composed a shape on each cloned component, and those shapes hold native memory
+                foreach (var colliderData in staticColliderDatas)
+                    colliderData.Component.ReleaseColliderShape();
+
                 // Unload loaded collider shapes
                 foreach (var pair in loadedColliderShapes)
                 {
