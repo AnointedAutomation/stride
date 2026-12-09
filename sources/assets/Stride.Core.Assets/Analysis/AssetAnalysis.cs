@@ -68,14 +68,14 @@ public static class AssetAnalysis
 
                 if (existingAsset is not null)
                 {
-                    log.Error($"Assets [{existingAsset.FullPath}] with id [{existingAsset.Id}] from Package [{package.FullPath}] is already loaded from package [{existingAsset.Package?.FullPath}]");
+                    log.Error(package, assetItem.ToReference(), AssetMessageCode.AssetIdCollisionAcrossPackages, assetItem.FullPath, package.FullPath, assetItem.Id, existingAsset.FullPath, otherPackage.FullPath);
                 }
                 else
                 {
                     existingAsset = otherPackage.Assets.Find(assetItem.Location);
                     if (existingAsset is not null)
                     {
-                        log.Error($"Assets [{existingAsset.FullPath}] with location [{existingAsset.Location}] from Package [{package.FullPath}] is already loaded from package [{existingAsset.Package?.FullPath}]");
+                        log.Error(package, assetItem.ToReference(), AssetMessageCode.AssetUrlCollisionAcrossPackages, assetItem.FullPath, package.FullPath, assetItem.Location, existingAsset.FullPath, otherPackage.FullPath);
                     }
                 }
             }
