@@ -73,14 +73,16 @@ public class TestSerializationInheritedGeneric
     }
 
     /// <summary>
-    /// Proves that a copy declared as the inherited contract keeps the concrete leaf type and its data member.
+    /// Proves that a copy declared as the inherited contract keeps the concrete leaf type and its data member
+    /// when the runtime type is written.
     /// </summary>
     [Fact]
     public void TwoGenericLevels_AsBaseType_RoundTrips()
     {
         InheritedGenericBase source = new LeafTwoLevels { Ref = new InheritedRef { Name = "a" } };
 
-        // Only the extended serialization stores the runtime type of a base-typed root.
+        // A root declared as an abstract type has no instance of its own, so the copy goes through the extended
+        // serialization, which stores the runtime type. The plain root path keeps its existing format.
         var memoryStream = new MemoryStream();
         var writer = new BinarySerializationWriter(memoryStream);
         writer.SerializeExtended(ref source, ArchiveMode.Serialize);
