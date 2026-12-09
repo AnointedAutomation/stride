@@ -30,7 +30,17 @@ public class AssemblyProcessorTask : Task
             var args = ParseArguments(Arguments);
             var processor = new AssemblyProcessorProgram();
             var redirectLogger = new RedirectLogger(Log);
-            var result = processor.Run(args.ToArray(), redirectLogger);
+            var result = processor.Run(args.ToArray(), redirectLogger, onError: (message, exception) =>
+            {
+                if (message != null)
+                {
+                    Log.LogError(message);
+                }
+                if (exception != null)
+                {
+                    Log.LogErrorFromException(exception, showStackTrace: true);
+                }
+            });
 
             if (result != 0)
             {
