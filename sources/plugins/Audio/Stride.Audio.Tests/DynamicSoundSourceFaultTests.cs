@@ -122,6 +122,39 @@ namespace Stride.Audio.Tests
             return condition();
         }
 
+        /// <summary>
+        /// Proves that the worker sleeps instead of spinning while an idle source has free buffers: a stopped
+        /// source always reports <c>CanFill</c>, but the worker never fills it.
+        /// </summary>
+        [SkippableFact]
+        public async Task IdleSourceDoesNotBusySpinTheWorker()
+        {
+            var engine = AudioEngineFactory.NewAudioEngine(new AudioDevice());
+            SoundInstance instance = null;
+            try
+            {
+                SkipWithoutAudioDevice(engine);
+                var source = new ProbeSoundSource(throwOnFill: false);
+                instance = new SoundInstance(engine, engine.DefaultListener, source, 44100, mono: true);
+                source.Attach(instance);
+
+                // The source is never played: it stays idle and owns all of its free buffers.
+                await Task.Delay(200);
+                var updatesAfterSettling = source.UpdateCount;
+                await Task.Delay(1000);
+                var updatesWhileIdle = source.UpdateCount - updatesAfterSettling;
+
+                // A 10 ms sleep gives about 100 updates per second, spinning gives thousands.
+                Assert.True(updatesWhileIdle < 300, $"The worker busy-spun on an idle source: {updatesWhileIdle} updates in one second.");
+                Assert.Equal(0, source.FillCount);
+            }
+            finally
+            {
+                instance?.Dispose();
+                engine.Dispose();
+            }
+        }
+
         [SkippableFact]
         public async Task FaultySourceDoesNotStopOtherSources()
         {
