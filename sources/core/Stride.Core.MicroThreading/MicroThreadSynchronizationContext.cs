@@ -35,7 +35,6 @@ public class MicroThreadSynchronizationContext : SynchronizationContext, IMicroT
         }
         else if (microThread.State == MicroThreadState.Completed || microThread.State == MicroThreadState.Canceled || microThread.State == MicroThreadState.Failed)
         {
-            // The microthread that owned this context has finished; run the late continuation as new scheduler work.
             microThread.Scheduler.Add(() =>
             {
                 d(state);
