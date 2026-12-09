@@ -89,13 +89,13 @@ namespace Stride.Graphics
             }
         }
 
-        protected unsafe void AllocateMemory(VkMemoryPropertyFlags memoryProperties, VkMemoryRequirements memoryRequirements)
+        protected unsafe VkResult AllocateMemory(VkMemoryPropertyFlags memoryProperties, VkMemoryRequirements memoryRequirements)
         {
             if (NativeMemory != VkDeviceMemory.Null)
-                return;
+                return VkResult.Success;
 
             if (memoryRequirements.size == 0)
-                return;
+                return VkResult.Success;
 
             var allocateInfo = new VkMemoryAllocateInfo
             {
@@ -104,23 +104,9 @@ namespace Stride.Graphics
             };
 
             GraphicsDevice.NativeInstanceApi.vkGetPhysicalDeviceMemoryProperties(GraphicsDevice.NativePhysicalDevice, out var physicalDeviceMemoryProperties);
-            var typeBits = memoryRequirements.memoryTypeBits;
-            for (uint i = 0; i < physicalDeviceMemoryProperties.memoryTypeCount; i++)
-            {
-                if ((typeBits & 1) == 1)
-                {
-                    // Type is available, does it match user properties?
-                    var memoryType = *(&physicalDeviceMemoryProperties.memoryTypes[0] + i);
-                    if ((memoryType.propertyFlags & memoryProperties) == memoryProperties)
-                    {
-                        allocateInfo.memoryTypeIndex = i;
-                        break;
-                    }
-                }
-                typeBits >>= 1;
-            }
+            allocateInfo.memoryTypeIndex = GraphicsDevice.FindMemoryTypeIndex(physicalDeviceMemoryProperties, memoryRequirements.memoryTypeBits, memoryProperties);
 
-            GraphicsDevice.NativeDeviceApi.vkAllocateMemory(GraphicsDevice.NativeDevice, &allocateInfo, null, out NativeMemory);
+            return GraphicsDevice.NativeDeviceApi.vkAllocateMemory(GraphicsDevice.NativeDevice, &allocateInfo, null, out NativeMemory);
         }
 
         /// <inheritdoc/>
