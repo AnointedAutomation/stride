@@ -50,13 +50,28 @@ public class TrackingHashSet<T> : ISet<T>, IReadOnlySet<T>, ITrackingCollectionC
     /// <inheritdoc/>
     public void ExceptWith(IEnumerable<T> other)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(other);
+
+        // The items are read first, so that other may enumerate this set while it changes.
+        foreach (var item in other.ToArray())
+        {
+            Remove(item);
+        }
     }
 
     /// <inheritdoc/>
     public void IntersectWith(IEnumerable<T> other)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(other);
+
+        var kept = new HashSet<T>(other);
+        foreach (var item in innerHashSet.ToArray())
+        {
+            if (!kept.Contains(item))
+            {
+                Remove(item);
+            }
+        }
     }
 
     /// <inheritdoc/>
@@ -98,13 +113,29 @@ public class TrackingHashSet<T> : ISet<T>, IReadOnlySet<T>, ITrackingCollectionC
     /// <inheritdoc/>
     public void SymmetricExceptWith(IEnumerable<T> other)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(other);
+
+        // The items are read first, so that other may enumerate this set while it changes.
+        foreach (var item in other.ToArray())
+        {
+            // A symmetric difference toggles each item: it leaves when present and arrives when absent.
+            if (!Remove(item))
+            {
+                Add(item);
+            }
+        }
     }
 
     /// <inheritdoc/>
     public void UnionWith(IEnumerable<T> other)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(other);
+
+        // The items are read first, so that other may enumerate this set while it changes.
+        foreach (var item in other.ToArray())
+        {
+            Add(item);
+        }
     }
 
     /// <inheritdoc/>
