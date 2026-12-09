@@ -123,6 +123,9 @@
   <data name="AssetCannotSave" xml:space="preserve">
     <value>The asset cannot be saved to path [{0}]</value>
   </data>
+  <data name="AssetIdCollisionAcrossPackages" xml:space="preserve">
+    <value>[{0}] of package [{1}] has the id [{2}], which [{3}] of package [{4}] already uses. Two assets cannot share an id: remove the copy or give it a new id.</value>
+  </data>
   <data name="AssetLoadingFailed" xml:space="preserve">
     <value>Failed to load asset from path [{0}]. Reason: {1}</value>
   </data>
@@ -143,6 +146,9 @@
   </data>
   <data name="AssetUrlCollision" xml:space="preserve">
     <value>[{1}] has the same URL as [{2}], [{0}]: it gets the URL [{3}]. Rename one of the two files to choose their URLs.</value>
+  </data>
+  <data name="AssetUrlCollisionAcrossPackages" xml:space="preserve">
+    <value>[{0}] of package [{1}] has the URL [{2}], which [{3}] of package [{4}] already uses. A game loads content by URL, so URLs must be unique across its packages. Rename or move one of the two files.</value>
   </data>
   <data name="BaseChanged" xml:space="preserve">
     <value>Original asset not found. A new asset with the same location was found [{0}]</value>

@@ -167,4 +167,14 @@ public enum AssetMessageCode
     /// An asset file has a type that no loaded assembly registers: a build skips it.
     /// </summary>
     AssetOfUnknownType,
+
+    /// <summary>
+    /// Two assets of different packages have the same id.
+    /// </summary>
+    AssetIdCollisionAcrossPackages,
+
+    /// <summary>
+    /// Two assets of different packages have the same URL.
+    /// </summary>
+    AssetUrlCollisionAcrossPackages,
 }
