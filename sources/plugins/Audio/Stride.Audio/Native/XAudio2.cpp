@@ -5,6 +5,8 @@
 
 #if defined(WINDOWS_DESKTOP) || defined(UWP) || defined(WINDOWS_STORE) || defined(WINDOWS_PHONE) || !defined(__clang__)
 
+#include <atomic>
+
 #include "../../../deps/NativePath/NativePath.h"
 #include "../../../deps/NativePath/NativeThreading.h"
 #include "../../../deps/NativePath/NativeDynamicLinking.h"
@@ -1282,7 +1284,10 @@ extern "C" {
 
 			XAUDIO2_BUFFER single_buffer_;
 
-			volatile int samplesAtBegin = 0;
+			// Sample counter of the voice when the current stream (or loop) began: XAudio2 resets SamplesPlayed on a flush,
+			// so every flush resets this field too. The XAudio2 callbacks write it while xnAudioSourceGetPosition reads it
+			// on the game thread, and a 64-bit write is not atomic on x86.
+			std::atomic<UINT64> samplesAtBegin{ 0 };
 
 			void __stdcall OnVoiceProcessingPassStart(UINT32 BytesRequired) override;
 
@@ -1462,6 +1467,7 @@ extern "C" {
 				}
 
 				source->source_voice_->FlushSourceBuffers();
+				source->samplesAtBegin.store(0);
 				source->source_voice_->SubmitSourceBuffer(&source->single_buffer_, NULL);
 			}
 		}
@@ -1505,7 +1511,7 @@ extern "C" {
 			{
 				XAUDIO2_VOICE_STATE state;
 				source->GetState(&state);
-				source->samplesAtBegin = state.SamplesPlayed;
+				source->samplesAtBegin.store(state.SamplesPlayed);
 			}
 
 			source->pause_ = false;
@@ -1554,11 +1560,15 @@ extern "C" {
 			XAUDIO2_VOICE_STATE state;
 			source->GetState(&state);
 
+			// Subtract as signed: both counters are 64-bit unsigned, so an unsigned difference would wrap to about 1.8e19
+			// if the voice ever counted fewer samples than the snapshot.
+			const __int64 samplesSinceBegin = static_cast<__int64>(state.SamplesPlayed) - static_cast<__int64>(source->samplesAtBegin.load());
+
 			if (!source->streamed_)
-				return double(source->single_buffer_.PlayBegin + state.SamplesPlayed - source->samplesAtBegin) / double(source->sampleRate_);
+				return double(static_cast<__int64>(source->single_buffer_.PlayBegin) + samplesSinceBegin) / double(source->sampleRate_);
 			
 			//things work different for streamed sources, but anyway we simply subtract the snapshotted samples at begin of the stream ( could be the begin of the loop )
-			return double(state.SamplesPlayed - source->samplesAtBegin) / double(source->sampleRate_);
+			return double(samplesSinceBegin) / double(source->sampleRate_);
 		}
 
 		DLL_EXPORT_API void xnAudioSourceSetRange(xnAudioSource* source, double startTime, double stopTime)
@@ -1649,7 +1659,7 @@ extern "C" {
 					XAUDIO2_VOICE_STATE state;
 					GetState(&state);
 
-					samplesAtBegin = state.SamplesPlayed;
+					samplesAtBegin.store(state.SamplesPlayed);
 				}
 			}
 		}
@@ -1682,7 +1692,7 @@ extern "C" {
 				XAUDIO2_VOICE_STATE state;
 				GetState(&state);
 
-				samplesAtBegin = state.SamplesPlayed;
+				samplesAtBegin.store(state.SamplesPlayed);
 			}
 		}
 
@@ -1732,6 +1742,7 @@ extern "C" {
 			source->apply3DLock_.Lock();
 
 			source->source_voice_->FlushSourceBuffers();
+			source->samplesAtBegin.store(0);
 
 			source->apply3DLock_.Unlock();
 		}
@@ -1742,6 +1753,7 @@ extern "C" {
 
 			source->source_voice_->Stop();
 			source->source_voice_->FlushSourceBuffers();
+			source->samplesAtBegin.store(0);
 			source->playing_ = false;
 			source->pause_ = false;
 
