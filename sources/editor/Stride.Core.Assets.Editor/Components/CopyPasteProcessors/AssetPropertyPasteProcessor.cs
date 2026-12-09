@@ -37,13 +37,15 @@ namespace Stride.Core.Assets.Editor.Components.CopyPasteProcessors
             var sourceCategory = sourceTypeDescriptor.Category;
             var targetCategory = targetTypeDescriptor.Category;
             // Can only paste a collection into another collection, or a dictionary into a dictionary.
-            // Lists, sets and other collections are interchangeable: a collection declared as an interface is one of them.
+            // A collection declared as an interface or an abstract class is described as a loose collection rather than a list,
+            // a set or a dictionary, so it takes any of them. Concrete collections still only take their own kind.
             if (sourceCategory != targetCategory &&
                 (sourceCategory == DescriptorCategory.List ||
                     sourceCategory == DescriptorCategory.Dictionary ||
                     sourceCategory == DescriptorCategory.Set ||
                     sourceCategory == DescriptorCategory.Collection) &&
-                !(IsItemCollection(sourceCategory) && IsItemCollection(targetCategory)))
+                !(IsItemCollection(sourceCategory) && IsItemCollection(targetCategory) &&
+                    (targetTypeDescriptor.Type.IsInterface || targetTypeDescriptor.Type.IsAbstract)))
             {
                 return false;
             }

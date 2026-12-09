@@ -100,6 +100,20 @@ public sealed class TestCopyPasteInterfaceCollection
         Assert.Equal(1, target.Items[2].Value);
     }
 
+    /// <summary>
+    /// Pasting a list into a concrete set is still refused, so only the target's own collection kind is accepted.
+    /// </summary>
+    [Fact]
+    public void PasteListIntoConcreteSet_Refused()
+    {
+        var source = new ConcreteListAsset();
+        source.Items.Add(new Item { Value = 1 });
+
+        var copiedText = Copy(source, source.Items);
+
+        Assert.False(service.CanPaste(copiedText, source.GetType(), typeof(HashSet<Item>)));
+    }
+
     private static InterfaceListAsset CreateInterfaceListAsset(params int[] values)
     {
         var asset = new InterfaceListAsset();
