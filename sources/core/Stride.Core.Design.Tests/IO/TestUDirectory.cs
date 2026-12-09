@@ -40,16 +40,43 @@ public class TestUDirectory
         Assert.Equal(".", UDirectory.This.FullPath);
     }
 
+    /// <summary>
+    /// Proves that the name of a directory is its last component, whether the path is absolute or relative,
+    /// and that a path with no name such as "/" reports an empty string.
+    /// </summary>
     [Theory]
     [InlineData("/path/to/directory", "directory")]
     [InlineData("/path/to/subdir", "subdir")]
     [InlineData("/root", "root")]
-    [InlineData("folder", "")] // Relative path without separator - no directory name
+    [InlineData("folder", "folder")] // Relative path with a single component still has a name
     [InlineData("/", "")]
     public void GetDirectoryName_ReturnsCorrectName(string path, string expected)
     {
         var dir = new UDirectory(path);
         Assert.Equal(expected, dir.GetDirectoryName());
+    }
+
+    /// <summary>
+    /// Proves that a relative directory with a single component reports the same name as its absolute form,
+    /// so the name does not depend on how the path is written.
+    /// </summary>
+    [Fact]
+    public void GetDirectoryName_OnSingleComponentRelativePath_ReturnsTheName()
+    {
+        Assert.Equal(new UDirectory("/folder").GetDirectoryName(), new UDirectory("folder").GetDirectoryName());
+        Assert.Equal("folder", new UDirectory("folder").GetDirectoryName());
+    }
+
+    /// <summary>
+    /// Proves that "." and ".." report no name: they point to another directory instead of naming one.
+    /// </summary>
+    [Theory]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData("../..")]
+    public void GetDirectoryName_OnCurrentOrParentReference_ReturnsEmpty(string path)
+    {
+        Assert.Equal(string.Empty, new UDirectory(path).GetDirectoryName());
     }
 
     [Fact]
