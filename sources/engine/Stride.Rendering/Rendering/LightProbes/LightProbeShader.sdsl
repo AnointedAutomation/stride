@@ -10,7 +10,7 @@ namespace Stride.Rendering.LightProbes
     {
         cbuffer PerView.LightProbes
         {
-            stage int IgnoredProbeStart;
+            stage uint IgnoredProbeStart;
         }
         rgroup PerView.LightProbes
         {
