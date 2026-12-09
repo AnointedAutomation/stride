@@ -131,10 +131,13 @@ namespace Stride.Games
 #endif
         }
 
+        /// <summary>
+        /// Creates a game context hosted in a WPF window.
+        /// </summary>
+        /// <exception cref="NotSupportedException">A WPF game context is not supported.</exception>
         public static GameContext NewGameContextWpf(int requestedWidth = 0, int requestedHeight = 0, bool isUserManagingRun = false)
         {
-            // Not supported for now.
-            return null;
+            throw new NotSupportedException("A WPF game context is not supported. Use AppContextType.DesktopSDL or AppContextType.DesktopWinForms and host the window yourself.");
         }
     }
 }
