@@ -54,11 +54,11 @@ public class TestVulkanSwapchainViewFormats : GraphicTestGameBase
             var device = game.GraphicsDevice;
 
             Skip.If(GraphicsDevice.Platform != GraphicsPlatform.Vulkan, "Only Vulkan needs a mutable swapchain image for a UNORM view of its sRGB back buffer.");
-            Skip.If(device.Presenter is not SwapChainGraphicsPresenter, "The test runs without a window, so there is no swapchain image to view.");
+            Skip.If((device.Presenter as SwapChainGraphicsPresenter) == null, "The test runs without a window, so there is no swapchain image to view.");
             Skip.IfNot(device.HasSwapchainMutableFormatSupport, $"{device.Adapter.Description} has no VK_KHR_swapchain_mutable_format, so the swapchain keeps its single format.");
 
             var backBuffer = device.Presenter.BackBuffer;
-            Skip.IfNot(backBuffer.Format is PixelFormat.B8G8R8A8_UNorm_SRgb or PixelFormat.R8G8B8A8_UNorm_SRgb,
+            Skip.If(backBuffer.Format != PixelFormat.B8G8R8A8_UNorm_SRgb && backBuffer.Format != PixelFormat.R8G8B8A8_UNorm_SRgb,
                 $"The back buffer is {backBuffer.Format}, not an sRGB format with a UNORM twin.");
 
             // The validation layer reports VUID-VkImageViewCreateInfo-image-12397 here when the image is not mutable;

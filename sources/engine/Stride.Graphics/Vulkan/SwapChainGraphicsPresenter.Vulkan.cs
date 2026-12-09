@@ -530,9 +530,9 @@ namespace Stride.Graphics
 
             // A mutable image lets an sRGB and a UNORM view of the same back buffer exist; the list must start
             // with the image format. Direct3D swapchains are non-sRGB, so only Vulkan needs this.
-            var viewFormats = GraphicsDevice.HasSwapchainMutableFormatSupport ? GetSwapchainViewFormats(backBufferFormat) : Array.Empty<VkFormat>();
-            var hasViewFormatList = viewFormats.Length == 2;
-            var imageFormatListInfo = new VkImageFormatListCreateInfo
+            VkFormat[] viewFormats = GraphicsDevice.HasSwapchainMutableFormatSupport ? GetSwapchainViewFormats(backBufferFormat) : Array.Empty<VkFormat>();
+            bool hasViewFormatList = viewFormats.Length == 2;
+            VkImageFormatListCreateInfo imageFormatListInfo = new VkImageFormatListCreateInfo
             {
                 sType = VkStructureType.ImageFormatListCreateInfo,
                 viewFormatCount = (uint)viewFormats.Length,
