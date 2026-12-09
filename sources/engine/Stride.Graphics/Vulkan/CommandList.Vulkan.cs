@@ -1529,6 +1529,10 @@ namespace Stride.Graphics
                     sourceTexture.MipLevelCount != destinationTexture.MipLevelCount)
                     throw new InvalidOperationException($"{nameof(source)} and {nameof(destination)} textures don't match");
 
+                // Vulkan copies one aspect at a time, so a combined depth-stencil texture cannot be read back in one copy
+                if (destinationTexture.Usage == GraphicsResourceUsage.Staging && sourceTexture.Usage != GraphicsResourceUsage.Staging && sourceTexture.Format.HasDepthAndStencil)
+                    throw new NotSupportedException($"Reading back a combined depth-stencil texture (format {sourceTexture.Format}) is not supported on {GraphicsDevice.Platform}. Copy depth into a color texture with a shader instead.");
+
                 CleanupRenderPass();
 
                 var sourceParent = sourceTexture.RootTexture;
