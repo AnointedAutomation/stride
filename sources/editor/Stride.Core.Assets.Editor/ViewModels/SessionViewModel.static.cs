@@ -103,8 +103,10 @@ partial class SessionViewModel
         // Solution dir is either the given solution location, or Output/Name
         var hasSolutionLocation = !string.IsNullOrWhiteSpace(newSessionParameters.SolutionLocation);
         var baseOutputDir = UPath.Combine<UDirectory>(newSessionParameters.OutputDirectory, newSessionParameters.OutputName);
+        var outputDirExisted = Directory.Exists(baseOutputDir.ToOSPath());
 
         var solutionDir = hasSolutionLocation ? newSessionParameters.SolutionLocation : baseOutputDir;
+        var solutionDirExisted = hasSolutionLocation && Directory.Exists(solutionDir.ToOSPath());
         // Output dir is Output/Name/Name
         var outputDir = baseOutputDir;
 
@@ -131,6 +133,11 @@ partial class SessionViewModel
 
         if (!await TemplateGeneratorHelper.RunTemplateGeneratorSafe(generator, parameters, workProgress))
         {
+            // The generator wrote part of the project before it failed: what this attempt created goes, so that the name is free again
+            NewSessionOutputCleanup.DeleteIfCreated(baseOutputDir.ToOSPath(), outputDirExisted, loggerResult);
+            if (hasSolutionLocation)
+                NewSessionOutputCleanup.DeleteIfCreated(solutionDir.ToOSPath(), solutionDirExisted, loggerResult);
+
             await workProgress.NotifyWorkFinished(true, loggerResult.HasErrors);
             return null;
         }
