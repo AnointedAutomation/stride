@@ -94,10 +94,11 @@ namespace Stride.Core.Yaml.Serialization
         /// <summary>
         /// Initializes a new instance of the <see cref="YamlAssemblyRegistry"/> class.
         /// </summary>
-        public YamlAssemblyRegistry(IYamlSchema schema)
+        public YamlAssemblyRegistry(IYamlSchema schema, IAttributeRegistry attributeRegistry)
         {
             if (schema == null) throw new ArgumentNullException(nameof(schema));
             this.schema = schema;
+            AttributeRegistry = attributeRegistry;
             tagToType = new Dictionary<string, MappedType>();
             typeToTag = new Dictionary<Type, string>();
             lookupAssemblies = new List<Assembly> { typeof(int).Assembly };
@@ -122,12 +123,22 @@ namespace Stride.Core.Yaml.Serialization
         /// </summary>
         public bool RestrictTagTypes { get; set; }
 
+        /// <summary>
+        /// Gets or sets the registry that reads the attributes, such as <see cref="DataContractAttribute"/>.
+        /// </summary>
+        internal IAttributeRegistry AttributeRegistry
+        {
+            get { return attributeRegistry; }
+            set { attributeRegistry = value ?? throw new ArgumentNullException(nameof(value)); }
+        }
+
         public void RegisterAssembly(Assembly assembly, IAttributeRegistry attributeRegistry)
         {
             if (assembly == null) throw new ArgumentNullException(nameof(assembly));
             if (attributeRegistry == null) throw new ArgumentNullException(nameof(attributeRegistry));
-
-            this.attributeRegistry = attributeRegistry;
+            // The settings own the attribute registry, which decides on its own which types a tag may name.
+            if (attributeRegistry != AttributeRegistry)
+                throw new ArgumentException("The attribute registry must be the one of the serializer settings.", nameof(attributeRegistry));
 
             // Add automatically the assembly for lookup
             if (!lookupAssemblies.Contains(assembly))
@@ -311,7 +322,7 @@ namespace Stride.Core.Yaml.Serialization
             if (tagMappedTypes.Contains(type))
                 return true;
 
-            if (attributeRegistry?.GetAttribute<DataContractAttribute>(type) != null)
+            if (attributeRegistry.GetAttribute<DataContractAttribute>(type) != null)
                 return true;
 
             if (type.IsArray)
@@ -575,7 +586,7 @@ namespace Stride.Core.Yaml.Serialization
         /// <summary>
         /// Signals that a tag names a type that the tag type policy does not allow.
         /// </summary>
-        internal sealed class TagTypeNotAllowedException : Exception
+        internal sealed class TagTypeNotAllowedException : YamlException
         {
             public TagTypeNotAllowedException(Type refusedType)
                 : base($"Tag type '{refusedType.FullName}' is not allowed")

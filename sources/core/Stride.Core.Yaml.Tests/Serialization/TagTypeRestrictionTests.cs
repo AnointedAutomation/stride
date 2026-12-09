@@ -35,6 +35,22 @@ public class TagTypeRestrictionTests
         public IShape Shape { get; set; }
     }
 
+    [DataContract]
+    public class NullableHolder
+    {
+        public int? Number { get; set; }
+    }
+
+    public struct PlainStruct
+    {
+        public int Value { get; set; }
+    }
+
+    public enum ProbeEnum
+    {
+        First,
+    }
+
     private static SerializerSettings CreateSettings(bool restrictTagTypes)
     {
         var settings = new SerializerSettings { RestrictTagTypes = restrictTagTypes };
@@ -139,5 +155,92 @@ public class TagTypeRestrictionTests
         var probe = Assert.IsType<PlainProbe>(serializer.Deserialize($"{TagFor(typeof(PlainProbe))}\nName: probe"));
 
         Assert.Equal("probe", probe.Name);
+    }
+
+    [Fact]
+    public void AcceptsArrayOfDataContractType()
+    {
+        Assert.Equal(typeof(ContractProbe[]), ResolveTag(typeof(ContractProbe[])));
+    }
+
+    [Fact]
+    public void RejectsArrayOfPlainType()
+    {
+        var exception = Assert.ThrowsAny<YamlException>(() => ResolveTag(typeof(PlainProbe[])));
+
+        Assert.Contains(typeof(PlainProbe).FullName!, exception.Message);
+    }
+
+    [Fact]
+    public void AcceptsNullableOfAllowedType()
+    {
+        Assert.Equal(typeof(int?), ResolveTag(typeof(int?)));
+    }
+
+    [Fact]
+    public void RejectsNullableOfPlainType()
+    {
+        var exception = Assert.ThrowsAny<YamlException>(() => ResolveTag(typeof(PlainStruct?)));
+
+        Assert.Contains(typeof(PlainStruct).FullName!, exception.Message);
+    }
+
+    [Fact]
+    public void AcceptsPrimitiveEnumAndGuidTags()
+    {
+        Assert.Equal(typeof(long), ResolveTag(typeof(long)));
+        Assert.Equal(typeof(Guid), ResolveTag(typeof(Guid)));
+        Assert.Equal(typeof(ProbeEnum), ResolveTag(typeof(ProbeEnum)));
+    }
+
+    [Fact]
+    public void AcceptsDictionaryOfAllowedTypes()
+    {
+        Assert.Equal(typeof(Dictionary<string, ContractProbe>), ResolveTag(typeof(Dictionary<string, ContractProbe>)));
+    }
+
+    [Fact]
+    public void RejectsDictionaryWithPlainArgument()
+    {
+        var exception = Assert.ThrowsAny<YamlException>(() => ResolveTag(typeof(Dictionary<string, PlainProbe>)));
+
+        Assert.Contains(typeof(PlainProbe).FullName!, exception.Message);
+    }
+
+    [Fact]
+    public void RefusedTypeIsNotCached()
+    {
+        var settings = CreateSettings(restrictTagTypes: true);
+        var tag = TagFor(typeof(PlainProbe));
+
+        Assert.ThrowsAny<YamlException>(() => settings.TagTypeRegistry.TypeFromTag(tag, out _));
+        // A cached null would end the second read with a null type instead of a refusal.
+        Assert.ThrowsAny<YamlException>(() => settings.TagTypeRegistry.TypeFromTag(tag, out _));
+    }
+
+    [Fact]
+    public void AcceptsTagAssignableToNullableMember()
+    {
+        var serializer = new Serializer(CreateSettings(restrictTagTypes: true));
+
+        var holder = Assert.IsType<NullableHolder>(serializer.Deserialize($"Number: {TagFor(typeof(int))} 3", typeof(NullableHolder)));
+
+        Assert.Equal(3, holder.Number);
+    }
+
+    [Fact]
+    public void RejectsTagNotAssignableToNullableMember()
+    {
+        var serializer = new Serializer(CreateSettings(restrictTagTypes: true));
+
+        var exception = Assert.Throws<YamlException>(() => serializer.Deserialize($"Number: {TagFor(typeof(ContractProbe))}\n  Name: probe", typeof(NullableHolder)));
+
+        Assert.Contains(typeof(ContractProbe).FullName!, exception.Message);
+        Assert.Contains("is not assignable", exception.Message);
+    }
+
+    private static Type ResolveTag(Type type)
+    {
+        return CreateSettings(restrictTagTypes: true).TagTypeRegistry.TypeFromTag(TagFor(type), out _);
     }
 }

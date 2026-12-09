@@ -91,8 +91,8 @@ namespace Stride.Core.Yaml.Serialization
             LimitPrimitiveFlowSequence = 0;
             DefaultStyle = DataStyle.Normal;
             this.schema = schema ?? new CoreSchema();
-            AssemblyRegistry = new YamlAssemblyRegistry(Schema);
             attributeRegistry = new AttributeRegistry();
+            AssemblyRegistry = new YamlAssemblyRegistry(Schema, attributeRegistry);
             ObjectFactory = new DefaultObjectFactory();
             ObjectSerializerBackend = new DefaultObjectSerializerBackend();
             ComparerForKeySorting = new DefaultMemberComparer();
@@ -287,6 +287,7 @@ namespace Stride.Core.Yaml.Serialization
                 if (value == null)
                     throw new ArgumentNullException("value", $"{nameof(Attributes)} can not be null");
                 attributeRegistry = value;
+                AssemblyRegistry.AttributeRegistry = value;
             }
         }
 

@@ -60,7 +60,7 @@ namespace Stride.Core.Yaml.Serialization
         /// automatically.
         /// </summary>
         /// <param name="assembly">The assembly.</param>
-        /// <param name="attributeRegistry">The attribute registry to use when quering for <see cref="DataMemberAttribute"/>.</param>
+        /// <param name="attributeRegistry">The attribute registry of the serializer settings, the same one the registry was created with; it is used when quering for <see cref="DataMemberAttribute"/>.</param>
         void RegisterAssembly(Assembly assembly, IAttributeRegistry attributeRegistry);
 
         /// <summary>

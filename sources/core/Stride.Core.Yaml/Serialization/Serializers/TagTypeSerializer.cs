@@ -81,7 +81,7 @@ namespace Stride.Core.Yaml.Serialization.Serializers
                 }
                 catch (YamlAssemblyRegistry.TagTypeNotAllowedException ex)
                 {
-                    throw new YamlException(parsingEvent.Start, parsingEvent.End, $"Tag type '{ex.RefusedType.FullName}' is not allowed for {DescribeNode(ref objectContext)}: it is not registered and has no [DataContract].");
+                    throw new YamlException(parsingEvent.Start, parsingEvent.End, $"Tag type '{ex.RefusedType.FullName}' is not allowed for {DescribeNode(ref objectContext)}: it is not registered and has no [DataContract].", ex);
                 }
 
                 if (typeFromTag == null)
