@@ -680,23 +680,7 @@ namespace Stride.Rendering
                     }
                     else
                     {
-                        #warning Partially copying parameter values and leaving remaining bytes zero may cause undesired side effects such as e.g. Color4.Alpha becoming zero.
-                        var minCount = Math.Min(oldParameterKeyInfo.Count, newParameterKeyInfo.Count);
-                        var oldSize = oldParameterKeyInfo.Key.Size;
-                        var newSize = newParameterKeyInfo.Key.Size;
-                        var minElementSize = Math.Min(oldSize, newSize);
-                        var oldAlign = Align(oldSize);
-                        var newAlign = Align(newSize);
-                        for (var e = 0; e < minCount; e++)
-                        {
-                            oldSpan[..minElementSize].CopyTo(newSpan);
-                            // don't slice for the last element, since there is no alignment padding after it
-                            var f = e + 1;
-                            if (f < minCount)
-                                oldSpan = oldSpan[oldAlign..];
-                            if (f < newParameterKeyInfo.Count)
-                                newSpan = newSpan[newAlign..];
-                        }
+                        throw new InvalidOperationException($"Parameter '{newParameterKeyInfo.Key.Name}' changed size from {oldParameterKeyInfo.Key.Size} ({oldParameterKeyInfo.Key.PropertyType}) to {newParameterKeyInfo.Key.Size} ({newParameterKeyInfo.Key.PropertyType}) during layout update.");
                     }
                 }
                 else if (newParameterKeyInfo.BindingSlot != -1)
