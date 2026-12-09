@@ -67,6 +67,7 @@ public abstract class EditorGameController<TEditorGame> : IEditorGameController
     private EditorGameServiceRegistry? serviceRegistry;
     private volatile bool gameEnded;
     private bool gameThreadStarted;
+    private int servicesDisposed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="EditorGameController{TEditorGame}"/> class (UI thread).
@@ -181,15 +182,35 @@ public abstract class EditorGameController<TEditorGame> : IEditorGameController
         if (!gameThreadStarted)
             gameEndedTaskSource.TrySetResult();
 
-        // Clean after everything
-        PostTask(async _ =>
+        // Clean after everything. A faulted game never runs its script system, so the shutdown posted there would never
+        // run and the game thread would live on with its graphics memory: it ends its loop on its next update instead.
+        // The request is set even for a running game, since it can fault after this check: whichever path comes first ends
+        // the loop, and the services are disposed once by either of them. A shutdown that ended on a fault is logged where
+        // the game thread ends.
+        Game.ExitRequested = true;
+        Task shutdown;
+        if (Game.Faulted)
         {
-            if (serviceRegistry != null)
-                await serviceRegistry.DisposeAsync();
-            Game.Exit();
-        }, int.MaxValue)
+            shutdown = GameEnded;
+        }
+        else
+        {
+            shutdown = PostTask(async _ =>
+            {
+                try
+                {
+                    await DisposeServicesAsync();
+                }
+                finally
+                {
+                    // A service that fails to dispose must not keep the game running
+                    Game.Exit();
+                }
+            }, int.MaxValue);
+        }
+
         // Ensure the properties are correctly set, even in case of a failure (default continuation)
-        .ContinueWith(_ =>
+        shutdown.ContinueWith(_ =>
         {
             Asset.Dispatcher.Invoke(() =>
             {
@@ -496,19 +517,43 @@ public abstract class EditorGameController<TEditorGame> : IEditorGameController
     }
 
     /// <summary>
-    /// Disposes the viewport, then the game: the GPU objects of the viewport (its frame exporter) belong to the game's
-    /// device, which the game destroys.
+    /// Disposes the services, the viewport, then the game: the GPU objects of the viewport (its frame exporter) belong
+    /// to the game's device, which the game destroys.
     /// </summary>
     private void DisposeGameAndViewport()
     {
         try
         {
+            // The services live on the game thread: a faulted game never runs the shutdown posted to its script system
+            try
+            {
+                DisposeServicesAsync().GetAwaiter().GetResult();
+            }
+            catch (Exception e)
+            {
+                // The viewport still has to go: its frame exporter holds GPU objects of the game's device
+                Logger.Error($"Unable to dispose the services of the game of [{Asset.Url}].", e);
+            }
+            // A game that faulted ends here, whether the editor asked it to exit or posted its shutdown before the fault
+            if (Game.Faulted)
+                Logger.Warning($"The game of [{Asset.Url}] faulted: it shut down without running its scripts.");
             Viewport.Dispose();
         }
         finally
         {
             Game.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Disposes the services of the game, once.
+    /// </summary>
+    private async Task DisposeServicesAsync()
+    {
+        if (Interlocked.Exchange(ref servicesDisposed, 1) != 0)
+            return;
+        if (serviceRegistry != null)
+            await serviceRegistry.DisposeAsync();
     }
 
     /// <summary>
