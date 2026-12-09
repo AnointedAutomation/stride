@@ -152,9 +152,10 @@ namespace Stride.Rendering
             }
             else if (oldValue == -2) // Wait until whoever is inside the scope above finishes
             {
+                // Nothing to do but wait: SpinOnce yields to the OS when idle, so that a GC can suspend this thread
+                var spinWait = new SpinWait();
                 while (Volatile.Read(ref renderObject.ObjectNode.Index) == -2)
-                {
-                }
+                    spinWait.SpinOnce(sleep1Threshold: -1);
             }
 
             return renderObject.ObjectNode;

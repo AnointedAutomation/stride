@@ -92,8 +92,15 @@ public static partial class Dispatcher
 
             // Might as well steal some work instead of just waiting,
             // also helps prevent potential deadlocks from badly threaded code
+            // SpinOnce yields to the OS when idle, so that a GC can suspend this thread.
+            var spinWait = new SpinWait();
             while (Volatile.Read(ref batch.ItemsDone) < batch.Total && Volatile.Read(ref batch.ExceptionThrown) == null)
-                ThreadPool.Instance.TryCooperate();
+            {
+                if (ThreadPool.Instance.TryCooperate())
+                    spinWait.Reset();
+                else
+                    spinWait.SpinOnce(sleep1Threshold: -1);
+            }
 
             if (Volatile.Read(ref batch.ExceptionThrown) is { } ex)
             {
@@ -394,8 +401,14 @@ public static partial class Dispatcher
         public void WaitForHelpers()
         {
             // Runs other work meanwhile, a helper still queued included
+            var spinWait = new SpinWait();
             while (Volatile.Read(ref referenceCount) > 1)
-                ThreadPool.Instance.TryCooperate();
+            {
+                if (ThreadPool.Instance.TryCooperate())
+                    spinWait.Reset();
+                else
+                    spinWait.SpinOnce(sleep1Threshold: -1);
+            }
         }
 
         public void Release()
@@ -476,8 +489,14 @@ public static partial class Dispatcher
             // After an exception, waits for the helpers to stop, so that none writes to the list once Sort has thrown
             if (Volatile.Read(ref ExceptionThrown) != null)
             {
+                var spinWait = new SpinWait();
                 while (Volatile.Read(ref referenceCount) > 1)
-                    ThreadPool.Instance.TryCooperate();
+                {
+                    if (ThreadPool.Instance.TryCooperate())
+                        spinWait.Reset();
+                    else
+                        spinWait.SpinOnce(sleep1Threshold: -1);
+                }
             }
         }
     }
