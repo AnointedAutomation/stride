@@ -129,13 +129,11 @@ namespace Stride.Engine.Design
         /// <returns>The cloned object.</returns>
         private static T Clone<T>(HashSet<object> clonedObjects, TryGetValueFunction<object, object> mappedObjects, T entity) where T : class
         {
-            cloneSerializerSelector ??= new SerializerSelector(true, false, "Default", "Clone");
-
-            entitySerializerSelector ??= new SerializerSelector(true, false, "Default");
-
             // Initialize CloneContext
             lock (cloneContext)
             {
+                EnsureSerializers();
+
                 try
                 {
                     cloneContext.EntitySerializerSelector = entitySerializerSelector;
@@ -168,6 +166,25 @@ namespace Stride.Engine.Design
                     cloneContext.Cleanup();
                 }
             }
+        }
+
+        /// <summary>
+        /// Creates the selectors of the clone. The selector of the clone only has the Clone profile, so that a component type
+        /// reaches <see cref="CloneEntityComponentSerializerFactory"/> instead of its normal serializer; the other serializers
+        /// come from a selector of the Default profile, initialized with the selector of the clone so that what they contain is
+        /// cloned the same way.
+        /// </summary>
+        private static void EnsureSerializers()
+        {
+            if (cloneSerializerSelector != null)
+                return;
+
+            var cloneSelector = new SerializerSelector(true, false, "Clone");
+            var defaultSelector = new SerializerSelector(true, false, "Default") { SelectorOverride = cloneSelector };
+            cloneSelector.SerializerFactories.Add(new CloneEntityComponentSerializerFactory(defaultSelector));
+
+            entitySerializerSelector = defaultSelector;
+            cloneSerializerSelector = cloneSelector;
         }
 
         public delegate bool TryGetValueFunction<in TKey, TResult>(TKey key, out TResult result);
@@ -204,7 +221,7 @@ namespace Stride.Engine.Design
             public readonly List<object> SharedObjects = new List<object>();
 
             /// <summary>
-            /// Special serializer that goes through <see cref="EntitySerializerSelector"/> and <see cref="CloneEntityComponentSerializer{T}"/>.
+            /// Selector of the normal serializers used to write the objects of the clone, initialized with the selector of the clone.
             /// </summary>
             public SerializerSelector EntitySerializerSelector;
         }

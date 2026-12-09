@@ -79,19 +79,8 @@ namespace Stride.Engine.Design
                 var dataSerializer = cloneContext.EntitySerializerSelector.GetSerializer<T>();
 
                 // Serialize object
-                //stream.Context.Set(EntitySerializer.InsideEntityComponentProperty, false);
                 if (dataSerializer != this)
                     dataSerializer.Serialize(ref obj, mode, stream);
-
-                if (obj is EntityComponent)
-                {
-                    // Serialize underlying Entity (needs to be part of the object graph)
-                    var entity = ((EntityComponent)(object)obj).Entity;
-                    //var entityDataSerializer = cloneContext.EntitySerializer.GetSerializer<Entity>();
-                    stream.Serialize(ref entity, mode);
-
-                    ((EntityComponent)(object)obj).Entity = entity;
-                }
             }
         }
     }
