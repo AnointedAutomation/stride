@@ -54,6 +54,7 @@
     <Compile Include="TestUserDocumentationTargets.cs" />
     <Compile Include="TestD3D12AgilitySDKTargets.cs" />
     <Compile Include="TestFFmpegTool.cs" />
+    <Compile Include="TestSoundAssetSampleRate.cs" />
     <Compile Include="TestRawMediaImporters.cs" />
     <Compile Include="TestAssetUrlConstantsGenerator.cs" />
     <Compile Include="TestAssetCompilerExecutableTargets.cs" />
