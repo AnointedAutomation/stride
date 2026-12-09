@@ -61,6 +61,7 @@ namespace Stride.Editor.EditorGame.Game
         private bool isEditorHidden = false;
         private bool prevForceOneUpdatePerDraw;
         private bool isFirstDrawCall = true;    // We need to call BeginDraw at least once to ensure graphics context is generated
+        private volatile bool exitRequested;
 
         // The assemblies unregistered since the game started, without the ones registered again (as on an undo): the
         // processors and systems of their types are stale
@@ -114,6 +115,19 @@ namespace Stride.Editor.EditorGame.Game
         /// Game won't resume until cleared.
         /// </remarks>
         public bool Faulted { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the editor asked the game to exit while it was faulted.
+        /// </summary>
+        /// <remarks>
+        /// A faulted game does not run its script system, so an exit posted there never runs: the game ends its loop
+        /// from its next update instead.
+        /// </remarks>
+        public bool ExitRequested
+        {
+            get => exitRequested;
+            set => exitRequested = value;
+        }
 
         public event EventHandler<ExceptionThrownEventArgs> ExceptionThrown;
 
@@ -255,7 +269,13 @@ namespace Stride.Editor.EditorGame.Game
         {
             // Keep going only if last exception has been "resolved"
             if (Faulted)
+            {
+                // The script system does not run while faulted, so the shutdown posted there would never run and the
+                // game thread would outlive its editor
+                if (exitRequested)
+                    ExitLoop();
                 return;
+            }
 
             if (IsEditorHidden)
             {
@@ -285,6 +305,15 @@ namespace Stride.Editor.EditorGame.Game
                 // Caught exception, turning game into faulted state
                 Faulted = true;
             }
+        }
+
+        /// <summary>
+        /// Ends the game loop.
+        /// </summary>
+        /// <remarks>Called from <see cref="Update"/> when the editor asked a faulted game to exit.</remarks>
+        protected virtual void ExitLoop()
+        {
+            Exit();
         }
 
         protected override bool BeginDraw()

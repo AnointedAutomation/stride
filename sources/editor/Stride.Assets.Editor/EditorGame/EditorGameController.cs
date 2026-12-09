@@ -67,6 +67,7 @@ public abstract class EditorGameController<TEditorGame> : IEditorGameController
     private EditorGameServiceRegistry? serviceRegistry;
     private volatile bool gameEnded;
     private bool gameThreadStarted;
+    private int servicesDisposed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="EditorGameController{TEditorGame}"/> class (UI thread).
@@ -181,15 +182,26 @@ public abstract class EditorGameController<TEditorGame> : IEditorGameController
         if (!gameThreadStarted)
             gameEndedTaskSource.TrySetResult();
 
-        // Clean after everything
-        PostTask(async _ =>
+        // Clean after everything. A faulted game never runs its script system, so the shutdown posted there would never
+        // run and the game thread would live on with its graphics memory: it ends its loop on its next update instead.
+        Task shutdown;
+        if (Game.Faulted)
         {
-            if (serviceRegistry != null)
-                await serviceRegistry.DisposeAsync();
-            Game.Exit();
-        }, int.MaxValue)
+            Logger.Warning($"The game of [{Asset.Url}] faulted: shutting it down without running its scripts.");
+            Game.ExitRequested = true;
+            shutdown = GameEnded;
+        }
+        else
+        {
+            shutdown = PostTask(async _ =>
+            {
+                await DisposeServicesAsync();
+                Game.Exit();
+            }, int.MaxValue);
+        }
+
         // Ensure the properties are correctly set, even in case of a failure (default continuation)
-        .ContinueWith(_ =>
+        shutdown.ContinueWith(_ =>
         {
             Asset.Dispatcher.Invoke(() =>
             {
@@ -496,19 +508,32 @@ public abstract class EditorGameController<TEditorGame> : IEditorGameController
     }
 
     /// <summary>
-    /// Disposes the viewport, then the game: the GPU objects of the viewport (its frame exporter) belong to the game's
-    /// device, which the game destroys.
+    /// Disposes the services, the viewport, then the game: the GPU objects of the viewport (its frame exporter) belong
+    /// to the game's device, which the game destroys.
     /// </summary>
     private void DisposeGameAndViewport()
     {
         try
         {
+            // The services live on the game thread: a faulted game never runs the shutdown posted to its script system
+            DisposeServicesAsync().GetAwaiter().GetResult();
             Viewport.Dispose();
         }
         finally
         {
             Game.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Disposes the services of the game, once.
+    /// </summary>
+    private async Task DisposeServicesAsync()
+    {
+        if (Interlocked.Exchange(ref servicesDisposed, 1) != 0)
+            return;
+        if (serviceRegistry != null)
+            await serviceRegistry.DisposeAsync();
     }
 
     /// <summary>

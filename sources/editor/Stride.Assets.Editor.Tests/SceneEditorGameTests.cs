@@ -6,6 +6,7 @@ using Stride.Assets.Editor.ViewModels;
 using Stride.Assets.Entities;
 using Stride.Assets.Presentation.ViewModels;
 using Stride.Core.Diagnostics;
+using Stride.Editor.EditorGame.Game;
 using Stride.Editor.Engine;
 using Stride.Games;
 
@@ -50,6 +51,46 @@ public sealed class SceneEditorGameTests
         editor.Destroy();
 
         // The game thread ended with the failure: the session closing after the editor has nothing to wait for
+        await editor.Stopped.WaitAsync(TimeSpan.FromSeconds(30));
+    }
+
+    /// <summary>
+    /// Proves that closing a faulted scene editor asks its game to exit, since the shutdown posted to the script system of
+    /// a faulted game never runs.
+    /// </summary>
+    [Fact]
+    public async Task ClosingAFaultedGameAsksItToExit()
+    {
+        await using var fixture = await AssetsSessionFixture.OpenAsync(initializeEditor: true, ("MainScene", new SceneAsset()));
+        Assert.False(fixture.Result.HasErrors, fixture.Log);
+        fixture.ServiceProvider.RegisterService(new FailingViewportService());
+        var editor = new SceneEditorViewModel(fixture.Asset<SceneViewModel>("MainScene"));
+        Assert.False(await editor.Initialize());
+        EditorServiceGame game = editor.GameHost.Controller!.EditorGame;
+        game.Faulted = true;
+
+        editor.Destroy();
+
+        Assert.True(game.ExitRequested);
+        await editor.Stopped.WaitAsync(TimeSpan.FromSeconds(30));
+    }
+
+    /// <summary>
+    /// Proves that closing a game that still runs keeps posting its shutdown to its scripts, instead of asking for an exit.
+    /// </summary>
+    [Fact]
+    public async Task ClosingAGameThatRunsDoesNotAskItToExit()
+    {
+        await using var fixture = await AssetsSessionFixture.OpenAsync(initializeEditor: true, ("MainScene", new SceneAsset()));
+        Assert.False(fixture.Result.HasErrors, fixture.Log);
+        fixture.ServiceProvider.RegisterService(new FailingViewportService());
+        var editor = new SceneEditorViewModel(fixture.Asset<SceneViewModel>("MainScene"));
+        Assert.False(await editor.Initialize());
+        EditorServiceGame game = editor.GameHost.Controller!.EditorGame;
+
+        editor.Destroy();
+
+        Assert.False(game.ExitRequested);
         await editor.Stopped.WaitAsync(TimeSpan.FromSeconds(30));
     }
 
