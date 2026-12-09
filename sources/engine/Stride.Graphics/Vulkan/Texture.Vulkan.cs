@@ -274,11 +274,25 @@ namespace Stride.Graphics
             // Allocate and bind memory
             GraphicsDevice.NativeDeviceApi.vkGetBufferMemoryRequirements(GraphicsDevice.NativeDevice, NativeBuffer, out var memoryRequirements);
 
-            AllocateMemory(VkMemoryPropertyFlags.HostVisible | VkMemoryPropertyFlags.HostCoherent, memoryRequirements);
+            var allocateResult = AllocateMemory(VkMemoryPropertyFlags.HostVisible | VkMemoryPropertyFlags.HostCoherent, memoryRequirements);
+            if (allocateResult != VkResult.Success)
+            {
+                GraphicsDevice.NativeDeviceApi.vkDestroyBuffer(GraphicsDevice.NativeDevice, NativeBuffer, null);
+                NativeBuffer = VkBuffer.Null;
+            }
+            GraphicsDevice.CheckResult(allocateResult, "vkAllocateMemory");
 
             if (NativeMemory != VkDeviceMemory.Null)
             {
-                GraphicsDevice.NativeDeviceApi.vkBindBufferMemory(GraphicsDevice.NativeDevice, NativeBuffer, NativeMemory, 0);
+                var bindResult = GraphicsDevice.NativeDeviceApi.vkBindBufferMemory(GraphicsDevice.NativeDevice, NativeBuffer, NativeMemory, 0);
+                if (bindResult != VkResult.Success)
+                {
+                    GraphicsDevice.NativeDeviceApi.vkFreeMemory(GraphicsDevice.NativeDevice, NativeMemory, null);
+                    NativeMemory = VkDeviceMemory.Null;
+                    GraphicsDevice.NativeDeviceApi.vkDestroyBuffer(GraphicsDevice.NativeDevice, NativeBuffer, null);
+                    NativeBuffer = VkBuffer.Null;
+                }
+                GraphicsDevice.CheckResult(bindResult, "vkBindBufferMemory");
             }
         }
 
@@ -348,19 +362,37 @@ namespace Stride.Graphics
 
             // Create native image
             // TODO: flags, usage, etc.
-            GraphicsDevice.CheckResult(GraphicsDevice.CreateNativeImage(&createInfo, out NativeImage));
+            GraphicsDevice.CheckResult(GraphicsDevice.CreateNativeImage(&createInfo, out NativeImage), "vkCreateImage");
 
             // Allocate and bind memory
             GraphicsDevice.NativeDeviceApi.vkGetImageMemoryRequirements(GraphicsDevice.NativeDevice, NativeImage, out var memoryRequirements);
 
             if (IsMemoryExportable)
+            {
                 AllocateExportableMemory(memoryProperties, memoryRequirements);
+            }
             else
-                AllocateMemory(memoryProperties, memoryRequirements);
+            {
+                var allocateResult = AllocateMemory(memoryProperties, memoryRequirements);
+                if (allocateResult != VkResult.Success)
+                {
+                    GraphicsDevice.NativeDeviceApi.vkDestroyImage(GraphicsDevice.NativeDevice, NativeImage, null);
+                    NativeImage = VkImage.Null;
+                }
+                GraphicsDevice.CheckResult(allocateResult, "vkAllocateMemory");
+            }
 
             if (NativeMemory != VkDeviceMemory.Null)
             {
-                GraphicsDevice.NativeDeviceApi.vkBindImageMemory(GraphicsDevice.NativeDevice, NativeImage, NativeMemory, 0);
+                var bindResult = GraphicsDevice.NativeDeviceApi.vkBindImageMemory(GraphicsDevice.NativeDevice, NativeImage, NativeMemory, 0);
+                if (bindResult != VkResult.Success)
+                {
+                    GraphicsDevice.NativeDeviceApi.vkFreeMemory(GraphicsDevice.NativeDevice, NativeMemory, null);
+                    NativeMemory = VkDeviceMemory.Null;
+                    GraphicsDevice.NativeDeviceApi.vkDestroyImage(GraphicsDevice.NativeDevice, NativeImage, null);
+                    NativeImage = VkImage.Null;
+                }
+                GraphicsDevice.CheckResult(bindResult, "vkBindImageMemory");
             }
         }
 
@@ -385,16 +417,7 @@ namespace Stride.Graphics
             };
 
             GraphicsDevice.NativeInstanceApi.vkGetPhysicalDeviceMemoryProperties(GraphicsDevice.NativePhysicalDevice, out var physicalDeviceMemoryProperties);
-            var typeBits = memoryRequirements.memoryTypeBits;
-            for (uint i = 0; i < physicalDeviceMemoryProperties.memoryTypeCount; i++, typeBits >>= 1)
-            {
-                var memoryType = *(&physicalDeviceMemoryProperties.memoryTypes[0] + i);
-                if ((typeBits & 1) == 1 && (memoryType.propertyFlags & memoryProperties) == memoryProperties)
-                {
-                    allocateInfo.memoryTypeIndex = i;
-                    break;
-                }
-            }
+            allocateInfo.memoryTypeIndex = GraphicsDevice.FindMemoryTypeIndex(physicalDeviceMemoryProperties, memoryRequirements.memoryTypeBits, memoryProperties);
 
             GraphicsDevice.CheckResult(GraphicsDevice.NativeDeviceApi.vkAllocateMemory(GraphicsDevice.NativeDevice, &allocateInfo, null, out NativeMemory));
             ExportableMemorySize = memoryRequirements.size;

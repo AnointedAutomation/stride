@@ -948,6 +948,28 @@ namespace Stride.Graphics
             }
         }
 
+        /// <summary>
+        ///   Returns the first memory type the device offers that the resource allows and whose property flags contain
+        ///   all of <paramref name="required"/>, or throws when the device has no such type.
+        /// </summary>
+        internal static unsafe uint FindMemoryTypeIndex(in VkPhysicalDeviceMemoryProperties properties, uint memoryTypeBits, VkMemoryPropertyFlags required)
+        {
+            var allowedTypeBits = memoryTypeBits;
+            // The fixed buffer of an `in` parameter cannot be addressed, a local copy can
+            var memoryProperties = properties;
+            for (uint i = 0; i < memoryProperties.memoryTypeCount; i++, memoryTypeBits >>= 1)
+            {
+                if ((memoryTypeBits & 1) == 0)
+                    continue;
+
+                var memoryType = *(&memoryProperties.memoryTypes[0] + i);
+                if ((memoryType.propertyFlags & required) == required)
+                    return i;
+            }
+
+            throw new InvalidOperationException($"No memory type with {required} among the types the resource allows ({allowedTypeBits} bits)");
+        }
+
         protected unsafe void AllocateMemory(VkMemoryPropertyFlags memoryProperties)
         {
             NativeDeviceApi.vkGetBufferMemoryRequirements(nativeDevice, nativeUploadBuffer, out var memoryRequirements);
@@ -962,24 +984,10 @@ namespace Stride.Graphics
             };
 
             NativeInstanceApi.vkGetPhysicalDeviceMemoryProperties(NativePhysicalDevice, out var physicalDeviceMemoryProperties);
-            var typeBits = memoryRequirements.memoryTypeBits;
-            for (uint i = 0; i < physicalDeviceMemoryProperties.memoryTypeCount; i++)
-            {
-                if ((typeBits & 1) == 1)
-                {
-                    // Type is available, does it match user properties?
-                    var memoryType = *(&physicalDeviceMemoryProperties.memoryTypes[0] + i);
-                    if ((memoryType.propertyFlags & memoryProperties) == memoryProperties)
-                    {
-                        allocateInfo.memoryTypeIndex = i;
-                        break;
-                    }
-                }
-                typeBits >>= 1;
-            }
+            allocateInfo.memoryTypeIndex = FindMemoryTypeIndex(physicalDeviceMemoryProperties, memoryRequirements.memoryTypeBits, memoryProperties);
 
-            NativeDeviceApi.vkAllocateMemory(NativeDevice, &allocateInfo, null, out nativeUploadBufferMemory);
-            NativeDeviceApi.vkBindBufferMemory(NativeDevice, nativeUploadBuffer, nativeUploadBufferMemory, 0);
+            CheckResult(NativeDeviceApi.vkAllocateMemory(NativeDevice, &allocateInfo, null, out nativeUploadBufferMemory));
+            CheckResult(NativeDeviceApi.vkBindBufferMemory(NativeDevice, nativeUploadBuffer, nativeUploadBufferMemory, 0));
         }
 
         /// <summary>

@@ -309,11 +309,25 @@ namespace Stride.Graphics
 
             GraphicsDevice.NativeDeviceApi.vkGetBufferMemoryRequirements(GraphicsDevice.NativeDevice, NativeBuffer, out var memoryRequirements);
 
-            AllocateMemory(memoryProperties, memoryRequirements);
+            var allocateResult = AllocateMemory(memoryProperties, memoryRequirements);
+            if (allocateResult != VkResult.Success)
+            {
+                GraphicsDevice.NativeDeviceApi.vkDestroyBuffer(GraphicsDevice.NativeDevice, NativeBuffer, null);
+                NativeBuffer = VkBuffer.Null;
+            }
+            GraphicsDevice.CheckResult(allocateResult, "vkAllocateMemory");
 
             if (NativeMemory != VkDeviceMemory.Null)
             {
-                GraphicsDevice.NativeDeviceApi.vkBindBufferMemory(GraphicsDevice.NativeDevice, NativeBuffer, NativeMemory, 0);
+                var bindResult = GraphicsDevice.NativeDeviceApi.vkBindBufferMemory(GraphicsDevice.NativeDevice, NativeBuffer, NativeMemory, 0);
+                if (bindResult != VkResult.Success)
+                {
+                    GraphicsDevice.NativeDeviceApi.vkFreeMemory(GraphicsDevice.NativeDevice, NativeMemory, null);
+                    NativeMemory = VkDeviceMemory.Null;
+                    GraphicsDevice.NativeDeviceApi.vkDestroyBuffer(GraphicsDevice.NativeDevice, NativeBuffer, null);
+                    NativeBuffer = VkBuffer.Null;
+                }
+                GraphicsDevice.CheckResult(bindResult, "vkBindBufferMemory");
             }
 
             // Without data or a clear, the contents stay undefined and nothing is submitted
