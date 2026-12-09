@@ -74,12 +74,51 @@ public class TestVulkanMemoryTypeSelection
 public class TestVulkanAllocationFailure : BackendTestGameBase
 {
     /// <summary>
+    /// Proves that a buffer larger than the device memory throws at creation, naming the Vulkan call that could not give
+    /// it memory, instead of coming back with no memory bound.
+    /// </summary>
+    /// <remarks>
+    /// A Buffer holds at most <see cref="int.MaxValue"/> bytes, so a device whose largest device-local heap is at least
+    /// that leaves no buffer to ask for: the test skips there instead of asserting on a successful allocation.
+    /// </remarks>
+    [SkippableFact]
+    public void OversizedBufferThrowsAtCreation()
+    {
+        PerformTest(game =>
+        {
+            var device = game.GraphicsDevice;
+            Skip.IfNot(GraphicsDevice.Platform == GraphicsPlatform.Vulkan, "vkAllocateMemory is Vulkan-only.");
+
+            unsafe
+            {
+                device.NativeInstanceApi.vkGetPhysicalDeviceMemoryProperties(device.NativePhysicalDevice, out var memoryProperties);
+
+                var largestDeviceLocalHeap = LargestDeviceLocalHeap(in memoryProperties);
+                Skip.If(largestDeviceLocalHeap == 0, "The device has no device-local heap.");
+
+                // Twice the largest heap, as far as a Buffer's 32-bit size allows: no allocation can hold it
+                var size = (int)Math.Min(2 * largestDeviceLocalHeap, int.MaxValue);
+                Skip.If((ulong)size <= largestDeviceLocalHeap,
+                    $"A Buffer holds at most {int.MaxValue} bytes, which the {largestDeviceLocalHeap} bytes of the largest device-local heap can hold");
+
+                var exception = Record.Exception(() => Buffer.New(device, new BufferDescription(size, BufferFlags.VertexBuffer, GraphicsResourceUsage.Default)));
+                // The allocation path needs a device that creates the buffer; some reject the size itself
+                if (exception is InvalidOperationException creationFailure && creationFailure.Message.Contains("vkCreateBuffer"))
+                    Skip.If(true, creationFailure.Message);
+
+                var allocationFailure = Assert.IsType<InvalidOperationException>(exception);
+                Assert.Contains("vkAllocateMemory", allocationFailure.Message);
+            }
+        });
+    }
+
+    /// <summary>
     /// Proves that a texture larger than the device memory throws at creation, naming the Vulkan call that could not give
     /// it memory, instead of coming back with no memory bound.
     /// </summary>
     /// <remarks>
-    /// A driver that tracks the memory of its heaps fails in <c>vkAllocateMemory</c>; a driver that does not, such as
-    /// Lavapipe, allocates the memory and fails in <c>vkBindImageMemory</c> when the image does not fit it.
+    /// Unlike a Buffer, a texture is not capped at 32 bits: one layer of the largest 2D texture already exceeds a small
+    /// heap, so this asks for enough layers to exceed the largest one and runs on devices where the buffer test skips.
     /// </remarks>
     [SkippableFact]
     public void OversizedTextureThrowsAtCreation()
@@ -94,17 +133,9 @@ public class TestVulkanAllocationFailure : BackendTestGameBase
                 device.NativeInstanceApi.vkGetPhysicalDeviceMemoryProperties(device.NativePhysicalDevice, out var memoryProperties);
                 device.NativeInstanceApi.vkGetPhysicalDeviceProperties(device.NativePhysicalDevice, out var properties);
 
-                ulong largestDeviceLocalHeap = 0;
-                for (var i = 0; i < memoryProperties.memoryHeapCount; i++)
-                {
-                    var heap = *(&memoryProperties.memoryHeaps[0] + i);
-                    if ((heap.flags & VkMemoryHeapFlags.DeviceLocal) != 0 && heap.size > largestDeviceLocalHeap)
-                        largestDeviceLocalHeap = heap.size;
-                }
+                var largestDeviceLocalHeap = LargestDeviceLocalHeap(in memoryProperties);
                 Skip.If(largestDeviceLocalHeap == 0, "The device has no device-local heap.");
 
-                // A texture is not limited to the 32-bit byte count of a Buffer: one layer of the largest 2D texture
-                // already holds several gigabytes
                 const ulong bytesPerTexel = 4 * sizeof(float); // R32G32B32A32_Float
                 var maxDimension = properties.limits.maxImageDimension2D;
                 var layerSize = (ulong)maxDimension * maxDimension * bytesPerTexel;
@@ -137,6 +168,22 @@ public class TestVulkanAllocationFailure : BackendTestGameBase
                     allocationFailure.Message);
             }
         });
+    }
+
+    private static unsafe ulong LargestDeviceLocalHeap(in VkPhysicalDeviceMemoryProperties memoryProperties)
+    {
+        // The fixed buffer of an `in` parameter cannot be addressed, a local copy can
+        var properties = memoryProperties;
+
+        ulong largest = 0;
+        for (var i = 0; i < properties.memoryHeapCount; i++)
+        {
+            var heap = *(&properties.memoryHeaps[0] + i);
+            if ((heap.flags & VkMemoryHeapFlags.DeviceLocal) != 0 && heap.size > largest)
+                largest = heap.size;
+        }
+
+        return largest;
     }
 }
 
