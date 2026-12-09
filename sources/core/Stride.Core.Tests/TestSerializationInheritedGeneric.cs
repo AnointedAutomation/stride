@@ -70,4 +70,18 @@ public class TestSerializationInheritedGeneric
 
         Assert.Equal("a", copy.Ref.Name);
     }
+
+    /// <summary>
+    /// Proves that a copy declared as the inherited contract keeps the concrete leaf type and its data member.
+    /// </summary>
+    [Fact]
+    public void TwoGenericLevels_AsBaseType_RoundTrips()
+    {
+        InheritedGenericBase source = new LeafTwoLevels { Ref = new InheritedRef { Name = "a" } };
+
+        InheritedGenericBase copy = TestSerialization.CopyBySerialization(source, TestSerialization.SerializationBackend.Binary);
+
+        var leaf = Assert.IsType<LeafTwoLevels>(copy);
+        Assert.Equal("a", leaf.Ref.Name);
+    }
 }

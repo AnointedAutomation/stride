@@ -88,7 +88,18 @@ public static class SerializerExtensions
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void Serialize<T>(this SerializationStream stream, ref T obj, ArchiveMode mode)
     {
-        var dataSerializer = stream.Context.SerializerSelector.GetSerializer<T>();
+        var serializerSelector = stream.Context.SerializerSelector;
+
+        // A root value of an abstract class or an interface has no instance of its own, so its runtime type is part of the data.
+        if (typeof(T).IsAbstract && !typeof(T).IsValueType)
+        {
+            var polymorphicSerializer = MemberSerializer<T>.Create(serializerSelector, true);
+            polymorphicSerializer.PreSerialize(ref obj, mode, stream);
+            polymorphicSerializer.Serialize(ref obj, mode, stream);
+            return;
+        }
+
+        var dataSerializer = serializerSelector.GetSerializer<T>();
         if (dataSerializer == null)
             throw new InvalidOperationException($"Could not find serializer for type {typeof(T)}.");
 
