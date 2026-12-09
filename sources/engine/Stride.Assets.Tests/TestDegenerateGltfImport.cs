@@ -18,32 +18,33 @@ namespace Stride.Assets.Tests;
 public class TestDegenerateGltfImport
 {
     /// <summary>
-    /// A glTF whose second primitive is a line strip with fewer indices than the mode needs imports without killing
-    /// the process: Assimp drops that primitive, only the good primitive becomes a mesh, and its tangents are unit length.
+    /// A glTF whose second primitive is a line loop (mode 2) with fewer indices than the mode needs imports without
+    /// killing the process: Assimp drops that primitive, only the good primitive becomes a mesh, and its tangents are
+    /// unit length.
     /// </summary>
     [Fact]
     public void ImportsFileWithDegeneratePrimitive()
     {
-        var vertices = ImportTriangleAndDegenerateLineStrip();
+        var vertices = ImportTriangleAndDegenerateLineLoop();
 
         Assert.Equal(3, vertices.Count);
-        // The surviving mesh is the triangle, not the dropped line strip.
+        // The surviving mesh is the triangle, not the dropped line loop.
         Assert.Equal(
             new[] { new Vector3(0, 0, 0), new Vector3(0, 1, 0), new Vector3(1, 0, 0) },
             vertices.Select(v => v.Position).OrderBy(p => p.X).ThenBy(p => p.Y).ThenBy(p => p.Z));
         Assert.All(vertices, v => Assert.Equal(1.0f, new Vector3(v.Tangent.X, v.Tangent.Y, v.Tangent.Z).Length(), 3));
     }
 
-    private static List<(Vector3 Position, Vector4 Tangent)> ImportTriangleAndDegenerateLineStrip()
+    private static List<(Vector3 Position, Vector4 Tangent)> ImportTriangleAndDegenerateLineLoop()
     {
         // A triangle facing +Z with the image's up along +Y (glTF V points down the image).
         var positions = new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 };
         var normals = new float[] { 0, 0, 1, 0, 0, 1, 0, 0, 1 };
         var uvs = new float[] { 0, 1, 1, 1, 0, 0 };
         var triangleIndices = new ushort[] { 0, 1, 2 };
-        // A line strip needs at least two indices. Assimp drops it with a warning; a build that instead reads past
-        // its index buffer brings the process down before any managed code can catch it.
-        var lineStripIndices = new ushort[] { 0 };
+        // A line loop needs at least two indices. Assimp drops the primitive with a warning; a build that instead
+        // reads past its index buffer brings the process down before any managed code can catch it.
+        var lineLoopIndices = new ushort[] { 0 };
 
         var streams = new (byte[] Data, int ComponentType, int Count, string Type)[]
         {
@@ -51,7 +52,7 @@ public class TestDegenerateGltfImport
             (MemoryMarshal.AsBytes(normals.AsSpan()).ToArray(), 5126, 3, "VEC3"),
             (MemoryMarshal.AsBytes(uvs.AsSpan()).ToArray(), 5126, 3, "VEC2"),
             (MemoryMarshal.AsBytes(triangleIndices.AsSpan()).ToArray(), 5123, 3, "SCALAR"),
-            (MemoryMarshal.AsBytes(lineStripIndices.AsSpan()).ToArray(), 5123, 1, "SCALAR"),
+            (MemoryMarshal.AsBytes(lineLoopIndices.AsSpan()).ToArray(), 5123, 1, "SCALAR"),
         };
 
         // Each view starts on a 4 byte boundary, which the float streams need anyway.
@@ -75,6 +76,7 @@ public class TestDegenerateGltfImport
                     primitives = new object[]
                     {
                         new { attributes = new { POSITION = 0, NORMAL = 1, TEXCOORD_0 = 2 }, indices = 3, mode = 4 },
+                        // LINE_LOOP, with one index where the mode needs at least two.
                         new { attributes = new { POSITION = 0, NORMAL = 1, TEXCOORD_0 = 2 }, indices = 4, mode = 2 },
                     }
                 }
