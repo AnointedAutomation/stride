@@ -508,8 +508,9 @@ namespace Stride.Audio
 
                 var buffersShouldBeFill = false;
                 foreach (var source in Sources)
-                { 
-                    if (!source.faulted && source.CanFill)
+                {
+                    // Same condition as the fill above: an idle source always has a free buffer and never gets filled.
+                    if (!source.faulted && source.isSourcePausedOrPlaying && source.CanFill)
                     {
                         buffersShouldBeFill = true;
                         break;
