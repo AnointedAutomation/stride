@@ -184,19 +184,28 @@ public abstract class EditorGameController<TEditorGame> : IEditorGameController
 
         // Clean after everything. A faulted game never runs its script system, so the shutdown posted there would never
         // run and the game thread would live on with its graphics memory: it ends its loop on its next update instead.
+        // The request is set even for a running game, since it can fault after this check: whichever path comes first ends
+        // the loop, and the services are disposed once by either of them.
+        Game.ExitRequested = true;
         Task shutdown;
         if (Game.Faulted)
         {
             Logger.Warning($"The game of [{Asset.Url}] faulted: shutting it down without running its scripts.");
-            Game.ExitRequested = true;
             shutdown = GameEnded;
         }
         else
         {
             shutdown = PostTask(async _ =>
             {
-                await DisposeServicesAsync();
-                Game.Exit();
+                try
+                {
+                    await DisposeServicesAsync();
+                }
+                finally
+                {
+                    // A service that fails to dispose must not keep the game running
+                    Game.Exit();
+                }
             }, int.MaxValue);
         }
 
@@ -516,7 +525,15 @@ public abstract class EditorGameController<TEditorGame> : IEditorGameController
         try
         {
             // The services live on the game thread: a faulted game never runs the shutdown posted to its script system
-            DisposeServicesAsync().GetAwaiter().GetResult();
+            try
+            {
+                DisposeServicesAsync().GetAwaiter().GetResult();
+            }
+            catch (Exception e)
+            {
+                // The viewport still has to go: its frame exporter holds GPU objects of the game's device
+                Logger.Error($"Unable to dispose the services of the game of [{Asset.Url}].", e);
+            }
             Viewport.Dispose();
         }
         finally

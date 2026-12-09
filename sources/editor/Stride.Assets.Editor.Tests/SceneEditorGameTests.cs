@@ -76,10 +76,11 @@ public sealed class SceneEditorGameTests
     }
 
     /// <summary>
-    /// Proves that closing a game that still runs keeps posting its shutdown to its scripts, instead of asking for an exit.
+    /// Proves that closing a game that still runs also asks it to exit, so a game that faults after the editor checked it
+    /// still ends its loop instead of outliving its editor.
     /// </summary>
     [Fact]
-    public async Task ClosingAGameThatRunsDoesNotAskItToExit()
+    public async Task ClosingAGameThatRunsAlsoAsksItToExit()
     {
         await using var fixture = await AssetsSessionFixture.OpenAsync(initializeEditor: true, ("MainScene", new SceneAsset()));
         Assert.False(fixture.Result.HasErrors, fixture.Log);
@@ -87,10 +88,11 @@ public sealed class SceneEditorGameTests
         var editor = new SceneEditorViewModel(fixture.Asset<SceneViewModel>("MainScene"));
         Assert.False(await editor.Initialize());
         EditorServiceGame game = editor.GameHost.Controller!.EditorGame;
+        Assert.False(game.Faulted);
 
         editor.Destroy();
 
-        Assert.False(game.ExitRequested);
+        Assert.True(game.ExitRequested);
         await editor.Stopped.WaitAsync(TimeSpan.FromSeconds(30));
     }
 
