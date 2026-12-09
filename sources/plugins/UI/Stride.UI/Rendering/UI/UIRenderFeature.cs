@@ -106,10 +106,15 @@ namespace Stride.Rendering.UI
             // evaluate the current draw time (game instance is null for thumbnails)
             var drawTime = game != null ? game.DrawTime : new GameTime();
 
+            // Capture the bindings the UI pass starts with: a full-screen element rebinds the command list,
+            // so its current depth buffer and render targets no longer hold the scene ones.
+            var originalDepthStencilBuffer = context.CommandList.DepthStencilBuffer;
+            var originalRenderTargets = context.CommandList.RenderTargets.ToArray();
+
             // update the rendering context
             renderingContext.GraphicsContext = context.GraphicsContext;
             renderingContext.Time = drawTime;
-            renderingContext.RenderTarget = context.CommandList.RenderTargets[0]; // TODO: avoid hardcoded index 0
+            renderingContext.RenderTarget = originalRenderTargets[0]; // TODO: avoid hardcoded index 0
 
             // allocate temporary graphics resources if needed
             Texture scopedDepthBuffer = null;
@@ -186,7 +191,7 @@ namespace Stride.Rendering.UI
                 // update the rendering context values specific to this element
                 renderingContext.Resolution = virtualResolution;
                 renderingContext.ViewProjectionMatrix = uiElementState.WorldViewProjectionMatrix;
-                renderingContext.DepthStencilBuffer = renderObject.IsFullScreen ? scopedDepthBuffer : context.CommandList.DepthStencilBuffer;
+                renderingContext.DepthStencilBuffer = renderObject.IsFullScreen ? scopedDepthBuffer : originalDepthStencilBuffer;
                 renderingContext.ShouldSnapText = renderObject.SnapText && renderObject.IsBillboard && (renderObject.IsFixedSize || renderObject.IsFullScreen);
 
                 // calculate an estimate of the UI real size by projecting the element virtual resolution on the screen
@@ -259,8 +264,8 @@ namespace Stride.Rendering.UI
                 batch.End();
             }
 
-            // Revert the Depth-Stencil buffer to the default value
-            context.CommandList.SetRenderTargets(context.CommandList.DepthStencilBuffer, context.CommandList.RenderTargets);
+            // Revert the depth-stencil buffer and render targets to the ones the pass started with
+            context.CommandList.SetRenderTargets(originalDepthStencilBuffer, originalRenderTargets);
 
             // Release scroped texture
             if (scopedDepthBuffer != null)
