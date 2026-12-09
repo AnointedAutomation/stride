@@ -291,9 +291,21 @@ namespace Stride.Editor.Thumbnails
             }
 
             var staticThumbnail = HasStaticThumbnail(asset.Asset.GetType());
-            return compiler != null
-                ? compiler.Compile(asset, gameSettings, staticThumbnail)
-                : headlessCompile!(asset, gameSettings, staticThumbnail);
+            try
+            {
+                return compiler != null
+                    ? compiler.Compile(asset, gameSettings, staticThumbnail)
+                    : headlessCompile!(asset, gameSettings, staticThumbnail);
+            }
+            catch (Exception e)
+            {
+                // No build step runs, so ThumbnailBuilt never fires: end the entry here so that the next request for
+                // this asset queues a build again instead of only setting a continuation.
+                Log.Error($"The build steps of the thumbnail of asset '{asset.Id}' ({asset.Location}) could not be prepared.", e);
+                lock (hashLock)
+                    EndThumbnailInProgress(asset.Id);
+                throw;
+            }
         }
 
         /// <summary>
@@ -406,17 +418,25 @@ namespace Stride.Editor.Thumbnails
             }
 
             lock (hashLock)
-            {
-                thumbnailsInProgressAndContinuation.TryGetValue(e.AssetId, out var thumbnailContinuation);
-                thumbnailsInProgressAndContinuation.Remove(e.AssetId);
+                EndThumbnailInProgress(e.AssetId);
+        }
 
-                // Check if same asset has been requested again while it was compiling
-                if (thumbnailContinuation != null)
-                {
-                    var priority = thumbnailContinuation.Position == QueuePosition.First ? firstPriority-- : lastPriority++;
-                    var node = assetBuilderService.PushBuildUnit(new ThumbnailAssetBuildUnit(thumbnailContinuation.UpdatedAssetToRecompile, currentGameSettings, this, priority));
-                    thumbnailQueueHash.Add(thumbnailContinuation.UpdatedAssetToRecompile.Id, node);
-                }
+        /// <summary>
+        /// Ends the in-progress entry of an asset, whether its thumbnail was built or its preparation threw, and queues
+        /// the request that came while it was building, if any.
+        /// </summary>
+        /// <remarks>Must be called inside <see cref="hashLock"/>.</remarks>
+        private void EndThumbnailInProgress(AssetId assetId)
+        {
+            thumbnailsInProgressAndContinuation.TryGetValue(assetId, out var thumbnailContinuation);
+            thumbnailsInProgressAndContinuation.Remove(assetId);
+
+            // Check if same asset has been requested again while it was compiling
+            if (thumbnailContinuation != null)
+            {
+                var priority = thumbnailContinuation.Position == QueuePosition.First ? firstPriority-- : lastPriority++;
+                var node = assetBuilderService.PushBuildUnit(new ThumbnailAssetBuildUnit(thumbnailContinuation.UpdatedAssetToRecompile, currentGameSettings, this, priority));
+                thumbnailQueueHash.Add(thumbnailContinuation.UpdatedAssetToRecompile.Id, node);
             }
         }
 
