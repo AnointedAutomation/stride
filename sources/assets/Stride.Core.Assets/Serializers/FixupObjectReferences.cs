@@ -33,22 +33,37 @@ public static class FixupObjectReferences
 
     public static Dictionary<Guid, IIdentifiable> CollectReferenceableObjects(object root, YamlAssetMetadata<Guid> objectReferences, bool throwOnDuplicateIds, ILogger? logger = null)
     {
-        var hashSet = new HashSet<MemberPath>(objectReferences.Select(x => x.Key.ToMemberPath(root)));
-        var visitor = new FixupObjectReferenceVisitor(hashSet, throwOnDuplicateIds, logger);
+        var referencePaths = new HashSet<MemberPath>();
+        foreach (var objectReference in objectReferences)
+        {
+            if (objectReference.Key.TryToMemberPath(root, out var referencePath))
+                referencePaths.Add(referencePath);
+            else
+                logger?.Warning($"Object reference [{objectReference.Key}] no longer matches the asset and was removed");
+        }
+
+        var visitor = new FixupObjectReferenceVisitor(referencePaths, throwOnDuplicateIds, logger);
         visitor.Visit(root);
         return visitor.ReferenceableObjects;
     }
 
     public static void FixupReferences(object root, YamlAssetMetadata<Guid> objectReferences, Dictionary<Guid, IIdentifiable> referenceTargets, bool clearMissingReferences, ILogger? logger = null)
     {
-        FixupReferences(root, objectReferences, referenceTargets, clearMissingReferences, (p, r, v) => p.Apply(r, MemberPathAction.ValueSet, v));
+        FixupReferences(root, objectReferences, referenceTargets, clearMissingReferences, (p, r, v) => p.Apply(r, MemberPathAction.ValueSet, v), logger);
     }
 
     public static void FixupReferences(object root, YamlAssetMetadata<Guid> objectReferences, Dictionary<Guid, IIdentifiable> referenceTargets, bool clearMissingReferences, Action<MemberPath, object, object?> applyAction, ILogger? logger = null)
     {
+        var unresolvedReferences = new List<YamlAssetPath>();
         foreach (var objectReference in objectReferences)
         {
-            var path = objectReference.Key.ToMemberPath(root);
+            if (!objectReference.Key.TryToMemberPath(root, out var path))
+            {
+                logger?.Warning($"Object reference [{objectReference.Key}] no longer matches the asset and was removed");
+                unresolvedReferences.Add(objectReference.Key);
+                continue;
+            }
+
             if (!referenceTargets.TryGetValue(objectReference.Value, out var target))
             {
                 logger?.Warning($"Unable to resolve target object [{objectReference.Value}] of reference [{objectReference.Key}]");
@@ -63,6 +78,12 @@ public static class FixupObjectReferences
                     applyAction(path, root, target);
                 }
             }
+        }
+
+        // Drop the references that no longer resolve, so that saving the asset does not write them back.
+        foreach (var unresolvedReference in unresolvedReferences)
+        {
+            objectReferences.Remove(unresolvedReference);
         }
     }
 

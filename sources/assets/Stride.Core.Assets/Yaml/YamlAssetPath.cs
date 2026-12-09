@@ -1,6 +1,7 @@
 // Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics.Contracts;
 using System.Text;
 using Stride.Core.Reflection;
@@ -217,15 +218,39 @@ public sealed class YamlAssetPath
     /// </summary>
     /// <param name="root">The actual instance that is root of this path.</param>
     /// <returns>An instance of <see cref="MemberPath"/> corresponding to the same target than this <see cref="YamlAssetPath"/>.</returns>
+    /// <exception cref="InvalidOperationException">This path does not match the given <paramref name="root"/>.</exception>
     [Pure]
     public MemberPath ToMemberPath(object root)
     {
+        if (!TryBuildMemberPath(root, throwOnError: true, out var memberPath))
+            throw new InvalidOperationException($"The path [{ToString()}] could not be resolved.");
+        return memberPath;
+    }
+
+    /// <summary>
+    /// Tries to convert this <see cref="YamlAssetPath"/> into a <see cref="MemberPath"/>.
+    /// </summary>
+    /// <param name="root">The actual instance that is root of this path.</param>
+    /// <param name="memberPath">An instance of <see cref="MemberPath"/> corresponding to the same target than this <see cref="YamlAssetPath"/>, when it can be resolved.</param>
+    /// <returns><c>true</c> if this path matches the given <paramref name="root"/>; otherwise, <c>false</c>.</returns>
+    [Pure]
+    public bool TryToMemberPath(object root, [MaybeNullWhen(false)] out MemberPath memberPath)
+    {
+        return TryBuildMemberPath(root, throwOnError: false, out memberPath);
+    }
+
+    private bool TryBuildMemberPath(object root, bool throwOnError, [MaybeNullWhen(false)] out MemberPath memberPath)
+    {
         var currentObject = root;
-        var memberPath = new MemberPath();
+        var result = new MemberPath();
         foreach (var item in Elements)
         {
             if (currentObject is null)
-                throw new InvalidOperationException($"The path [{ToString()}] contains access to a member of a null object.");
+            {
+                if (throwOnError) throw new InvalidOperationException($"The path [{ToString()}] contains access to a member of a null object.");
+                memberPath = null;
+                return false;
+            }
 
             switch (item.Type)
             {
@@ -233,9 +258,14 @@ public sealed class YamlAssetPath
                     {
                         var typeDescriptor = TypeDescriptorFactory.Default.Find(currentObject.GetType());
                         var name = item.AsMember();
-                        var memberDescriptor = typeDescriptor.Members.FirstOrDefault(x => x.Name == name)
-                            ?? throw new InvalidOperationException($"The path [{ToString()}] contains access to non-existing member [{name}].");
-                        memberPath.Push(memberDescriptor);
+                        var memberDescriptor = typeDescriptor.Members.FirstOrDefault(x => x.Name == name);
+                        if (memberDescriptor is null)
+                        {
+                            if (throwOnError) throw new InvalidOperationException($"The path [{ToString()}] contains access to non-existing member [{name}].");
+                            memberPath = null;
+                            return false;
+                        }
+                        result.Push(memberDescriptor);
                         currentObject = memberDescriptor.Get(currentObject);
                         break;
                     }
@@ -246,10 +276,12 @@ public sealed class YamlAssetPath
                         {
                             if (item.Value is not int)
                             {
-                                throw new InvalidOperationException($"The path [{ToString()}] contains non-integer index on an array.");
+                                if (throwOnError) throw new InvalidOperationException($"The path [{ToString()}] contains non-integer index on an array.");
+                                memberPath = null;
+                                return false;
                             }
                             int value = (int)item.Value;
-                            memberPath.Push(arrayDescriptor, value);
+                            result.Push(arrayDescriptor, value);
                             currentObject = arrayDescriptor.GetValue(currentObject, value);
                         }
                         else if (typeDescriptor is CollectionDescriptor collectionDescriptor)
@@ -258,29 +290,40 @@ public sealed class YamlAssetPath
                             {
                                 if (item.Value is null && !collectionDescriptor.ElementType.IsNullable())
                                 {
-                                    throw new InvalidOperationException($"The path [{ToString()}] contains a null item on a set.");
+                                    if (throwOnError) throw new InvalidOperationException($"The path [{ToString()}] contains a null item on a set.");
+                                    memberPath = null;
+                                    return false;
                                 }
                                 if (!setDescriptor.Contains(currentObject, item.Value))
                                 {
-                                    throw new InvalidOperationException($"The path [{ToString()}] item doesn't exsit on a set.");
+                                    if (throwOnError) throw new InvalidOperationException($"The path [{ToString()}] item doesn't exsit on a set.");
+                                    memberPath = null;
+                                    return false;
                                 }
-                                memberPath.Push(setDescriptor, item.Value);
+                                result.Push(setDescriptor, item.Value);
                                 currentObject = item.Value;
                             }
                             else
                             {
                                 if (item.Value is not int)
                                 {
-                                    throw new InvalidOperationException($"The path [{ToString()}] contains non-integer index on a collection.");
+                                    if (throwOnError) throw new InvalidOperationException($"The path [{ToString()}] contains non-integer index on a collection.");
+                                    memberPath = null;
+                                    return false;
                                 }
-                                memberPath.Push(collectionDescriptor, item.Value);
+                                result.Push(collectionDescriptor, item.Value);
                                 currentObject = collectionDescriptor.GetValue(currentObject, item.Value);
                             }
                         }
                         else if (typeDescriptor is DictionaryDescriptor dictionaryDescriptor)
                         {
-                            if (item.Value is null) throw new InvalidOperationException($"The path [{ToString()}] contains a null key on an dictionary.");
-                            memberPath.Push(dictionaryDescriptor, item.Value);
+                            if (item.Value is null)
+                            {
+                                if (throwOnError) throw new InvalidOperationException($"The path [{ToString()}] contains a null key on an dictionary.");
+                                memberPath = null;
+                                return false;
+                            }
+                            result.Push(dictionaryDescriptor, item.Value);
                             currentObject = dictionaryDescriptor.GetValue(currentObject, item.Value);
                         }
                         break;
@@ -292,9 +335,14 @@ public sealed class YamlAssetPath
                         var typeDescriptor = TypeDescriptorFactory.Default.Find(currentObject.GetType());
                         if (typeDescriptor is ArrayDescriptor arrayDescriptor)
                         {
-                            if (key is not int) throw new InvalidOperationException($"The path [{ToString()}] contains a non-valid item id on an array.");
+                            if (key is not int)
+                            {
+                                if (throwOnError) throw new InvalidOperationException($"The path [{ToString()}] contains a non-valid item id on an array.");
+                                memberPath = null;
+                                return false;
+                            }
                             int keyInt = (int)key;
-                            memberPath.Push(arrayDescriptor, keyInt);
+                            result.Push(arrayDescriptor, keyInt);
                             currentObject = arrayDescriptor.GetValue(currentObject, keyInt);
                         }
                         else if (typeDescriptor is CollectionDescriptor collectionDescriptor)
@@ -303,23 +351,32 @@ public sealed class YamlAssetPath
                             {
                                 if (item.Value is null && !collectionDescriptor.ElementType.IsNullable())
                                 {
-                                    throw new InvalidOperationException($"The path [{ToString()}] contains a null item on a set.");
+                                    if (throwOnError) throw new InvalidOperationException($"The path [{ToString()}] contains a null item on a set.");
+                                    memberPath = null;
+                                    return false;
                                 }
                             }
                             else
                             {
                                 if (key is not int)
                                 {
-                                    throw new InvalidOperationException($"The path [{ToString()}] contains a non-valid item id on a collection.");
+                                    if (throwOnError) throw new InvalidOperationException($"The path [{ToString()}] contains a non-valid item id on a collection.");
+                                    memberPath = null;
+                                    return false;
                                 }
                             }
-                            memberPath.Push(collectionDescriptor, key);
+                            result.Push(collectionDescriptor, key);
                             currentObject = collectionDescriptor.GetValue(currentObject, key);
                         }
                         else if (typeDescriptor is DictionaryDescriptor dictionaryDescriptor)
                         {
-                            if (key is null) throw new InvalidOperationException($"The path [{ToString()}] contains a non-valid item id on an dictionary.");
-                            memberPath.Push(dictionaryDescriptor, key);
+                            if (key is null)
+                            {
+                                if (throwOnError) throw new InvalidOperationException($"The path [{ToString()}] contains a non-valid item id on an dictionary.");
+                                memberPath = null;
+                                return false;
+                            }
+                            result.Push(dictionaryDescriptor, key);
                             currentObject = dictionaryDescriptor.GetValue(currentObject, key);
                         }
                         break;
@@ -329,7 +386,8 @@ public sealed class YamlAssetPath
             }
         }
 
-        return memberPath;
+        memberPath = result;
+        return true;
     }
 
     /// <summary>
