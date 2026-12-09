@@ -1,6 +1,7 @@
 // Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
+using Stride.Core.Serialization;
 using Xunit;
 
 namespace Stride.Core.Tests;
@@ -79,7 +80,16 @@ public class TestSerializationInheritedGeneric
     {
         InheritedGenericBase source = new LeafTwoLevels { Ref = new InheritedRef { Name = "a" } };
 
-        InheritedGenericBase copy = TestSerialization.CopyBySerialization(source, TestSerialization.SerializationBackend.Binary);
+        // Only the extended serialization stores the runtime type of a base-typed root.
+        var memoryStream = new MemoryStream();
+        var writer = new BinarySerializationWriter(memoryStream);
+        writer.SerializeExtended(ref source, ArchiveMode.Serialize);
+        writer.Flush();
+
+        memoryStream.Seek(0, SeekOrigin.Begin);
+        InheritedGenericBase copy = null!;
+        var reader = new BinarySerializationReader(memoryStream);
+        reader.SerializeExtended(ref copy, ArchiveMode.Deserialize);
 
         var leaf = Assert.IsType<LeafTwoLevels>(copy);
         Assert.Equal("a", leaf.Ref.Name);
