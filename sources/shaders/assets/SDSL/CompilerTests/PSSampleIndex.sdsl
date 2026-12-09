@@ -1,0 +1,20 @@
+// A pixel shader reads SV_SampleIndex.
+namespace Stride.Shaders.Tests;
+
+shader PSSampleIndex
+{
+    stream float4 ColorTarget : SV_Target0;
+    stream float4 Position : POSITION;
+    stream float4 ShadingPosition : SV_Position;
+    stream uint SampleIndex : SV_SampleIndex;
+
+    void VSMain()
+    {
+        streams.ShadingPosition = streams.Position;
+    }
+
+    stage void PSMain()
+    {
+        streams.ColorTarget = float4(streams.SampleIndex * 0.25, 0, 0, 1);
+    }
+}

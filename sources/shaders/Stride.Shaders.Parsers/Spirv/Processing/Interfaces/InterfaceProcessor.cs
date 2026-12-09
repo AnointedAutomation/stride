@@ -200,6 +200,11 @@ namespace Stride.Shaders.Spirv.Processing.Interfaces
             else if (entryPointGS != null || psReadsPrimitiveId)
                 context.Add(new OpCapability(Capability.Geometry));
 
+            // The SampleId builtin needs SampleRateShading, also when only the pixel shader reads it
+            var psReadsSampleIndex = entryPointCS == null && streams.Any(s => s.Value.Read && s.Value.Semantic?.ToUpperInvariant() == "SV_SAMPLEINDEX");
+            if (psReadsSampleIndex)
+                context.Add(new OpCapability(Capability.SampleRateShading));
+
             var inputAttributes = new List<ShaderInputAttributeDescription>();
 
             if (entryPointPS != null)
@@ -267,7 +272,7 @@ namespace Stride.Shaders.Spirv.Processing.Interfaces
                 // (SV_PrimitiveID too when there is no geometry shader, the only stage that can write it)
                 foreach (var stream in streams)
                 {
-                    if (stream.Value.Semantic is { } semantic && (semantic.ToUpperInvariant() == "SV_COVERAGE" || semantic.ToUpperInvariant() == "SV_ISFRONTFACE" || semantic.ToUpperInvariant() == "VFACE"
+                    if (stream.Value.Semantic is { } semantic && (semantic.ToUpperInvariant() == "SV_COVERAGE" || semantic.ToUpperInvariant() == "SV_ISFRONTFACE" || semantic.ToUpperInvariant() == "VFACE" || semantic.ToUpperInvariant() == "SV_SAMPLEINDEX"
                         || (semantic.ToUpperInvariant() == "SV_PRIMITIVEID" && entryPointGS == null)))
                     {
                         stream.Value.Read = false;

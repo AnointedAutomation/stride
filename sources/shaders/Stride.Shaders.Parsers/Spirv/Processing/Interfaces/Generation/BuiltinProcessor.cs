@@ -122,8 +122,9 @@ internal static class BuiltinProcessor
             (ExecutionModel.Vertex, StreamVariableType.Input, "SV_INSTANCEID") => AddBuiltin(context, variable, BuiltIn.InstanceIndex),
             (ExecutionModel.Vertex, StreamVariableType.Input, "SV_VERTEXID") => AddBuiltin(context, variable, BuiltIn.VertexIndex),
             ( >= ExecutionModel.Vertex, _, "SV_INSTANCEID" or "SV_VERTEXID") => false, // forward from VS to the next stages
-            // Pixel shader inputs (SV_IsFrontFace)
+            // Pixel shader inputs (SV_IsFrontFace, SV_SampleIndex)
             (ExecutionModel.Fragment, StreamVariableType.Input, "SV_ISFRONTFACE") => AddBuiltin(context, variable, BuiltIn.FrontFacing),
+            (ExecutionModel.Fragment, StreamVariableType.Input, "SV_SAMPLEINDEX") => AddBuiltin(context, variable, BuiltIn.SampleId),
             (ExecutionModel.Fragment, _, "SV_COVERAGE") => AddBuiltin(context, variable, BuiltIn.SampleMask),
             // SV_PrimitiveID
             (ExecutionModel.Geometry, StreamVariableType.Output, "SV_PRIMITIVEID") => AddBuiltin(context, variable, BuiltIn.PrimitiveId),

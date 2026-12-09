@@ -354,6 +354,47 @@ public class StrideShaderTests
         Assert.Equal([capability], capabilities);
     }
 
+    /// <summary>
+    /// Proves that a pixel shader input declared SV_SampleIndex becomes the SampleId builtin, and that the module declares SampleRateShading once.
+    /// </summary>
+    [Fact]
+    public void SampleIndexIsSampleIdBuiltinInPixelShader()
+    {
+        var shaderMixer = new ShaderMixer(new ShaderLoader("./assets/SDSL/CompilerTests"));
+
+        var log = new Stride.Core.Diagnostics.LoggerResult();
+        Assert.True(shaderMixer.MergeSDSL(new ShaderClassSource("PSSampleIndex"), new ShaderMixer.Options(true), log, out var bytecode, out _, out _, out _),
+            string.Join(Environment.NewLine, log.Messages.Select(m => m.Text)));
+
+        var disassembly = Spv.Dis(SpirvBytecode.CreateFromSpan(bytecode), DisassemblerFlags.Name, true);
+        var sampleIdDecorations = System.Text.RegularExpressions.Regex.Matches(disassembly, @"BuiltIn SampleId").Select(m => m.Value).ToList();
+        Assert.Single(sampleIdDecorations);
+        var capabilities = System.Text.RegularExpressions.Regex.Matches(disassembly, @"OpCapability (\w+)").Select(m => m.Groups[1].Value).Where(c => c != "Shader");
+        Assert.Equal(["SampleRateShading"], capabilities);
+    }
+
+    /// <summary>
+    /// Proves that an effect whose pixel shader reads SV_SampleIndex compiles for Vulkan and passes spirv-val.
+    /// </summary>
+    [Fact]
+    public void PixelShaderReadsSampleIndexCompilesForVulkan()
+    {
+        const string shaderName = "PSSampleIndex";
+
+        using var provider = new FileSystemProvider($"/sampleindex-{Guid.NewGuid():N}", AppContext.BaseDirectory);
+        using var compiler = new Stride.Shaders.Compiler.EffectCompiler(provider) { ValidateSpirv = true };
+        compiler.SourceDirectories.Add("assets/SDSL/CompilerTests");
+
+        var mixin = new ShaderMixinSource { Name = shaderName };
+        mixin.Mixins.Add(new ShaderClassSource(shaderName));
+        var effectParameters = Stride.Shaders.Compiler.EffectCompilerParameters.Default with { Platform = Stride.Graphics.GraphicsPlatform.Vulkan };
+        var result = compiler.Compile(mixin, effectParameters, new Stride.Shaders.Compiler.CompilerParameters(), ObjectId.New()).WaitForResult();
+
+        Assert.False(result.CompilationLog.HasErrors, string.Join(Environment.NewLine, result.CompilationLog.Messages.Select(m => m.Text)));
+        Assert.NotNull(result.Bytecode);
+        Assert.Contains(result.Bytecode!.Stages, stage => stage.Stage == ShaderStage.Pixel);
+    }
+
     [Fact]
     public void PrimitiveIdReadByPixelShaderMustBeWrittenByGeometryShader()
     {
