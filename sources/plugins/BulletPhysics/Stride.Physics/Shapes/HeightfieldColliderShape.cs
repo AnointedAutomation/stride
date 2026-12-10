@@ -14,6 +14,14 @@ using Buffer = Stride.Graphics.Buffer;
 
 namespace Stride.Physics;
 
+/// <summary>
+/// A collider shape made from a grid of heights, used as the terrain or the ground of a physics scene.
+/// </summary>
+/// <remarks>
+/// The surface is a set of zero-thickness triangles, so a thin or fast body can pass through it in one simulation step, or penetrate it at a shallow angle.
+/// Continuous collision detection reduces this, but does not remove it.
+/// To make tunnelling less likely, give small bodies a thicker or larger collider, set <see cref="Stride.Engine.PhysicsComponent.CcdMotionThreshold"/> and <see cref="Stride.Engine.PhysicsComponent.CcdSweptSphereRadius"/> on them, lower <see cref="PhysicsSettings.FixedTimeStep"/> to simulate at a higher rate, raise <see cref="PhysicsSettings.MaxTickDuration"/> (the replacement for the obsolete <see cref="PhysicsSettings.MaxSubSteps"/>) so that a slow frame is still covered by enough steps, or put a thin static <see cref="BoxColliderShape"/> under critical areas.
+/// </remarks>
 public unsafe class HeightfieldColliderShape : ColliderShape
 {
     public static readonly int MinimumHeightStickWidth = 2;
