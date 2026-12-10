@@ -171,6 +171,7 @@ public sealed class AddPluginGenerator : SessionTemplateGenerator
             log.Info($"[{referencing.Name}] now references [{runtime.Name}].");
 
             // As Add dependency does: the restored game lists the plugin among its dependencies (its types, its features)
+            var restored = true;
             try
             {
                 VSProjectHelper.RestoreNugetPackages(log, referencing.FullPath.ToOSPath()).GetAwaiter().GetResult();
@@ -178,9 +179,14 @@ public sealed class AddPluginGenerator : SessionTemplateGenerator
             catch (InvalidOperationException)
             {
                 // The restore logged its errors
+                restored = false;
                 log.Error($"[{referencing.Name}] could not be restored, so it doesn't list the plugin among its dependencies yet: fix the errors above and reload the project.");
             }
-            PackageSession.UpdateDependencies(referencing, false, true);
+            // A game without a restore output has no dependencies to read
+            if (!string.IsNullOrEmpty(referencing.ProjectAssetsFile) && File.Exists(referencing.ProjectAssetsFile))
+                PackageSession.UpdateDependencies(referencing, false, true);
+            else if (restored)
+                log.Error($"[{referencing.Name}] has no restore output, so it doesn't list the plugin among its dependencies yet: restore the project and reload it.");
         }
         else
         {
@@ -218,7 +224,16 @@ public sealed class AddPluginGenerator : SessionTemplateGenerator
             project.Type = ProjectType.Library;
             project.Platform = PlatformType.Shared;
             // Loaded without an evaluation: the dependency read needs where MSBuild will restore it
-            project.ProjectAssetsFile = VSProjectHelper.LoadProject(projectFile).GetPropertyValue("ProjectAssetsFile");
+            var msProject = VSProjectHelper.LoadProject(projectFile);
+            try
+            {
+                project.ProjectAssetsFile = msProject.GetPropertyValue("ProjectAssetsFile");
+            }
+            finally
+            {
+                msProject.ProjectCollection.UnloadAllProjects();
+                msProject.ProjectCollection.Dispose();
+            }
             projects.Add(project);
         }
         return projects;

@@ -424,7 +424,7 @@ public class SolutionProject : PackageContainer
     /// The restore output of the project, the <c>$(ProjectAssetsFile)</c> of its evaluation: <c>project.assets.json</c>,
     /// wherever <c>MSBuildProjectExtensionsPath</c> puts it.
     /// </summary>
-    public string ProjectAssetsFile { get; set; }
+    public string? ProjectAssetsFile { get; set; }
 
     public string AssemblyProcessorSerializationHashFile { get; set; }
 

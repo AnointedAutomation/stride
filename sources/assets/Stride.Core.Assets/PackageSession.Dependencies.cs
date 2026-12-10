@@ -740,11 +740,12 @@ partial class PackageSession
     /// </summary>
     private static string GetProjectAssetsFilePath(SolutionProject project)
     {
-        if (string.IsNullOrEmpty(project.ProjectAssetsFile))
+        var projectAssetsFile = project.ProjectAssetsFile;
+        if (string.IsNullOrEmpty(projectAssetsFile))
             throw new InvalidOperationException($"The restore output of project '{project.Name}' is unknown: its MSBuild evaluation has no ProjectAssetsFile.");
-        if (!File.Exists(project.ProjectAssetsFile))
-            throw new InvalidOperationException($"The restore output of project '{project.Name}' was not found at '{project.ProjectAssetsFile}'.");
-        return project.ProjectAssetsFile;
+        if (!File.Exists(projectAssetsFile))
+            throw new InvalidOperationException($"The restore output of project '{project.Name}' was not found at '{projectAssetsFile}'.");
+        return projectAssetsFile;
     }
 
     public static void UpdateDependencies(SolutionProject project, bool directDependencies, bool flattenedDependencies)
