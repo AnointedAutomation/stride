@@ -303,10 +303,7 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
         };
     }
 
-    /// <summary>
-    /// Asks where to copy a source file: the default location or one the user picks.
-    /// </summary>
-    /// <remarks>The package has at least one resource folder: it is where the file goes.</remarks>
+    // The package has at least one resource folder: it is where the file goes.
     private async Task<string> GetAssetCopyDirectoryAsync(DirectoryBaseViewModel directory, UFile file)
     {
         var path = directory.Path;
