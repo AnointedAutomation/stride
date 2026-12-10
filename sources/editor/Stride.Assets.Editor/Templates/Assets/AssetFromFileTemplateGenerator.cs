@@ -23,7 +23,7 @@ namespace Stride.Assets.Editor.Templates;
 /// is one, with the file as the source otherwise. Without files, the user is asked for some, or to create the asset without a
 /// source.
 /// </summary>
-public class AssetFromFileTemplateGenerator : AssetFactoryTemplateGenerator
+public class AssetFromFileTemplateGenerator : AssetFactoryTemplateGenerator, ISourceFilesTemplateGenerator
 {
     /// <summary>
     /// The source files picked for the assets (see <see cref="PrepareAssetCreation"/>); none when the asset is created without one.
@@ -37,6 +37,18 @@ public class AssetFromFileTemplateGenerator : AssetFactoryTemplateGenerator
             return false;
         var assetType = description.GetAssetType();
         return base.IsSupportingTemplate(templateDescription) && description.ImportSource && typeof(IAssetWithSource).IsAssignableFrom(assetType);
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> PickSourceFilesAsync(AssetTemplateGeneratorParameters parameters)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        var files = await BrowseForSourceFilesAsync((TemplateAssetDescription)parameters.Description, true);
+        if (files is null)
+            return false;
+
+        parameters.SourceFiles.AddRange(files);
+        return true;
     }
 
     /// <inheritdoc/>
