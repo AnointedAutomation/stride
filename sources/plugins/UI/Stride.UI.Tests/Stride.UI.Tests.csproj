@@ -35,6 +35,7 @@
     <Compile Include="Layering\ContentPresenterTests.cs" />
     <Compile Include="Layering\ControlTests.cs" />
     <Compile Include="Layering\EditTextTests.cs" />
+    <Compile Include="Layering\EditTextSelectionTests.cs" />
     <Compile Include="Layering\GridBaseTests.cs" />
     <Compile Include="Layering\GridTests.cs" />
     <Compile Include="Layering\ImageButtonTests.cs" />
