@@ -29,6 +29,19 @@ public class AttributeRegistryTests
     {
     }
 
+    [AttributeUsage(AttributeTargets.All, AllowMultiple = true, Inherited = true)]
+    private sealed class MultiTagAttribute : Attribute
+    {
+        public MultiTagAttribute(string value) => Value = value;
+
+        public string Value { get; }
+    }
+
+    [MultiTag("declared")]
+    private class MultiTagged
+    {
+    }
+
     /// <summary>
     /// Proves that the attributes declared on a type come back from the registry, both as the raw list and through the typed helper.
     /// </summary>
@@ -81,5 +94,18 @@ public class AttributeRegistryTests
         registry.Register(typeof(Tagged), new TagAttribute("registered"));
 
         Assert.Equal("registered", Assert.Single(registry.GetAttributes(typeof(Tagged)).OfType<TagAttribute>()).Value);
+    }
+
+    /// <summary>
+    /// Proves that an attribute that allows multiples keeps the declared one beside the registered one, the registered one first.
+    /// </summary>
+    [Fact]
+    public void Register_KeepsAnAllowMultipleDeclaredAttribute()
+    {
+        var registry = new AttributeRegistry();
+
+        registry.Register(typeof(MultiTagged), new MultiTagAttribute("registered"));
+
+        Assert.Equal(["registered", "declared"], registry.GetAttributes<MultiTagAttribute>(typeof(MultiTagged)).Select(x => x.Value));
     }
 }
