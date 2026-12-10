@@ -27,6 +27,9 @@ public class TestFixupObjectReferencesUnresolvablePath
         public Identifiable? Target { get; set; }
     }
 
+    /// <summary>
+    /// Proves that a path through an item id that is no longer in the collection does not throw and is reported once as a warning.
+    /// </summary>
     [Fact]
     public void RunFixupPass_UnknownItemId_DoesNotThrowAndLogsWarning()
     {
@@ -40,6 +43,9 @@ public class TestFixupObjectReferencesUnresolvablePath
         Assert.Contains(brokenPath.ToString(), warning.Text);
     }
 
+    /// <summary>
+    /// Proves that the unresolvable reference is removed from the metadata, so saving the asset does not write it back.
+    /// </summary>
     [Fact]
     public void RunFixupPass_UnknownItemId_RemovesEntry()
     {
@@ -51,6 +57,9 @@ public class TestFixupObjectReferencesUnresolvablePath
         Assert.Contains(objectReferences, reference => reference.Key.Match(validPath) && reference.Value == target.Id);
     }
 
+    /// <summary>
+    /// Proves that a resolvable reference next to an unresolvable one is still fixed up, so one stale path does not affect the rest.
+    /// </summary>
     [Fact]
     public void RunFixupPass_ValidReferenceNextToBrokenOne_IsStillResolved()
     {
@@ -61,6 +70,9 @@ public class TestFixupObjectReferencesUnresolvablePath
         Assert.Same(target, root.Holders[0].Target);
     }
 
+    /// <summary>
+    /// Proves that <see cref="YamlAssetPath.ToMemberPath"/> keeps throwing for callers whose path does not resolve.
+    /// </summary>
     [Fact]
     public void ToMemberPath_UnknownItemId_StillThrows()
     {
@@ -69,6 +81,9 @@ public class TestFixupObjectReferencesUnresolvablePath
         Assert.Throws<InvalidOperationException>(() => brokenPath.ToMemberPath(root));
     }
 
+    /// <summary>
+    /// Proves that <see cref="YamlAssetPath.TryToMemberPath"/> reports a path that does not resolve instead of throwing.
+    /// </summary>
     [Fact]
     public void TryToMemberPath_UnknownItemId_ReturnsFalse()
     {
