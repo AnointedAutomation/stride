@@ -76,6 +76,8 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
         if (template is null)
             return [];
 
+        // Whether the caller gave the files (a drop, the import button) rather than the template asking for them
+        var hadFiles = files is not null;
         var loggerResult = new LoggerResult(ImportLogModule);
 
         var directory = await GetAssetCreationTargetFolderAsync();
@@ -99,6 +101,15 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
             name = templateDescription.DefaultOutputName ?? templateDescription.AssetTypeName;
         }
 
+        // The Add asset menu passes no files: a template that imports them picks them here, before the copy prompt of the
+        // creation, so that a file picked outside the resource folders is offered to be copied as a dropped one is. A cancelled
+        // picker passes no files on: the template creates nothing from them, or offers to create its asset without a source, as
+        // it does when it asks for them itself.
+        if (files is null && templateDescription.ImportSource)
+        {
+            files = await BrowseForSourceFilesAsync(templateDescription) ?? [];
+        }
+
         try
         {
             return await InvokeAddAssetTemplateAsync(loggerResult, name, directory, templateDescription, files, customParameters);
@@ -106,7 +117,7 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
         finally
         {
             // The progress window closes by itself on a clean import, and its log goes with it.
-            if (files is not null)
+            if (hadFiles)
             {
                 var editorLog = GlobalLogger.GetLogger(ImportLogModule);
                 foreach (var message in loggerResult.Messages)
@@ -303,6 +314,159 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
         };
     }
 
+    /// <summary>
+    /// Asks for the source files of a template that imports them, remembering their folder for the next time.
+    /// </summary>
+    /// <returns>The picked files, or <c>null</c> when the picker was cancelled.</returns>
+    private async Task<IList<UFile>> BrowseForSourceFilesAsync(TemplateAssetDescription templateDescription)
+    {
+        var extensions = templateDescription.GetSupportedExtensions();
+        List<FilePickerFilter> filters =
+        [
+            new(extensions.Description) { Patterns = extensions.SingleExtensions.ToList() },
+            new("All files") { Patterns = ["*.*"] },
+        ];
+
+        var lastDirectory = InternalSettings.FileDialogLastImportDirectory.GetValue();
+        var picked = await Dialogs.OpenMultipleFilesPickerAsync(string.IsNullOrEmpty(lastDirectory) ? null : new UDirectory(lastDirectory), filters);
+        if (picked.Count == 0)
+            return null;
+
+        InternalSettings.FileDialogLastImportDirectory.SetValue(picked[0].GetFullDirectory());
+        InternalSettings.Save();
+        return picked.ToList();
+    }
+
+    /// <summary>
+    /// Asks, for each file outside the package's resource folders, whether to copy it into them, and copies the files asked for.
+    /// </summary>
+    /// <returns>The files to import, a copy replacing each original; <c>null</c> when the user aborted the creation.</returns>
+    private async Task<IList<UFile>> CopySourceFilesIntoResourcesAsync(LoggerResult logger, DirectoryBaseViewModel directory, IList<UFile> files)
+    {
+        const int DialogClosed = 0;
+        const int DialogYes = 1;
+        const int DialogNo = 2;
+        const int DialogYesToAll = 3;
+        const int DialogNoToAll = 4;
+
+        var copyPromptWithToAllButtons = DialogButtons.Create(
+        [
+            Tr._p("Button", "Yes"),
+            Tr._p("Button", "No"),
+            Tr._p("Button", "Yes to all"),
+            Tr._p("Button", "No to all")
+        ], 1, 2);
+
+        var overwritePromptWithToAllButtons = DialogButtons.Create(
+        [
+            Tr._p("Button", "Yes"),
+            Tr._p("Button", "No"),
+            Tr._p("Button", "Yes to all")
+        ], 1, 2);
+
+        var dialogDefaultButtons = DialogButtons.Create(
+        [
+            Tr._p("Button", "Yes"),
+            Tr._p("Button", "No")
+        ], 1, 2);
+
+        var yesToAll = false;
+        var overwriteAll = false;
+        var finalPath = string.Empty;
+
+        for (var i = 0; i < files.Count; i++)
+        {
+            var file = files[i];
+            var inResourceFolder = directory.Package.Package.ResourceFolders.Any(x => file.FullPath.StartsWith(x.FullPath, StringComparison.Ordinal));
+
+            if (inResourceFolder)
+            {
+                continue;
+            }
+
+            if (!yesToAll)
+            {
+                var message = Tr._p("Message", "Source file '{0}' is not inside of your project's resource folders, do you want to copy it?").ToFormat(file.FullPath);
+
+                var copyResult = await Dialogs.MessageBoxAsync(message, i != files.Count - 1 ? copyPromptWithToAllButtons : dialogDefaultButtons, MessageBoxImage.Warning);
+
+                if (copyResult is DialogClosed or DialogNo)
+                {
+                    continue;
+                }
+
+                if (copyResult is DialogNoToAll)
+                {
+                    break;
+                }
+
+                if (copyResult is DialogYesToAll)
+                {
+                    yesToAll = true;
+                }
+
+                if (copyResult is DialogYes or DialogYesToAll)
+                {
+                    finalPath = await GetAssetCopyDirectoryAsync(directory, file);
+                }
+            }
+            else
+            {
+                // If "Yes to all" we're going to assume they want to use the same directory as the initial file.
+                finalPath = Path.Combine(Path.GetDirectoryName(finalPath)!, file.GetFileName());
+            }
+
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(finalPath)!);
+                if (File.Exists(finalPath))
+                {
+                    if (!overwriteAll)
+                    {
+                        var message = Tr._p("Message", "The file '{0}' already exists, it will get overwritten if you continue, do you really want to proceed?").ToFormat(finalPath);
+
+                        var copyResult = await Dialogs.MessageBoxAsync(message, i != files.Count - 1 ? overwritePromptWithToAllButtons : dialogDefaultButtons, MessageBoxImage.Warning);
+
+                        overwriteAll = copyResult is DialogYesToAll;
+
+                        if (copyResult is DialogClosed)
+                        {
+                            return null;
+                        }
+
+                        if (copyResult is DialogNo)
+                        {
+                            continue;
+                        }
+                    }
+                    File.Copy(file.FullPath, finalPath, true);
+                }
+                else
+                {
+                    File.Copy(file.FullPath, finalPath);
+                }
+
+                var original = file;
+                var copy = new UFile(finalPath);
+                files[i] = copy;
+
+                // The importer reads the files a raw asset needs (a model's textures) next to the copy, so copy them too.
+                var importers = AssetRegistry.FindImporterForFile(finalPath).ToList();
+                var dependencies = await Task.Run(() => RawAssetDependencyCopier.CopyDependencies(original, copy, importers, logger));
+                foreach (var dependency in dependencies)
+                    logger.Info(Tr._p("Message", "Copied '{0}', which '{1}' needs, to the resources folder.").ToFormat(dependency.GetFileName(), copy.GetFileName()));
+            }
+            catch (Exception ex)
+            {
+                var message = Tr._p("Message", "An error occurred while copying the asset to the resources folder: {0}").ToFormat(ex.Message);
+                await Dialogs.MessageBoxAsync(message, MessageBoxButton.OK, MessageBoxImage.Error);
+                return null;
+            }
+        }
+
+        return files;
+    }
+
     private async Task<string> GetAssetCopyDirectoryAsync(DirectoryBaseViewModel directory, UFile file)
     {
         var path = directory.Path;
@@ -341,33 +505,7 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
 
     private async Task<List<AssetViewModel>> InvokeAddAssetTemplateAsync(LoggerResult logger, string name, DirectoryBaseViewModel directory, TemplateAssetDescription templateDescription, IList<UFile>? files, PropertyContainer? customParameters)
     {
-        const int DialogClosed = 0;
-        const int DialogYes = 1;
-        const int DialogNo = 2;
-        const int DialogYesToAll = 3;
-        const int DialogNoToAll = 4;
-
         var newAssets = new List<AssetViewModel>();
-        var copyPromptWithToAllButtons = DialogButtons.Create(
-        [
-            Tr._p("Button", "Yes"),
-            Tr._p("Button", "No"),
-            Tr._p("Button", "Yes to all"),
-            Tr._p("Button", "No to all")
-        ], 1, 2);
-
-        var overwritePromptWithToAllButtons = DialogButtons.Create(
-        [
-            Tr._p("Button", "Yes"),
-            Tr._p("Button", "No"),
-            Tr._p("Button", "Yes to all")
-        ], 1, 2);
-
-        var dialogDefaultButtons = DialogButtons.Create(
-        [
-            Tr._p("Button", "Yes"),
-            Tr._p("Button", "No")
-        ], 1, 2);
 
         // Created before the source files are copied, because it only shows messages logged after this.
         var workProgress = new WorkProgressViewModel(ServiceProvider, logger)
@@ -379,101 +517,11 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
         };
         workProgress.RegisterProgressStatus(logger, true);
 
-        var yesToAll = false;
-        var overwriteAll = false;
-        var finalPath = string.Empty;
-
         if (files is not null)
         {
-            for (var i = 0; i < files.Count; i++)
-            {
-                var file = files[i];
-                var inResourceFolder = directory.Package.Package.ResourceFolders.Any(x => file.FullPath.StartsWith(x.FullPath, StringComparison.Ordinal));
-
-                if (inResourceFolder)
-                {
-                    continue;
-                }
-
-                if (!yesToAll)
-                {
-                    var message = Tr._p("Message", "Source file '{0}' is not inside of your project's resource folders, do you want to copy it?").ToFormat(file.FullPath);
-
-                    var copyResult = await Dialogs.MessageBoxAsync(message, i != files.Count - 1 ? copyPromptWithToAllButtons : dialogDefaultButtons, MessageBoxImage.Warning);
-
-                    if (copyResult is DialogClosed or DialogNo)
-                    {
-                        continue;
-                    }
-
-                    if (copyResult is DialogNoToAll)
-                    {
-                        break;
-                    }
-
-                    if (copyResult is DialogYesToAll)
-                    {
-                        yesToAll = true;
-                    }
-
-                    if (copyResult is DialogYes or DialogYesToAll)
-                    {
-                        finalPath = await GetAssetCopyDirectoryAsync(directory, file);
-                    }
-                }
-                else
-                {
-                    // If "Yes to all" we're going to assume they want to use the same directory as the initial file.
-                    finalPath = Path.Combine(Path.GetDirectoryName(finalPath)!, file.GetFileName());
-                }
-
-                try
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(finalPath)!);
-                    if (File.Exists(finalPath))
-                    {
-                        if (!overwriteAll)
-                        {
-                            var message = Tr._p("Message", "The file '{0}' already exists, it will get overwritten if you continue, do you really want to proceed?").ToFormat(finalPath);
-
-                            var copyResult = await Dialogs.MessageBoxAsync(message, i != files.Count - 1 ? overwritePromptWithToAllButtons : dialogDefaultButtons, MessageBoxImage.Warning);
-
-                            overwriteAll = copyResult is DialogYesToAll;
-
-                            if (copyResult is DialogClosed)
-                            {
-                                return newAssets;
-                            }
-
-                            if (copyResult is DialogNo)
-                            {
-                                continue;
-                            }
-                        }
-                        File.Copy(file.FullPath, finalPath, true);
-                    }
-                    else
-                    {
-                        File.Copy(file.FullPath, finalPath);
-                    }
-
-                    var original = file;
-                    var copy = new UFile(finalPath);
-                    files[i] = copy;
-
-                    // The importer reads the files a raw asset needs (a model's textures) next to the copy, so copy them too.
-                    var importers = AssetRegistry.FindImporterForFile(finalPath).ToList();
-                    var dependencies = await Task.Run(() => RawAssetDependencyCopier.CopyDependencies(original, copy, importers, logger));
-                    foreach (var dependency in dependencies)
-                        logger.Info(Tr._p("Message", "Copied '{0}', which '{1}' needs, to the resources folder.").ToFormat(dependency.GetFileName(), copy.GetFileName()));
-                }
-                catch (Exception ex)
-                {
-                    var message = Tr._p("Message", "An error occurred while copying the asset to the resources folder: {0}").ToFormat(ex.Message);
-                    await Dialogs.MessageBoxAsync(message, MessageBoxButton.OK, MessageBoxImage.Error);
-                    return newAssets;
-                }
-            }
+            files = await CopySourceFilesIntoResourcesAsync(logger, directory, files);
+            if (files is null)
+                return newAssets;
         }
 
         var parameters = new AssetTemplateGeneratorParameters(directory.Path, files)

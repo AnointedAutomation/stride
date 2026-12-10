@@ -333,6 +333,74 @@ public sealed class AddAssetTests
         Assert.Equal([new UFile(copy)], Generator.LastParameters!.SourceFiles);
     }
 
+    /// <summary>
+    /// Proves that running a file-import template from the Add asset menu, with a file picked outside the package's resource
+    /// folders, asks the copy questions of the drop path and imports a copy in the resources folder.
+    /// </summary>
+    [Fact]
+    public async Task RunningAFileTemplateFromTheMenuOffersToCopyTheFileIntoTheResourcesFolder()
+    {
+        await using var fixture = await OpenAsync();
+        using var files = new TemporaryFiles();
+        var wood = files.Write("Wood" + TestTemplatePackage.OtherImportExtension);
+        fixture.OnUiThread(() => fixture.Assets.SelectedLocations.Add(fixture.Package));
+        // The picker returns a file outside the resources folder; the copy prompt takes Yes, then the default location
+        fixture.Dialogs.PickFiles = _ => [wood];
+        fixture.Dialogs.PickButton = _ => 1;
+        fixture.Dialogs.Answer = MessageBoxResult.Yes;
+
+        var created = await RunAsync(fixture, FindTemplate(fixture, TestTemplatePackage.OtherImportId), null);
+
+        Assert.Equal(2, fixture.Dialogs.Messages.Count);
+        Assert.Contains("do you want to copy it", fixture.Dialogs.Messages[0]);
+        Assert.Contains("default location", fixture.Dialogs.Messages[1]);
+        var copy = Path.GetFullPath(Path.Combine(fixture.Directory, EditorSessionFixture.PackageName, "Resources", "Wood" + TestTemplatePackage.OtherImportExtension));
+        Assert.True(File.Exists(copy), copy);
+        Assert.Single(created);
+        Assert.Equal([new UFile(copy)], Generator.LastParameters!.SourceFiles);
+        Assert.Equal(copy, Assert.IsType<TestOtherEditorAsset>(Assert.Single(fixture.Session.AllAssets).Asset).Value);
+    }
+
+    /// <summary>
+    /// Proves that running a file-import template from the Add asset menu, with a file already inside the package's resource
+    /// folders, imports it where it is and asks nothing.
+    /// </summary>
+    [Fact]
+    public async Task RunningAFileTemplateFromTheMenuImportsAFileInTheResourcesFolderWithoutAPrompt()
+    {
+        await using var fixture = await OpenAsync();
+        var resources = Path.Combine(fixture.Directory, EditorSessionFixture.PackageName, "Resources");
+        Directory.CreateDirectory(resources);
+        var wood = new UFile(Path.Combine(resources, "Wood" + TestTemplatePackage.OtherImportExtension));
+        File.WriteAllText(wood.FullPath, "wood");
+        fixture.OnUiThread(() => fixture.Assets.SelectedLocations.Add(fixture.Package));
+        fixture.Dialogs.PickFiles = _ => [wood];
+
+        var created = await RunAsync(fixture, FindTemplate(fixture, TestTemplatePackage.OtherImportId), null);
+
+        Assert.Empty(fixture.Dialogs.Messages);
+        Assert.Single(created);
+        Assert.Equal([wood], Generator.LastParameters!.SourceFiles);
+    }
+
+    /// <summary>
+    /// Proves that cancelling the file picker of a template run from the Add asset menu creates no asset and asks nothing else.
+    /// </summary>
+    [Fact]
+    public async Task RunningAFileTemplateFromTheMenuCreatesNothingWhenThePickerIsCancelled()
+    {
+        await using var fixture = await OpenAsync();
+        fixture.OnUiThread(() => fixture.Assets.SelectedLocations.Add(fixture.Package));
+        // No file picked, as a cancelled picker answers
+        fixture.Dialogs.PickFiles = _ => [];
+
+        var created = await RunAsync(fixture, FindTemplate(fixture, TestTemplatePackage.OtherImportId), null);
+
+        Assert.Empty(created);
+        Assert.Empty(fixture.Session.AllAssets);
+        Assert.Empty(fixture.Dialogs.Messages);
+    }
+
     [Fact]
     public async Task AddingFilesSeveralTemplatesImportAsksWhichOne()
     {
