@@ -61,6 +61,9 @@ public class TrackingDictionaryTests
         Assert.False(result);
     }
 
+    /// <summary>
+    /// Proves that removing a matching pair raises exactly one Remove event, carrying the key and the value, and removes the entry.
+    /// </summary>
     [Fact]
     public void Remove_KeyValuePair_MatchingPair_RaisesOneRemoveEvent()
     {
@@ -87,6 +90,9 @@ public class TrackingDictionaryTests
         Assert.Empty(dict);
     }
 
+    /// <summary>
+    /// Proves that the Remove event of a pair is raised before the entry is removed, as it is for <c>Remove(key)</c>.
+    /// </summary>
     [Fact]
     public void Remove_KeyValuePair_NotifiesBeforeRemoving()
     {
@@ -105,6 +111,9 @@ public class TrackingDictionaryTests
         Assert.Empty(dict);
     }
 
+    /// <summary>
+    /// Proves that a pair whose value differs from the stored one is not removed and raises no event.
+    /// </summary>
     [Fact]
     public void Remove_KeyValuePair_MismatchedValue_ReturnsFalseAndNoEvent()
     {
@@ -119,6 +128,9 @@ public class TrackingDictionaryTests
         Assert.Equal(0, eventCount);
     }
 
+    /// <summary>
+    /// Proves that a pair whose key is absent is not removed and raises no event.
+    /// </summary>
     [Fact]
     public void Remove_KeyValuePair_MissingKey_ReturnsFalseAndNoEvent()
     {
@@ -133,6 +145,9 @@ public class TrackingDictionaryTests
         Assert.Equal(0, eventCount);
     }
 
+    /// <summary>
+    /// Proves that removing a pair still removes the entry when nothing subscribes to <c>CollectionChanged</c>.
+    /// </summary>
     [Fact]
     public void Remove_KeyValuePair_NoSubscriber_StillRemoves()
     {
