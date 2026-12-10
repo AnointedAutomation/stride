@@ -37,6 +37,9 @@ public sealed class TestBundlePackerRawContent : IDisposable
         Directory.Delete(directory, recursive: true);
     }
 
+    /// <summary>
+    /// An empty raw object packs with no references instead of crashing the bundle packer.
+    /// </summary>
     [Fact]
     public void EmptyRawContentHasNoReferences()
     {

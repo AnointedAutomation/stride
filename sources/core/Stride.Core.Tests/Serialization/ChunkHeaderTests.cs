@@ -8,8 +8,14 @@ using Xunit;
 
 namespace Stride.Core.Tests.Serialization;
 
+/// <summary>
+/// The chunk header probe treats data that is too short to be a header as raw content.
+/// </summary>
 public class ChunkHeaderTests
 {
+    /// <summary>
+    /// An empty stream is raw data with no chunk header, and the probe reads nothing from it.
+    /// </summary>
     [Fact]
     public void ReadReturnsNullForEmptyStream()
     {
@@ -19,6 +25,9 @@ public class ChunkHeaderTests
         Assert.Equal(0L, stream.Position);
     }
 
+    /// <summary>
+    /// A stream shorter than the four-byte magic is raw data, and the probe leaves it at its start.
+    /// </summary>
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -31,6 +40,9 @@ public class ChunkHeaderTests
         Assert.Equal(0L, stream.Position);
     }
 
+    /// <summary>
+    /// A stream that does not start with the magic is raw data, and the probe rewinds the four bytes it read.
+    /// </summary>
     [Fact]
     public void ReadReturnsNullAndRewindsForRawData()
     {
@@ -40,6 +52,9 @@ public class ChunkHeaderTests
         Assert.Equal(0L, stream.Position);
     }
 
+    /// <summary>
+    /// A written header reads back with the same version, type and offsets.
+    /// </summary>
     [Fact]
     public void ReadRoundTripsWrittenHeader()
     {
@@ -59,6 +74,9 @@ public class ChunkHeaderTests
         Assert.Equal(header.OffsetToReferences, read.OffsetToReferences);
     }
 
+    /// <summary>
+    /// A stream that starts with the magic but ends inside the header is corrupt, so it still throws.
+    /// </summary>
     [Fact]
     public void ReadThrowsWhenHeaderIsTruncated()
     {
