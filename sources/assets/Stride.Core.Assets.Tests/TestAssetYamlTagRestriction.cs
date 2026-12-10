@@ -121,9 +121,8 @@ public class TestAssetYamlTagRestriction : TestBase
     // An asset file whose root tag names the probe type: it resolves, and the tag type policy refuses it
     private PackageLoadingAssetFile WriteRefusedAsset(string name)
     {
-        // The asset serializer only resolves tags in the assemblies of the engine, so the probe's assembly is registered here
-        AssetYamlSerializer.Default.GetSerializerSettings().RegisterAssembly(typeof(PlainAssetTagType).Assembly);
-
+        // The asset serializer resolves tags in this assembly: Module registers it before AssetYamlSerializer.Default
+        // takes its snapshot of the registered assemblies.
         var directory = Path.Combine(DirectoryTestBase, nameof(TestAssetYamlTagRestriction));
         Directory.CreateDirectory(directory);
         var loadingFile = new PackageLoadingAssetFile(Path.Combine(directory, name + ".sdobj"), DirectoryTestBase);
