@@ -43,8 +43,8 @@ public class BinarySerializationPropertyTests
     public bool ByteArray_RoundTrips(byte[] v)
     {
         var result = RoundTrip(v);
-        if (v is null)
-            return result is null;
-        return result is not null && result.SequenceEqual(v);
+        if (v == null)
+            return result == null;
+        return result != null && result.SequenceEqual(v);
     }
 }
