@@ -180,6 +180,12 @@ public struct Double2 : IEquatable<Double2>, ISpanFormattable
     /// <summary>
     /// Converts the vector into a unit vector.
     /// </summary>
+    /// <remarks>
+    /// This method changes the vector in place. Called on a property, an indexer result, a <c>readonly</c> field or an <see langword="in"/> parameter,
+    /// it changes a copy and the original vector is left unchanged; use <see cref="Normalize(Double2)"/> in those cases.
+    /// A vector whose length is not greater than <see cref="MathUtil.ZeroTolerance"/> is left unchanged.
+    /// </remarks>
+    /// <seealso cref="Normalize(Double2)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Normalize()
     {
@@ -537,6 +543,7 @@ public struct Double2 : IEquatable<Double2>, ISpanFormattable
     /// </summary>
     /// <param name="value">The vector to normalize.</param>
     /// <param name="result">When the method completes, contains the normalized vector.</param>
+    /// <remarks>The input vector is not modified.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void Normalize(ref readonly Double2 value, out Double2 result)
     {
@@ -549,6 +556,7 @@ public struct Double2 : IEquatable<Double2>, ISpanFormattable
     /// </summary>
     /// <param name="value">The vector to normalize.</param>
     /// <returns>The normalized vector.</returns>
+    /// <remarks>The input vector is not modified.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Double2 Normalize(Double2 value)
     {

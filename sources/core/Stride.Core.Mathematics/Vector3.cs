@@ -233,6 +233,12 @@ public struct Vector3 : IEquatable<Vector3>, ISpanFormattable
     /// <summary>
     /// Converts the vector into a unit vector.
     /// </summary>
+    /// <remarks>
+    /// This method changes the vector in place. Called on a property, an indexer result, a <c>readonly</c> field or an <see langword="in"/> parameter,
+    /// it changes a copy and the original vector is left unchanged; use <see cref="Normalize(Vector3)"/> in those cases.
+    /// A vector whose length is not greater than <see cref="MathUtil.ZeroTolerance"/> is left unchanged.
+    /// </remarks>
+    /// <seealso cref="Normalize(Vector3)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Normalize()
     {
@@ -685,6 +691,7 @@ public struct Vector3 : IEquatable<Vector3>, ISpanFormattable
     /// </summary>
     /// <param name="value">The vector to normalize.</param>
     /// <param name="result">When the method completes, contains the normalized vector.</param>
+    /// <remarks>The input vector is not modified.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void Normalize(ref readonly Vector3 value, out Vector3 result)
     {
@@ -697,6 +704,7 @@ public struct Vector3 : IEquatable<Vector3>, ISpanFormattable
     /// </summary>
     /// <param name="value">The vector to normalize.</param>
     /// <returns>The normalized vector.</returns>
+    /// <remarks>The input vector is not modified.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Vector3 Normalize(Vector3 value)
     {
