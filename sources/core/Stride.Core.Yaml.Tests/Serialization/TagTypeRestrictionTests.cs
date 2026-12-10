@@ -6,6 +6,9 @@ using Xunit;
 
 namespace Stride.Core.Yaml.Tests.Serialization;
 
+/// <summary>
+/// The tag type policy: a tag may only name a type Stride serializes on purpose, and a tag must fit the member it is read for.
+/// </summary>
 public class TagTypeRestrictionTests
 {
     public class PlainProbe
@@ -63,6 +66,9 @@ public class TagTypeRestrictionTests
     /// </summary>
     private static string TagFor(Type type) => "!" + Uri.EscapeDataString(type.FullName!);
 
+    /// <summary>
+    /// A type without [DataContract] is refused at the root and on a member, and the error names both the type and the member.
+    /// </summary>
     [Fact]
     public void RejectsTypeWithoutDataContract()
     {
@@ -80,6 +86,9 @@ public class TagTypeRestrictionTests
         Assert.Contains("member 'Shape'", exception.Message);
     }
 
+    /// <summary>
+    /// A type marked [DataContract] can still be resolved by name for older files.
+    /// </summary>
     [Fact]
     public void AcceptsDataContractTypeByName()
     {
@@ -90,6 +99,9 @@ public class TagTypeRestrictionTests
         Assert.Equal("probe", probe.Name);
     }
 
+    /// <summary>
+    /// An explicitly registered tag mapping is trusted even when the type has no [DataContract].
+    /// </summary>
     [Fact]
     public void AcceptsRegisteredTagMapping()
     {
@@ -102,6 +114,9 @@ public class TagTypeRestrictionTests
         Assert.Equal("probe", probe.Name);
     }
 
+    /// <summary>
+    /// A standard generic collection is allowed when its type argument is [DataContract].
+    /// </summary>
     [Fact]
     public void AcceptsListOfDataContractType()
     {
@@ -114,6 +129,9 @@ public class TagTypeRestrictionTests
         Assert.Equal("two", list[1].Name);
     }
 
+    /// <summary>
+    /// A standard generic collection is refused when its type argument lacks [DataContract], and the error names that argument.
+    /// </summary>
     [Fact]
     public void RejectsListOfPlainType()
     {
@@ -124,6 +142,9 @@ public class TagTypeRestrictionTests
         Assert.Contains(typeof(PlainProbe).FullName!, exception.Message);
     }
 
+    /// <summary>
+    /// A tag type that is not assignable to the declared member type is refused, and the error names the member.
+    /// </summary>
     [Fact]
     public void RejectsTagNotAssignableToDeclaredMember()
     {
@@ -136,6 +157,9 @@ public class TagTypeRestrictionTests
         Assert.Contains("is not assignable", exception.Message);
     }
 
+    /// <summary>
+    /// A [DataContract] tag type assignable to the declared interface is accepted.
+    /// </summary>
     [Fact]
     public void AcceptsAssignableTag()
     {
@@ -147,6 +171,9 @@ public class TagTypeRestrictionTests
         Assert.Equal("circle", circle.Name);
     }
 
+    /// <summary>
+    /// The policy is opt-in: with unrestricted settings a type without [DataContract] still resolves.
+    /// </summary>
     [Fact]
     public void UnrestrictedSettingsKeepOldBehaviour()
     {
@@ -157,12 +184,18 @@ public class TagTypeRestrictionTests
         Assert.Equal("probe", probe.Name);
     }
 
+    /// <summary>
+    /// An array of an allowed type is allowed.
+    /// </summary>
     [Fact]
     public void AcceptsArrayOfDataContractType()
     {
         Assert.Equal(typeof(ContractProbe[]), ResolveTag(typeof(ContractProbe[])));
     }
 
+    /// <summary>
+    /// An array with a disallowed element type is refused, and the error names the element type.
+    /// </summary>
     [Fact]
     public void RejectsArrayOfPlainType()
     {
@@ -171,12 +204,18 @@ public class TagTypeRestrictionTests
         Assert.Contains(typeof(PlainProbe).FullName!, exception.Message);
     }
 
+    /// <summary>
+    /// Nullable of an allowed type follows the rule for its underlying type.
+    /// </summary>
     [Fact]
     public void AcceptsNullableOfAllowedType()
     {
         Assert.Equal(typeof(int?), ResolveTag(typeof(int?)));
     }
 
+    /// <summary>
+    /// Nullable of a disallowed type is refused, and the error names the underlying type.
+    /// </summary>
     [Fact]
     public void RejectsNullableOfPlainType()
     {
@@ -185,6 +224,9 @@ public class TagTypeRestrictionTests
         Assert.Contains(typeof(PlainStruct).FullName!, exception.Message);
     }
 
+    /// <summary>
+    /// Primitives, enums and Guid remain resolvable by tag.
+    /// </summary>
     [Fact]
     public void AcceptsPrimitiveEnumAndGuidTags()
     {
@@ -193,12 +235,18 @@ public class TagTypeRestrictionTests
         Assert.Equal(typeof(ProbeEnum), ResolveTag(typeof(ProbeEnum)));
     }
 
+    /// <summary>
+    /// A dictionary is allowed when its key and value types are allowed.
+    /// </summary>
     [Fact]
     public void AcceptsDictionaryOfAllowedTypes()
     {
         Assert.Equal(typeof(Dictionary<string, ContractProbe>), ResolveTag(typeof(Dictionary<string, ContractProbe>)));
     }
 
+    /// <summary>
+    /// A dictionary with a disallowed type argument is refused, and the error names that argument.
+    /// </summary>
     [Fact]
     public void RejectsDictionaryWithPlainArgument()
     {
@@ -207,6 +255,9 @@ public class TagTypeRestrictionTests
         Assert.Contains(typeof(PlainProbe).FullName!, exception.Message);
     }
 
+    /// <summary>
+    /// A refused tag throws on every read instead of caching a null type.
+    /// </summary>
     [Fact]
     public void RefusedTypeIsNotCached()
     {
@@ -218,6 +269,9 @@ public class TagTypeRestrictionTests
         Assert.ThrowsAny<YamlException>(() => settings.TagTypeRegistry.TypeFromTag(tag, out _));
     }
 
+    /// <summary>
+    /// A tag assignable to the underlying type of a Nullable member is accepted.
+    /// </summary>
     [Fact]
     public void AcceptsTagAssignableToNullableMember()
     {
@@ -228,6 +282,9 @@ public class TagTypeRestrictionTests
         Assert.Equal(3, holder.Number);
     }
 
+    /// <summary>
+    /// A tag not assignable to a Nullable member is refused and names the tag type.
+    /// </summary>
     [Fact]
     public void RejectsTagNotAssignableToNullableMember()
     {
