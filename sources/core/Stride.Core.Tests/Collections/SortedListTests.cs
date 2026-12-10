@@ -317,17 +317,76 @@ public class SortedListTests
         Assert.False(list.ContainsKey(2));
     }
 
-    [Fact(Skip = "TrimExcess implementation may not reduce capacity as expected")]
+    /// <summary>
+    /// Proves that TrimExcess shrinks a list whose usage is far below its capacity down to its element count,
+    /// so the space a list once needed is given back instead of kept for the rest of its life.
+    /// </summary>
+    [Fact]
     public void TrimExcess_ReducesCapacity()
     {
         var list = new Core.Collections.SortedList<int, string>(100);
         list.Add(1, "one");
         list.Add(2, "two");
 
-        var originalCapacity = list.Capacity;
         list.TrimExcess();
 
-        // TrimExcess reduces capacity when usage < 90%
-        Assert.True(list.Capacity < originalCapacity);
+        Assert.Equal(2, list.Capacity);
+    }
+
+    /// <summary>
+    /// Proves that trimming only frees unused space: every element stays, in key order and reachable by key.
+    /// </summary>
+    [Fact]
+    public void TrimExcess_KeepsElementsInOrder()
+    {
+        var list = new Core.Collections.SortedList<int, string>(100);
+        list.Add(3, "three");
+        list.Add(1, "one");
+        list.Add(2, "two");
+
+        list.TrimExcess();
+
+        Assert.Equal(3, list.Count);
+        Assert.Equal(3, list.Capacity);
+        Assert.Equal(new[] { 1, 2, 3 }, list.Keys.ToArray());
+        Assert.Equal(new[] { "one", "two", "three" }, list.Values.ToArray());
+        Assert.Equal("one", list[1]);
+        Assert.Equal("two", list[2]);
+        Assert.Equal("three", list[3]);
+    }
+
+    /// <summary>
+    /// Proves that a list used at 90 percent of its capacity or more is left alone by TrimExcess,
+    /// so it does not churn its buffer when there is almost nothing to give back.
+    /// </summary>
+    [Fact]
+    public void TrimExcess_UsageAtLeastNinetyPercent_KeepsCapacity()
+    {
+        var list = new Core.Collections.SortedList<int, string>(10);
+        for (var key = 0; key < 10; key++)
+            list.Add(key, key.ToString());
+
+        list.TrimExcess();
+
+        Assert.Equal(10, list.Capacity);
+    }
+
+    /// <summary>
+    /// Proves that setting Capacity to the current count shrinks the buffer to that count
+    /// while keeping every element.
+    /// </summary>
+    [Fact]
+    public void Capacity_SetToCount_ShrinksToCount()
+    {
+        var list = new Core.Collections.SortedList<int, string>(100);
+        list.Add(1, "one");
+        list.Add(2, "two");
+        list.Add(3, "three");
+
+        list.Capacity = 3;
+
+        Assert.Equal(3, list.Capacity);
+        Assert.Equal(3, list.Count);
+        Assert.True(list.ContainsKey(3));
     }
 }
