@@ -158,6 +158,32 @@ public class EntityManagerThreadTests
         Assert.Equal(1, manager.Count);
     }
 
+    /// <summary>
+    /// Proves that a scene instance whose changes the caller serializes can hand ownership to the thread that changes it
+    /// next, as the thumbnail generator does: that thread is then accepted and the first one is refused.
+    /// </summary>
+    [Fact]
+    public void TakeOwnershipMovesTheSceneInstanceToTheCallingThread()
+    {
+        var scene = new SceneInstance(new ServiceRegistry(), new Scene());
+
+        // The thread that created it owns it
+        Assert.IsType<InvalidOperationException>(RunOnOtherThread(() => scene.Reset()));
+
+        var newOwnerThreadId = 0;
+        var exception = RunOnOtherThread(() =>
+        {
+            newOwnerThreadId = Environment.CurrentManagedThreadId;
+            scene.TakeOwnership();
+            scene.Reset();
+        });
+
+        Assert.Null(exception);
+        var refused = RunOnOtherThread(() => scene.Reset());
+        Assert.IsType<InvalidOperationException>(refused);
+        Assert.Contains($"(thread {newOwnerThreadId})", refused.Message);
+    }
+
     private static Exception RunOnOtherThread(Action action)
     {
         Exception exception = null;

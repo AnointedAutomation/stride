@@ -185,6 +185,9 @@ namespace Stride.Editor.Thumbnails
             // Global lock so that only one rendering happens at the same time
             lock (lockObject)
             {
+                // The scene instance changes on the thread that holds this lock, whichever build worker thread it is
+                sceneSystem.SceneInstance.TakeOwnership();
+
                 try
                 {
                     lock (AssetBuilderService.OutOfMicrothreadDatabaseLock)
@@ -414,6 +417,9 @@ namespace Stride.Editor.Thumbnails
 
         private void DestroyResources()
         {
+            // Destroying the scene instance changes it, on the thread that disposes the generator
+            sceneSystem.SceneInstance.TakeOwnership();
+
             // destroy all game systems
             thumbnailGraphicsCompositors.ForEach(x => x.Dispose());
             sceneSystem.Dispose();

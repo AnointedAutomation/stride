@@ -49,7 +49,7 @@ namespace Stride.Engine
         private readonly ProcessorManager flexibleProcessors;
 
         // Thread that created this manager: the only one that may change its entities and their components.
-        private readonly int ownerThreadId = Environment.CurrentManagedThreadId;
+        private int ownerThreadId = Environment.CurrentManagedThreadId;
 
         /// <summary>
         /// Occurs when an entity is added.
@@ -96,6 +96,17 @@ namespace Stride.Engine
             currentDependentProcessors = new List<EntityProcessor>(10);
 
             flexibleProcessors = new ProcessorManager(registry);
+        }
+
+        /// <summary>
+        /// Makes the calling thread the thread that owns this manager.
+        /// </summary>
+        /// <remarks>
+        /// Only for a manager whose changes the caller serializes, so that one thread changes it at a time.
+        /// </remarks>
+        private protected void SetOwnerThreadToCurrentThread()
+        {
+            ownerThreadId = Environment.CurrentManagedThreadId;
         }
 
         /// <summary>

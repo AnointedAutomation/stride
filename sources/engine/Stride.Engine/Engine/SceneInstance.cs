@@ -108,6 +108,18 @@ namespace Stride.Engine
             }
         }
 
+        /// <summary>
+        /// Makes the calling thread the thread that owns this scene instance.
+        /// </summary>
+        /// <remarks>
+        /// Only when the caller serializes every change, so that one thread changes the scene instance at a time. Game Studio
+        /// changes the scene instance of its thumbnails on whichever build worker thread builds the next thumbnail.
+        /// </remarks>
+        public void TakeOwnership()
+        {
+            SetOwnerThreadToCurrentThread();
+        }
+
         protected override void Destroy()
         {
             RootScene = null;
