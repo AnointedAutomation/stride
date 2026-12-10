@@ -429,6 +429,8 @@ namespace Stride.Engine
         [DataMemberIgnore]
         public Entity DebugEntity { get; set; }
 
+        private bool debugEntityHasShapeOffset;
+
         public void AddDebugEntity(Scene scene, RenderGroup renderGroup = IEntityGizmo.PickingRenderGroup, bool alwaysAddOffset = false)
         {
             if (DebugEntity != null) return;
@@ -437,6 +439,9 @@ namespace Stride.Engine
             DebugEntity = entity;
 
             if (DebugEntity == null) return;
+
+            // The child of the debug entity carries the shape offset unless the updates add it for this component type
+            debugEntityHasShapeOffset = alwaysAddOffset || !(this is RigidbodyComponent || this is CharacterComponent);
 
             scene.Entities.Add(entity);
         }
@@ -447,6 +452,7 @@ namespace Stride.Engine
 
             scene.Entities.Remove(DebugEntity);
             DebugEntity = null;
+            debugEntityHasShapeOffset = false;
         }
 
         #endregion Ignore or Private/Internal
@@ -580,7 +586,14 @@ namespace Stride.Engine
 
             if (DebugEntity != null)
             {
-                transform.Decompose(out _, out Quaternion rotation, out var translation);
+                // The derived transform holds the shape offset, which the debug child already carries: remove it from the parent
+                var debugTransform = transform;
+                if (debugEntityHasShapeOffset && (ColliderShape.LocalOffset != Vector3.Zero || ColliderShape.LocalRotation != Quaternion.Identity))
+                {
+                    debugTransform = Matrix.Multiply(ColliderShape.NegativeCenterMatrix, transform);
+                }
+
+                debugTransform.Decompose(out _, out Quaternion rotation, out var translation);
                 DebugEntity.Transform.Position = translation;
                 DebugEntity.Transform.Rotation = rotation;
             }
