@@ -106,6 +106,39 @@ public class TestMicroThreadLateContinuation
     }
 
     /// <summary>
+    /// Proves that a continuation posted to the context of a canceled microthread is not lost and runs on the next scheduler run in a new microthread.
+    /// </summary>
+    [Fact]
+    public void Post_AfterCancellation_RunsCallback()
+    {
+        var scheduler = new Scheduler();
+        SynchronizationContext? context = null;
+        var microThread = scheduler.Add(() =>
+        {
+            context = SynchronizationContext.Current;
+            throw new OperationCanceledException();
+        }, MicroThreadFlags.IgnoreExceptions);
+        scheduler.Run();
+
+        Assert.Equal(MicroThreadState.Canceled, microThread.State);
+        Assert.NotNull(context);
+
+        var ran = false;
+        MicroThread? runningDuringCallback = null;
+        context.Post(_ =>
+        {
+            runningDuringCallback = scheduler.RunningMicroThread;
+            ran = true;
+        }, null);
+
+        Assert.False(ran);
+        scheduler.Run();
+        Assert.True(ran);
+        Assert.NotNull(runningDuringCallback);
+        Assert.NotSame(microThread, runningDuringCallback);
+    }
+
+    /// <summary>
     /// Proves that a continuation posted from inside a running microthread still runs inline, so live microthreads keep their previous behaviour.
     /// </summary>
     [Fact]
