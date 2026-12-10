@@ -175,7 +175,7 @@ namespace Stride.Engine
         /// Gets the first component of the specified type.
         /// </summary>
         /// <typeparam name="T">Type of the component</typeparam>
-        /// <returns>The component or null if does no exist</returns>
+        /// <returns>The component, or null if it does not exist.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public T Get<T>() where T : EntityComponent
         {
@@ -187,7 +187,7 @@ namespace Stride.Engine
         /// </summary>
         /// <typeparam name="T">Type of the component</typeparam>
         /// <param name="index">The index'th component to select.</param>
-        /// <returns>The component or null if does no exist</returns>
+        /// <returns>The component, or null if it does not exist.</returns>
         /// <remarks>
         /// <ul>
         /// <li>If index &gt; 0, it will take the index'th component of the specified <typeparamref name="T"/>.</li>
@@ -205,7 +205,7 @@ namespace Stride.Engine
         /// Gets all components of the specified type.
         /// </summary>
         /// <typeparam name="T">Type of the component</typeparam>
-        /// <returns>The component or null if does no exist</returns>
+        /// <returns>All components of type <typeparamref name="T"/> or a derived type, in order. Empty if there are none; never null.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IEnumerable<T> GetAll<T>() where T : EntityComponent
         {
