@@ -16,7 +16,11 @@ namespace Stride.Assets.Models
     public class ThreeDAssetImporter : ModelAssetImporter
     {
         // Supported file extensions for this importer
-        internal const string FileExtensions = ".dae;.3ds;.gltf;.glb;.obj;.blend;.x;.md2;.md3;.dxf;.ply;.stl;.stp;.fbx;";
+        internal const string FileExtensions = ".dae;.3ds;.gltf;.glb;.obj;.x;.md2;.md3;.dxf;.ply;.stl;.stp;.fbx;";
+
+        private const string BlendFileExtension = ".blend";
+
+        internal const string BlendNotSupportedMessage = "Blender .blend files are not supported. Export the model from Blender as .fbx or .gltf/.glb and import that file.";
 
         private static readonly Guid Uid = new Guid("30243FC0-CEC7-4433-977E-95DCA29D846E");
 
@@ -25,6 +29,17 @@ namespace Stride.Assets.Models
         public override string Description => "Assimp importer used for creating entities, 3D Models or animations assets";
 
         public override string SupportedFileExtensions => FileExtensions;
+
+        /// <inheritdoc/>
+        public override bool IsSupportingFile(string filePath)
+        {
+            // The bundled Assimp reads no file from Blender 2.8 or newer, so a .blend cannot be imported.
+            ArgumentNullException.ThrowIfNull(filePath);
+            if (string.Equals(new UFile(filePath).GetFileExtension(), BlendFileExtension, StringComparison.OrdinalIgnoreCase))
+                throw new NotSupportedException(BlendNotSupportedMessage);
+
+            return base.IsSupportingFile(filePath);
+        }
 
         /// <inheritdoc/>
         public override EntityInfo GetEntityInfo(UFile localPath, Logger logger, AssetImporterParameters importParameters)
