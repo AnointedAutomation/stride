@@ -50,6 +50,10 @@ public class TestAssetCollisionAcrossPackages : TestBase
         return (session, gamePackage, windowsPackage, gameItem, windowsItem);
     }
 
+    /// <summary>
+    /// Proves that a URL collision across packages is one error, attached to the new asset, that names the new file and
+    /// package first, then the existing file and package, with the URL.
+    /// </summary>
     [Fact]
     public void UrlCollisionNamesBothFilesAndBothPackages()
     {
@@ -71,6 +75,9 @@ public class TestAssetCollisionAcrossPackages : TestBase
         Assert.Contains(setup.GamePackage.FullPath.ToString(), message.Text);
     }
 
+    /// <summary>
+    /// Proves that an id collision across packages has its own code and names both files and both packages.
+    /// </summary>
     [Fact]
     public void IdCollisionUsesItsOwnCode()
     {
@@ -92,6 +99,9 @@ public class TestAssetCollisionAcrossPackages : TestBase
         Assert.Contains(setup.GamePackage.FullPath.ToString(), message.Text);
     }
 
+    /// <summary>
+    /// Proves that two different URLs across packages log neither of the cross-package collision codes.
+    /// </summary>
     [Fact]
     public void DistinctUrlsLogNoCollision()
     {
