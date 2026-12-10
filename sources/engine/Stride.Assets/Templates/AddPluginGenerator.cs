@@ -217,6 +217,8 @@ public sealed class AddPluginGenerator : SessionTemplateGenerator
             var project = (SolutionProject)Package.LoadProject(log, projectFile);
             project.Type = ProjectType.Library;
             project.Platform = PlatformType.Shared;
+            // Loaded without an evaluation: the dependency read needs where MSBuild will restore it
+            project.ProjectAssetsFile = VSProjectHelper.LoadProject(projectFile).GetPropertyValue("ProjectAssetsFile");
             projects.Add(project);
         }
         return projects;

@@ -420,6 +420,12 @@ public class SolutionProject : PackageContainer
 
     public string TargetPath { get; set; }
 
+    /// <summary>
+    /// The restore output of the project, the <c>$(ProjectAssetsFile)</c> of its evaluation: <c>project.assets.json</c>,
+    /// wherever <c>MSBuildProjectExtensionsPath</c> puts it.
+    /// </summary>
+    public string ProjectAssetsFile { get; set; }
+
     public string AssemblyProcessorSerializationHashFile { get; set; }
 
     public UFile FullPath => VSProject.FullPath;

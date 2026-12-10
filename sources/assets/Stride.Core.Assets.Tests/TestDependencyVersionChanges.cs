@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Text.Json.Nodes;
 using NuGet.Frameworks;
 using NuGet.ProjectModel;
 using NuGet.Versioning;
@@ -24,7 +25,10 @@ public class TestDependencyVersionChanges : IDisposable
     {
         packagesFolder = Path.Combine(directory, "packages");
         Directory.CreateDirectory(Path.Combine(directory, "Game", "obj"));
-        gameProject = new SolutionProject(new Package { Meta = { Name = "Game" } }, Guid.NewGuid(), Path.Combine(directory, "Game", "Game.csproj"));
+        gameProject = new SolutionProject(new Package { Meta = { Name = "Game" } }, Guid.NewGuid(), Path.Combine(directory, "Game", "Game.csproj"))
+        {
+            ProjectAssetsFile = Path.Combine(directory, "Game", "obj", LockFileFormat.AssetsFileName),
+        };
         session.Projects.Add(gameProject);
     }
 
@@ -199,6 +203,54 @@ public class TestDependencyVersionChanges : IDisposable
         session.AssemblyContainer.UnloadAssembly(library);
     }
 
+    /// <summary>
+    ///   Proves that the version changes are read from the project's <c>ProjectAssetsFile</c>: a lock file outside
+    ///   <c>obj/</c> is found, instead of leaving the project without dependencies.
+    /// </summary>
+    [Fact]
+    public void LockFileOutsideObjIsReadFromProjectAssetsFile()
+    {
+        var projectAssetsFile = Path.Combine(directory, "build", "obj", "Game", LockFileFormat.AssetsFileName);
+        gameProject.ProjectAssetsFile = projectAssetsFile;
+        AddPackage("Plugin", "1.0.4", PackageFile("Plugin", "1.0.4", "Plugin.dll"));
+        WriteLockFile(projectAssetsFile, ("Plugin", "1.0.5", ["Plugin.dll"]));
+
+        var change = Assert.Single(session.FindDependencyVersionChanges(gameProject));
+        Assert.Equal("Plugin", change.Dependency.Name);
+        Assert.Equal(new PackageVersion("1.0.5"), change.Dependency.Version);
+    }
+
+    /// <summary>
+    ///   Proves that <see cref="PackageSession.UpdateDependencies"/> reads the flattened dependencies from the project's
+    ///   <c>ProjectAssetsFile</c> rather than from a hard-coded <c>obj/</c> folder.
+    /// </summary>
+    [Fact]
+    public void UpdateDependenciesReadsProjectAssetsFile()
+    {
+        var projectAssetsFile = Path.Combine(directory, "build", "obj", "Game", LockFileFormat.AssetsFileName);
+        gameProject.ProjectAssetsFile = projectAssetsFile;
+        WriteLockFile(projectAssetsFile, ("Plugin", "1.0.5", ["Plugin.dll"]));
+
+        PackageSession.UpdateDependencies(gameProject, true, true);
+
+        var dependency = Assert.Single(gameProject.FlattenedDependencies);
+        Assert.Equal("Plugin", dependency.Name);
+        Assert.Equal(new PackageVersion("1.0.5"), dependency.Version);
+    }
+
+    /// <summary>
+    ///   Proves that reading the dependencies of a project without a <c>ProjectAssetsFile</c> fails loudly, naming the
+    ///   project, instead of silently returning no dependencies.
+    /// </summary>
+    [Fact]
+    public void MissingProjectAssetsFile_Throws()
+    {
+        var project = new SolutionProject(new Package { Meta = { Name = "GameWithoutRestoreOutput" } }, Guid.NewGuid(), Path.Combine(directory, "GameWithoutRestoreOutput", "GameWithoutRestoreOutput.csproj"));
+
+        var exception = Assert.Throws<InvalidOperationException>(() => PackageSession.UpdateDependencies(project, false, true));
+        Assert.Contains("GameWithoutRestoreOutput", exception.Message);
+    }
+
     private Package AddPackage(string name, string version, params string[] assemblies)
     {
         var package = new Package { Meta = { Name = name, Version = new PackageVersion(version) } };
@@ -256,10 +308,26 @@ public class TestDependencyVersionChanges : IDisposable
 
     // The restored graph as NuGet writes it in obj/project.assets.json
     private void WriteLockFile(params (string Name, string Version, string[] Files)[] packages)
+        => WriteLockFile(Path.Combine(directory, "Game", "obj", LockFileFormat.AssetsFileName), packages);
+
+    // The restored graph as NuGet writes it at the given path
+    private void WriteLockFile(string targetPath, params (string Name, string Version, string[] Files)[] packages)
     {
-        var lockFile = new LockFile { Version = 3 };
+        var targetFramework = NuGetFramework.Parse("net10.0");
+        var lockFile = new LockFile
+        {
+            Version = 3,
+            PackageSpec = new PackageSpec([new TargetFrameworkInformation { FrameworkName = targetFramework }])
+            {
+                RestoreMetadata = new ProjectRestoreMetadata
+                {
+                    ProjectStyle = ProjectStyle.PackageReference,
+                    TargetFrameworks = { new ProjectRestoreMetadataFrameworkInfo(targetFramework) },
+                },
+            },
+        };
         lockFile.PackageFolders.Add(new LockFileItem(packagesFolder + Path.DirectorySeparatorChar));
-        var target = new LockFileTarget { TargetFramework = NuGetFramework.Parse("net10.0") };
+        var target = new LockFileTarget { TargetFramework = targetFramework };
         foreach (var (name, version, files) in packages)
         {
             var nugetVersion = NuGetVersion.Parse(version);
@@ -271,6 +339,17 @@ public class TestDependencyVersionChanges : IDisposable
             target.Libraries.Add(library);
         }
         lockFile.Targets.Add(target);
-        new LockFileFormat().Write(Path.Combine(directory, "Game", "obj", LockFileFormat.AssetsFileName), lockFile);
+        new LockFileFormat().Write(targetPath, lockFile);
+        // The writer lays the restore metadata out for the legacy lock file: a real assets file keeps it under project.restore
+        var json = JsonNode.Parse(File.ReadAllText(targetPath))!.AsObject();
+        json["project"]!["restore"] = new JsonObject
+        {
+            ["projectStyle"] = "PackageReference",
+            ["frameworks"] = new JsonObject
+            {
+                [targetFramework.GetShortFolderName()] = new JsonObject { ["targetAlias"] = targetFramework.GetShortFolderName(), ["projectReferences"] = new JsonObject() },
+            },
+        };
+        File.WriteAllText(targetPath, json.ToJsonString());
     }
 }

@@ -248,6 +248,9 @@ partial class PackageSession
                     package.Meta.Version = new PackageVersion(packageVersion);
 
                 project.TargetPath = msProject.GetPropertyValue("TargetPath");
+                var projectAssetsFile = msProject.GetPropertyValue("ProjectAssetsFile");
+                if (!string.IsNullOrEmpty(projectAssetsFile))
+                    project.ProjectAssetsFile = projectAssetsFile;
                 project.AssemblyProcessorSerializationHashFile = msProject.GetProperty("StrideAssemblyProcessorSerializationHashFile")?.EvaluatedValue;
                 if (project.AssemblyProcessorSerializationHashFile != null)
                     project.AssemblyProcessorSerializationHashFile = Path.Combine(Path.GetDirectoryName(projectPath), project.AssemblyProcessorSerializationHashFile);
@@ -466,8 +469,7 @@ partial class PackageSession
 
             // Real nuget restore. Also runs when this project's restore output is missing — e.g. a library just
             // added to the solution that the up-front restore didn't cover.
-            var assetsFile = msProject?.GetPropertyValue("ProjectAssetsFile");
-            var restoreOutputMissing = string.IsNullOrEmpty(assetsFile) || !File.Exists(assetsFile);
+            var restoreOutputMissing = string.IsNullOrEmpty(project.ProjectAssetsFile) || !File.Exists(project.ProjectAssetsFile);
             if (loadParameters.AutoCompileProjects && (!dependenciesRestoredUpFront || unrestoredProjects.Contains(project) || referencesUpgraded || restoreOutputMissing))
             {
                 log.Verbose($"Restore NuGet packages for {project.Name}...");
@@ -517,7 +519,9 @@ partial class PackageSession
                 }
             }
 
-            UpdateDependencies(project, true, true);
+            // A project without a restore output (no SDK, or not restored yet) has no dependencies to read
+            if (!string.IsNullOrEmpty(project.ProjectAssetsFile) && File.Exists(project.ProjectAssetsFile))
+                UpdateDependencies(project, true, true);
 
             // 1. Load store package
             LoadDependencyPackages(log, project, loadParameters);
@@ -656,7 +660,8 @@ partial class PackageSession
         {
             foreach (var project in Projects.OfType<SolutionProject>().ToList())
             {
-                UpdateDependencies(project, false, true);
+                if (!string.IsNullOrEmpty(project.ProjectAssetsFile) && File.Exists(project.ProjectAssetsFile))
+                    UpdateDependencies(project, false, true);
                 LoadDependencyPackages(log, project, loadParameters);
             }
             LoadCompanionPackages(GetRootDirectory(), log, LoadEditorPackages, EditorToolkit);
@@ -729,89 +734,99 @@ partial class PackageSession
         processingProjects.Clear();
     }
 
+    /// <summary>
+    /// The restore output of <paramref name="project"/>, from the <c>$(ProjectAssetsFile)</c> of its evaluation: a
+    /// project may put it outside <c>obj/</c> with <c>MSBuildProjectExtensionsPath</c>.
+    /// </summary>
+    private static string GetProjectAssetsFilePath(SolutionProject project)
+    {
+        if (string.IsNullOrEmpty(project.ProjectAssetsFile))
+            throw new InvalidOperationException($"The restore output of project '{project.Name}' is unknown: its MSBuild evaluation has no ProjectAssetsFile.");
+        if (!File.Exists(project.ProjectAssetsFile))
+            throw new InvalidOperationException($"The restore output of project '{project.Name}' was not found at '{project.ProjectAssetsFile}'.");
+        return project.ProjectAssetsFile;
+    }
+
     public static void UpdateDependencies(SolutionProject project, bool directDependencies, bool flattenedDependencies)
     {
         if (flattenedDependencies)
             project.FlattenedDependencies.Clear();
         if (directDependencies)
             project.DirectDependencies.Clear();
-        var projectAssetsJsonPath = Path.Combine(project.FullPath.GetFullDirectory(), @"obj", LockFileFormat.AssetsFileName);
-        if (File.Exists(projectAssetsJsonPath))
+        var projectAssetsJsonPath = GetProjectAssetsFilePath(project);
+        var format = new LockFileFormat();
+        var projectAssets = format.Read(projectAssetsJsonPath);
+
+        // Update dependencies
+        if (flattenedDependencies)
         {
-            var format = new LockFileFormat();
-            var projectAssets = format.Read(projectAssetsJsonPath);
-
-            // Update dependencies
-            if (flattenedDependencies)
+            project.HasRestoreErrors = projectAssets.LogMessages.Any(x => x.Level == NuGet.Common.LogLevel.Error);
+            var libPaths = new Dictionary<(string?, NuGet.Versioning.NuGetVersion?), LockFileLibrary>();
+            foreach (var lib in projectAssets.Libraries)
             {
-                project.HasRestoreErrors = projectAssets.LogMessages.Any(x => x.Level == NuGet.Common.LogLevel.Error);
-                var libPaths = new Dictionary<(string?, NuGet.Versioning.NuGetVersion?), LockFileLibrary>();
-                foreach (var lib in projectAssets.Libraries)
+                libPaths.Add((lib.Name, lib.Version), lib);
+            }
+
+            foreach (var targetLibrary in projectAssets.Targets.Last().Libraries)
+            {
+                if (!libPaths.TryGetValue((targetLibrary.Name, targetLibrary.Version), out var library))
+                    continue;
+
+                var projectDependency = new Dependency(library.Name, library.Version.ToPackageVersion(), library.Type == "project" ? DependencyType.Project : DependencyType.Package) { MSBuildProject = library.Type == "project" ? library.MSBuildProject : null };
+
+                if (library.Type == "package")
                 {
-                    libPaths.Add((lib.Name, lib.Version), lib);
-                }
+                    // Find library path by testing with each PackageFolders
+                    var libraryPath = projectAssets.PackageFolders
+                        .Select(packageFolder => Path.Combine(packageFolder.Path, library.Path.Replace('/', Path.DirectorySeparatorChar)))
+                        .FirstOrDefault(x => Directory.Exists(x));
 
-                foreach (var targetLibrary in projectAssets.Targets.Last().Libraries)
-                {
-                    if (!libPaths.TryGetValue((targetLibrary.Name, targetLibrary.Version), out var library))
-                        continue;
-
-                    var projectDependency = new Dependency(library.Name, library.Version.ToPackageVersion(), library.Type == "project" ? DependencyType.Project : DependencyType.Package) { MSBuildProject = library.Type == "project" ? library.MSBuildProject : null };
-
-                    if (library.Type == "package")
+                    if (libraryPath != null)
                     {
-                        // Find library path by testing with each PackageFolders
-                        var libraryPath = projectAssets.PackageFolders
-                            .Select(packageFolder => Path.Combine(packageFolder.Path, library.Path.Replace('/', Path.DirectorySeparatorChar)))
-                            .FirstOrDefault(x => Directory.Exists(x));
+                        projectDependency.PackageDirectory = libraryPath;
 
-                        if (libraryPath != null)
+                        // Build list of assemblies
+                        foreach (var a in targetLibrary.RuntimeAssemblies)
                         {
-                            projectDependency.PackageDirectory = libraryPath;
-
-                            // Build list of assemblies
-                            foreach (var a in targetLibrary.RuntimeAssemblies)
+                            if (!a.Path.EndsWith("_._", StringComparison.Ordinal) && !a.Path.Contains("/native/"))
                             {
-                                if (!a.Path.EndsWith("_._", StringComparison.Ordinal) && !a.Path.Contains("/native/"))
-                                {
-                                    var assemblyFile = Path.Combine(libraryPath, a.Path.Replace('/', Path.DirectorySeparatorChar));
-                                    projectDependency.Assemblies.Add(assemblyFile);
-                                }
+                                var assemblyFile = Path.Combine(libraryPath, a.Path.Replace('/', Path.DirectorySeparatorChar));
+                                projectDependency.Assemblies.Add(assemblyFile);
                             }
-                            foreach (var a in targetLibrary.RuntimeTargets)
+                        }
+                        foreach (var a in targetLibrary.RuntimeTargets)
+                        {
+                            if (!a.Path.EndsWith("_._", StringComparison.Ordinal) && !a.Path.Contains("/native/"))
                             {
-                                if (!a.Path.EndsWith("_._", StringComparison.Ordinal) && !a.Path.Contains("/native/"))
-                                {
-                                    var assemblyFile = Path.Combine(libraryPath, a.Path.Replace('/', Path.DirectorySeparatorChar));
-                                    projectDependency.Assemblies.Add(assemblyFile);
-                                }
+                                var assemblyFile = Path.Combine(libraryPath, a.Path.Replace('/', Path.DirectorySeparatorChar));
+                                projectDependency.Assemblies.Add(assemblyFile);
                             }
                         }
                     }
-
-                    project.FlattenedDependencies.Add(projectDependency);
-                    // Try to resolve package if already loaded
-                    projectDependency.Package = project.Session.Packages.Find(projectDependency);
                 }
 
-                // The lock file does not list companions
-                project.Session.AddCompanionDependencies(project);
+                project.FlattenedDependencies.Add(projectDependency);
+                // Try to resolve package if already loaded
+                projectDependency.Package = project.Session.Packages.Find(projectDependency);
             }
 
-            if (directDependencies)
-            {
-                foreach (var projectReference in projectAssets.PackageSpec.RestoreMetadata.TargetFrameworks.First().ProjectReferences)
-                {
-                    var projectName = new UFile(projectReference.ProjectUniqueName).GetFileNameWithoutExtension();
-                    project.DirectDependencies.Add(new DependencyRange(projectName, null, DependencyType.Project) { MSBuildProject = projectReference.ProjectPath });
-                }
+            // The lock file does not list companions
+            project.Session.AddCompanionDependencies(project);
+        }
 
-                foreach (var dependency in projectAssets.PackageSpec.TargetFrameworks.First().Dependencies)
-                {
-                    if (dependency.AutoReferenced)
-                        continue;
-                    project.DirectDependencies.Add(new DependencyRange(dependency.Name, dependency.LibraryRange.VersionRange.ToPackageVersionRange(), DependencyType.Package));
-                }
+        if (directDependencies)
+        {
+            foreach (var projectReference in projectAssets.PackageSpec.RestoreMetadata.TargetFrameworks.First().ProjectReferences)
+            {
+                var projectName = new UFile(projectReference.ProjectUniqueName).GetFileNameWithoutExtension();
+                project.DirectDependencies.Add(new DependencyRange(projectName, null, DependencyType.Project) { MSBuildProject = projectReference.ProjectPath });
+            }
+
+            foreach (var dependency in projectAssets.PackageSpec.TargetFrameworks.First().Dependencies)
+            {
+                if (dependency.AutoReferenced)
+                    continue;
+                project.DirectDependencies.Add(new DependencyRange(dependency.Name, dependency.LibraryRange.VersionRange.ToPackageVersionRange(), DependencyType.Package));
             }
         }
     }

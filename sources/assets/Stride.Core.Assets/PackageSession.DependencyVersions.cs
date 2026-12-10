@@ -137,8 +137,8 @@ partial class PackageSession
 
         // The dependency lists are read again only when the restore wrote a new lock file: views observe them
         var previous = project.FlattenedDependencies.ToList();
-        var lockFile = Path.Combine(project.FullPath.GetFullDirectory().ToOSPath(), "obj", NuGet.ProjectModel.LockFileFormat.AssetsFileName);
-        var lockFileTime = File.Exists(lockFile) ? File.GetLastWriteTimeUtc(lockFile) : DateTime.MinValue;
+        var lockFile = GetProjectAssetsFilePath(project);
+        var lockFileTime = File.GetLastWriteTimeUtc(lockFile);
         if (!readLockFiles.TryGetValue(project, out var readTime) || readTime != lockFileTime)
         {
             UpdateDependencies(project, directDependencies: false, flattenedDependencies: true);
