@@ -8,8 +8,16 @@ using Stride.Core.Serialization;
 
 namespace Stride.Core.Assets.Tests;
 
+/// <summary>
+/// A <see cref="UrlReferenceBase"/> of an asset is repaired by its id when the package analyzes its references: a url that
+/// no longer matches the asset it names is replaced by that asset's current location.
+/// </summary>
 public class TestUrlReferenceAnalysis : TestBase
 {
+    /// <summary>
+    /// Proves that a <see cref="UrlReference{T}"/> member with a stale url is rebuilt from the asset its id names, keeps its
+    /// own type and marks the asset dirty.
+    /// </summary>
     [Fact]
     public void StaleUrlIsFixedById()
     {
@@ -27,6 +35,9 @@ public class TestUrlReferenceAnalysis : TestBase
         GC.KeepAlive(session);
     }
 
+    /// <summary>
+    /// Proves that an untyped <see cref="UrlReference"/> is repaired the same way and stays a <see cref="UrlReference"/>.
+    /// </summary>
     [Fact]
     public void StaleUntypedUrlIsFixedById()
     {
@@ -44,6 +55,9 @@ public class TestUrlReferenceAnalysis : TestBase
         GC.KeepAlive(session);
     }
 
+    /// <summary>
+    /// Proves that a stale reference inside a list is replaced by the repaired one instead of being left as it was.
+    /// </summary>
     [Fact]
     public void StaleUrlInListIsFixedById()
     {
@@ -63,6 +77,10 @@ public class TestUrlReferenceAnalysis : TestBase
         GC.KeepAlive(session);
     }
 
+    /// <summary>
+    /// Proves that the analysis still visits a reference whose url is already right, but leaves that same instance in place
+    /// and does not mark the asset dirty.
+    /// </summary>
     [Fact]
     public void CurrentUrlIsLeftAlone()
     {
@@ -82,6 +100,10 @@ public class TestUrlReferenceAnalysis : TestBase
         GC.KeepAlive(session);
     }
 
+    /// <summary>
+    /// Proves that the reference analysis returns a link for a url reference, so the fix-up and the collision remapping see
+    /// it at all.
+    /// </summary>
     [Fact]
     public void VisitReturnsUrlReferenceLink()
     {
@@ -91,6 +113,10 @@ public class TestUrlReferenceAnalysis : TestBase
         Assert.Contains(AssetReferenceAnalysis.Visit(asset), link => ReferenceEquals(link.Reference, url));
     }
 
+    /// <summary>
+    /// Proves that duplicating an asset also remaps the id of a url reference that pointed to the duplicated one, as the
+    /// collision analysis uses the same visitor.
+    /// </summary>
     [Fact]
     public void CollisionRemapsUrlReferenceId()
     {
@@ -115,6 +141,9 @@ public class TestUrlReferenceAnalysis : TestBase
         GC.KeepAlive(session);
     }
 
+    /// <summary>
+    /// Proves that a stale reference inside an array is replaced by the repaired one.
+    /// </summary>
     [Fact]
     public void StaleUrlInArrayIsFixedById()
     {
@@ -132,6 +161,9 @@ public class TestUrlReferenceAnalysis : TestBase
         GC.KeepAlive(session);
     }
 
+    /// <summary>
+    /// Proves that a stale reference inside a dictionary is replaced under its own key.
+    /// </summary>
     [Fact]
     public void StaleUrlInDictionaryIsFixedById()
     {
@@ -149,6 +181,9 @@ public class TestUrlReferenceAnalysis : TestBase
         GC.KeepAlive(session);
     }
 
+    /// <summary>
+    /// Proves that a stale reference inside a set is replaced, leaving one repaired item and not the dead one beside it.
+    /// </summary>
     [Fact]
     public void StaleUrlInSetIsFixedById()
     {
