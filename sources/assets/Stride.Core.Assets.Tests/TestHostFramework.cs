@@ -11,7 +11,7 @@ namespace Stride.Core.Assets.Tests;
 /// <summary>
 /// The build of a project that the asset compiler and Game Studio load, and whether they load it by default: the targets
 /// (<c>_StrideHostFramework</c> and <c>StrideContainsAssetTypes</c> in Stride.AssetBuildManifest.targets, evaluated by MSBuild
-/// on fixture projects that import that file only) and the editor (<see cref="VSProjectHelper.GetHostTargetFramework"/>,
+/// on fixture projects that import that file and its tasks only) and the editor (<see cref="VSProjectHelper.GetHostTargetFramework"/>,
 /// <see cref="SolutionProject.ContainsAssetTypesDefault"/>) give the same answers.
 /// </summary>
 public class TestHostFramework : TestBase
@@ -54,6 +54,7 @@ public class TestHostFramework : TestBase
                 <{frameworksProperty}>{targetFrameworks}</{frameworksProperty}>
                 {properties}
               </PropertyGroup>
+              {RepositoryFiles.BuildTasksImport}
               <Import Project="{RepositoryFiles.Find("sources", "core", "Stride.Core", "build", "Stride.AssetBuildManifest.targets")}" />
             </Project>
             """;
@@ -82,15 +83,16 @@ public class TestHostFramework : TestBase
     [Fact]
     public void TheEngineSourceTreeGetsNoDefault()
     {
-        var evaluated = EvaluateTargets("""
+        var evaluated = EvaluateTargets($"""
             <Project>
               <PropertyGroup>
                 <TargetFramework>net10.0</TargetFramework>
                 <StrideRoot>C:\stride\</StrideRoot>
               </PropertyGroup>
-              <Import Project="TARGETS" />
+              {RepositoryFiles.BuildTasksImport}
+              <Import Project="{RepositoryFiles.Find("sources", "core", "Stride.Core", "build", "Stride.AssetBuildManifest.targets")}" />
             </Project>
-            """.Replace("TARGETS", RepositoryFiles.Find("sources", "core", "Stride.Core", "build", "Stride.AssetBuildManifest.targets"), StringComparison.Ordinal), null);
+            """, null);
 
         Assert.Equal("", evaluated["StrideContainsAssetTypes"]);
     }
