@@ -12,7 +12,7 @@ namespace Stride.Core.Assets.Tests;
 /// <summary>
 /// The asset YAML serializers apply the tag type policy and report a refused tag against the member being read.
 /// </summary>
-public class TestAssetYamlTagRestriction
+public class TestAssetYamlTagRestriction : TestBase
 {
     [DataContract("TagRestrictionHolder")]
     public class TagRestrictionHolder
@@ -71,6 +71,63 @@ public class TestAssetYamlTagRestriction
 
         Assert.Contains(typeName, exception.Message);
         Assert.Contains("Lin:", exception.Message);
+    }
+
+    /// <summary>
+    /// Reading the header of an asset whose tag names a refused type warns with the asset path, so an asset that is
+    /// refused is told apart from one whose type is missing.
+    /// </summary>
+    [Fact]
+    public void HeaderReadWarningNamesTheAsset()
+    {
+        var loadingFile = WriteRefusedAsset(nameof(HeaderReadWarningNamesTheAsset));
+
+        var globalMessages = new List<ILogMessage>();
+        void Collect(ILogMessage message) => globalMessages.Add(message);
+        GlobalLogger.GlobalMessageLogged += Collect;
+        try
+        {
+            var context = new AssetMigrationContext(null, loadingFile.ToReference(), loadingFile.FilePath.FullPath, new LoggerResult());
+            AssetMigration.MigrateAssetIfNeeded(context, loadingFile);
+        }
+        finally
+        {
+            GlobalLogger.GlobalMessageLogged -= Collect;
+        }
+
+        Assert.Contains(globalMessages, message => message.Type == LogMessageType.Warning
+            && message.Text.Contains(loadingFile.FilePath.FullPath, StringComparison.Ordinal)
+            && message.Text.Contains("tag type policy refuses", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Migrating an asset whose tag names a refused type warns with the asset path on the migration log, so the asset
+    /// left unmigrated says why.
+    /// </summary>
+    [Fact]
+    public void MigrationWarningNamesTheAsset()
+    {
+        var loadingFile = WriteRefusedAsset(nameof(MigrationWarningNamesTheAsset));
+        var log = new LoggerResult();
+        var context = new AssetMigrationContext(null, loadingFile.ToReference(), loadingFile.FilePath.FullPath, log);
+
+        Assert.False(AssetMigration.MigrateAssetIfNeeded(context, loadingFile, "TestPackage"));
+
+        var warning = Assert.Single(log.Messages, message => message.Type == LogMessageType.Warning);
+        Assert.Contains(loadingFile.FilePath.FullPath, warning.Text, StringComparison.Ordinal);
+        Assert.Contains("tag type policy refuses", warning.Text, StringComparison.Ordinal);
+    }
+
+    // An asset file whose root tag names the probe type: it resolves, and the tag type policy refuses it
+    private PackageLoadingAssetFile WriteRefusedAsset(string name)
+    {
+        // The asset serializer resolves tags in this assembly: Module registers it before AssetYamlSerializer.Default
+        // takes its snapshot of the registered assemblies.
+        var directory = Path.Combine(DirectoryTestBase, nameof(TestAssetYamlTagRestriction));
+        Directory.CreateDirectory(directory);
+        var loadingFile = new PackageLoadingAssetFile(Path.Combine(directory, name + ".sdobj"), DirectoryTestBase);
+        File.WriteAllText(loadingFile.FilePath.FullPath, $"!{PlainTagTypeName()}\nId: 00000000-0000-0000-0000-000000000000\nSerializedVersion:\n  TestPackage: 0.0.1\n");
+        return loadingFile;
     }
 
     private static string PlainTagTypeName()
