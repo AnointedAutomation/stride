@@ -15,6 +15,26 @@ namespace Stride.Rendering.ProceduralModels
     /// <summary>
     /// Base class for primitive procedural model.
     /// </summary>
+    /// <remarks>
+    /// When a graphics device is available, the model created by <see cref="Generate(IServiceRegistry)"/> holds vertex and index buffers created on that device.
+    /// Those GPU buffers are owned by the caller: removing the entity that uses the model, or letting the model be garbage collected, does not release them.
+    /// Dispose them when the model is no longer used:
+    /// <code>
+    /// foreach (var mesh in model.Meshes)
+    /// {
+    ///     for (var i = 0; i &lt; mesh.Draw.VertexBuffers.Length; i++)
+    ///     {
+    ///         mesh.Draw.VertexBuffers[i].Buffer.Dispose();
+    ///     }
+    ///
+    ///     if (mesh.Draw.IndexBuffer != null)
+    ///     {
+    ///         mesh.Draw.IndexBuffer.Buffer.Dispose();
+    ///     }
+    /// }
+    /// </code>
+    /// Models loaded through the <see cref="Stride.Core.Serialization.Contents.ContentManager"/> are not affected.
+    /// </remarks>
     [DataContract]
     public abstract class PrimitiveProceduralModelBase : IProceduralModel
     {
@@ -75,6 +95,14 @@ namespace Stride.Rendering.ProceduralModels
         [DataMemberIgnore]
         public IEnumerable<KeyValuePair<string, MaterialInstance>> MaterialInstances { get { yield return new KeyValuePair<string, MaterialInstance>("Material", MaterialInstance); } }
 
+        /// <summary>
+        /// Generates a new model from this procedural model.
+        /// </summary>
+        /// <param name="services">The services registry, which provides the graphics device that the model's buffers are created on.</param>
+        /// <returns>The generated model. Its GPU buffers are owned by the caller.</returns>
+        /// <remarks>
+        /// When a graphics device is available, the vertex and index buffers of the returned model are GPU resources that the caller must dispose when the model is no longer used; see the remarks on <see cref="PrimitiveProceduralModelBase"/> for how to do it.
+        /// </remarks>
         public Model Generate(IServiceRegistry services)
         {
             var model = new Model();
@@ -84,6 +112,14 @@ namespace Stride.Rendering.ProceduralModels
             return model;
         }
 
+        /// <summary>
+        /// Generates the model into an existing <see cref="Model"/> instance.
+        /// </summary>
+        /// <param name="services">The services registry, which provides the graphics device that the model's buffers are created on.</param>
+        /// <param name="model">The model instance to fill with the generated meshes.</param>
+        /// <remarks>
+        /// When a graphics device is available, the vertex and index buffers added to <paramref name="model"/> are GPU resources that the caller must dispose when the model is no longer used; see the remarks on <see cref="PrimitiveProceduralModelBase"/> for how to do it.
+        /// </remarks>
         public void Generate(IServiceRegistry services, Model model)
         {
             ArgumentNullException.ThrowIfNull(model);

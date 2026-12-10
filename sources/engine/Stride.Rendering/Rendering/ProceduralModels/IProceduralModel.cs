@@ -17,6 +17,9 @@ namespace Stride.Rendering.ProceduralModels
         /// <summary>
         /// Creates a procedural model.
         /// </summary>
+        /// <remarks>
+        /// When a graphics device is available, the vertex and index buffers of the generated model are GPU resources owned by the caller, which must dispose them when the model is no longer used; see <see cref="PrimitiveProceduralModelBase"/> for how to do it.
+        /// </remarks>
         /// <param name="services">The services registry.</param>
         /// <param name="model">A model instance to fill with procedural content.</param>
         void Generate(IServiceRegistry services, Model model);
