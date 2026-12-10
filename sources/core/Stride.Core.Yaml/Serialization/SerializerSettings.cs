@@ -213,7 +213,7 @@ namespace Stride.Core.Yaml.Serialization
         }
 
         /// <summary>
-        /// Gets or sets a value indicating whether a tag may only resolve to a type Stride serializes on purpose. Default is false.
+        /// Gets or sets a value indicating whether a tag may only resolve to a type Stride serializes on purpose (false by default).
         /// </summary>
         public bool RestrictTagTypes
         {
