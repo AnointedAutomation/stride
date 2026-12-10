@@ -30,11 +30,6 @@ public class AssetFromFileTemplateGenerator : AssetFactoryTemplateGenerator, ISo
     /// </summary>
     protected static readonly PropertyKey<IEnumerable<UFile>?> SourceFilesPathKey = new("SourceFilesPathKey", typeof(AssetFromFileTemplateGenerator));
 
-    /// <summary>
-    /// Set once the source files were asked for, so that the preparation does not ask a second time.
-    /// </summary>
-    private static readonly PropertyKey<bool> SourceFilesAskedKey = new("SourceFilesAskedKey", typeof(AssetFromFileTemplateGenerator));
-
     /// <inheritdoc/>
     public override bool IsSupportingTemplate(TemplateDescription templateDescription)
     {
@@ -48,7 +43,6 @@ public class AssetFromFileTemplateGenerator : AssetFactoryTemplateGenerator, ISo
     public async Task<bool> PickSourceFilesAsync(AssetTemplateGeneratorParameters parameters)
     {
         ArgumentNullException.ThrowIfNull(parameters);
-        parameters.SetTag(SourceFilesAskedKey, true);
         var files = await BrowseForSourceFilesAsync((TemplateAssetDescription)parameters.Description, true);
         if (files is null)
             return false;
@@ -62,20 +56,7 @@ public class AssetFromFileTemplateGenerator : AssetFactoryTemplateGenerator, ISo
     {
         var description = (TemplateAssetDescription)parameters.Description;
         var assetType = description.GetAssetType();
-        IEnumerable<UFile>? files;
-        if (parameters.SourceFiles.Count > 0)
-        {
-            files = parameters.SourceFiles;
-        }
-        else if (parameters.TryGetTag(SourceFilesAskedKey) == true)
-        {
-            // The user was asked already, and picked none: offer to create the asset without a source instead of asking again.
-            files = null;
-        }
-        else
-        {
-            files = await BrowseForSourceFilesAsync(description, true);
-        }
+        var files = parameters.SourceFiles.Count > 0 ? parameters.SourceFiles : await BrowseForSourceFilesAsync(description, true);
         while (files is null)
         {
             var assetTypeName = TypeDescriptorFactory.Default.AttributeRegistry.GetAttribute<DisplayAttribute>(assetType)?.Name ?? assetType.Name;

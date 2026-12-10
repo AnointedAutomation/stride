@@ -12,6 +12,6 @@ public interface ISourceFilesTemplateGenerator
     /// <summary>
     /// Asks the user for the source files of the template and adds them to <paramref name="parameters"/>.
     /// </summary>
-    /// <returns><c>true</c> when the user picked files; <c>false</c> when they picked none.</returns>
+    /// <returns><c>true</c> when the user picked files; <c>false</c> when they cancelled the picker.</returns>
     Task<bool> PickSourceFilesAsync(AssetTemplateGeneratorParameters parameters);
 }
