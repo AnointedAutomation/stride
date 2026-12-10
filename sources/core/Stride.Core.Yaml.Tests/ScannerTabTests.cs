@@ -8,6 +8,10 @@ namespace Stride.Core.Yaml.Tests;
 
 public class ScannerTabTests
 {
+    /// <summary>
+    /// Proves that a TAB where YAML allows only spaces for indentation is reported as a TAB, with the advice to use
+    /// spaces, instead of the generic message about a character that cannot start a token.
+    /// </summary>
     [Fact]
     public void TabIndentation_ThrowsWithTabMessage()
     {
@@ -17,6 +21,9 @@ public class ScannerTabTests
         Assert.Contains("use spaces", exception.Message);
     }
 
+    /// <summary>
+    /// Proves that another character that cannot start a token keeps the generic message and is not reported as a TAB.
+    /// </summary>
     [Fact]
     public void OtherInvalidCharacter_KeepsGenericMessage()
     {
@@ -26,6 +33,9 @@ public class ScannerTabTests
         Assert.DoesNotContain("TAB", exception.Message);
     }
 
+    /// <summary>
+    /// Proves that a TAB inside a flow collection, where YAML allows it, still scans without an error.
+    /// </summary>
     [Fact]
     public void TabInsideFlowContext_StillParses()
     {
