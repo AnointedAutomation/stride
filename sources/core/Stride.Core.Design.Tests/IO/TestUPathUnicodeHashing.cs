@@ -12,6 +12,9 @@ namespace Stride.Core.Design.Tests.IO;
 /// </summary>
 public class TestUPathUnicodeHashing
 {
+    /// <summary>
+    /// Proves that two files whose paths differ only in a case-folded character compare equal and hash equally.
+    /// </summary>
     [Theory]
     [InlineData("Assets/σ.png", "Assets/ς.png")]
     [InlineData("Assets/\U00010400.png", "Assets/\U00010428.png")]
@@ -25,6 +28,9 @@ public class TestUPathUnicodeHashing
         Assert.Equal(a.GetHashCode(), b.GetHashCode());
     }
 
+    /// <summary>
+    /// Proves that two directories whose paths differ only in a case-folded character compare equal and hash equally.
+    /// </summary>
     [Theory]
     [InlineData("Assets/σ", "Assets/ς")]
     [InlineData("Assets/\U00010400", "Assets/\U00010428")]
@@ -38,6 +44,9 @@ public class TestUPathUnicodeHashing
         Assert.Equal(a.GetHashCode(), b.GetHashCode());
     }
 
+    /// <summary>
+    /// Proves that a dictionary keyed by a path finds an equal path spelled with a different case-folded character.
+    /// </summary>
     [Fact]
     public void Dictionary_FindsEqualUnicodeKey()
     {
@@ -46,6 +55,9 @@ public class TestUPathUnicodeHashing
         Assert.True(dictionary.ContainsKey(new UFile("Assets/ς.png")));
     }
 
+    /// <summary>
+    /// Proves that a set of equal Unicode paths keeps only one entry.
+    /// </summary>
     [Fact]
     public void HashSet_DeduplicatesEqualUnicodePaths()
     {
@@ -54,6 +66,9 @@ public class TestUPathUnicodeHashing
         Assert.Single(paths);
     }
 
+    /// <summary>
+    /// Proves that a settings lookup by a differently spelled but equal name returns the existing key.
+    /// </summary>
     [Fact]
     public void SettingsContainer_GetSettingsKey_FindsEqualUnicodeName()
     {
