@@ -1,8 +1,10 @@
 // Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
+using Stride.Core.Assets.Editor.ViewModels;
 using Stride.Core.Assets.Templates;
 using Stride.Core.IO;
+using Stride.Core.Presentation.Services;
 
 namespace Stride.Core.Assets.Editor.Tests.Helpers;
 
@@ -11,7 +13,7 @@ namespace Stride.Core.Assets.Editor.Tests.Helpers;
 /// once for the test process. The generator creates a <see cref="TestEditorAsset"/> (or a <see cref="TestOtherEditorAsset"/>)
 /// named after the template, or one per source file.
 /// </summary>
-public sealed class TestAssetTemplates : TemplateGeneratorBase<AssetTemplateGeneratorParameters>
+public sealed class TestAssetTemplates : TemplateGeneratorBase<AssetTemplateGeneratorParameters>, ISourceFilesTemplateGenerator
 {
     private static readonly Lazy<TestAssetTemplates> LazyInstance = new(Register);
 
@@ -38,6 +40,25 @@ public sealed class TestAssetTemplates : TemplateGeneratorBase<AssetTemplateGene
     /// Makes the next run stop in its preparation, as a cancelled prompt does.
     /// </summary>
     public bool CancelNextRun { get; set; }
+
+    /// <summary>
+    /// The number of times an editor asked this generator for source files.
+    /// </summary>
+    public int PickCount { get; private set; }
+
+    /// <inheritdoc/>
+    public async Task<bool> PickSourceFilesAsync(AssetTemplateGeneratorParameters parameters)
+    {
+        PickCount++;
+        var extensions = ((TemplateAssetDescription)parameters.Description).GetSupportedExtensions();
+        List<FilePickerFilter> filters = [new(extensions.Description) { Patterns = extensions.SingleExtensions.ToList() }];
+        var files = await SessionViewModel.Instance.ServiceProvider.Get<IDialogService>().OpenMultipleFilesPickerAsync(null, filters);
+        if (files.Count == 0)
+            return false;
+
+        parameters.SourceFiles.AddRange(files);
+        return true;
+    }
 
     /// <inheritdoc/>
     public override bool IsSupportingTemplate(TemplateDescription templateDescription)

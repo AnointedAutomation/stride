@@ -23,12 +23,17 @@ namespace Stride.Assets.Editor.Templates;
 /// is one, with the file as the source otherwise. Without files, the user is asked for some, or to create the asset without a
 /// source.
 /// </summary>
-public class AssetFromFileTemplateGenerator : AssetFactoryTemplateGenerator
+public class AssetFromFileTemplateGenerator : AssetFactoryTemplateGenerator, ISourceFilesTemplateGenerator
 {
     /// <summary>
     /// The source files picked for the assets (see <see cref="PrepareAssetCreation"/>); none when the asset is created without one.
     /// </summary>
     protected static readonly PropertyKey<IEnumerable<UFile>?> SourceFilesPathKey = new("SourceFilesPathKey", typeof(AssetFromFileTemplateGenerator));
+
+    /// <summary>
+    /// Set once the source files were asked for, so that the preparation does not ask a second time.
+    /// </summary>
+    private static readonly PropertyKey<bool> SourceFilesAskedKey = new("SourceFilesAskedKey", typeof(AssetFromFileTemplateGenerator));
 
     /// <inheritdoc/>
     public override bool IsSupportingTemplate(TemplateDescription templateDescription)
@@ -40,11 +45,37 @@ public class AssetFromFileTemplateGenerator : AssetFactoryTemplateGenerator
     }
 
     /// <inheritdoc/>
+    public async Task<bool> PickSourceFilesAsync(AssetTemplateGeneratorParameters parameters)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        parameters.SetTag(SourceFilesAskedKey, true);
+        var files = await BrowseForSourceFilesAsync((TemplateAssetDescription)parameters.Description, true);
+        if (files is null)
+            return false;
+
+        parameters.SourceFiles.AddRange(files);
+        return true;
+    }
+
+    /// <inheritdoc/>
     protected override async Task<bool> PrepareAssetCreation(AssetTemplateGeneratorParameters parameters)
     {
         var description = (TemplateAssetDescription)parameters.Description;
         var assetType = description.GetAssetType();
-        var files = parameters.SourceFiles.Count > 0 ? parameters.SourceFiles : await BrowseForSourceFilesAsync(description, true);
+        IEnumerable<UFile>? files;
+        if (parameters.SourceFiles.Count > 0)
+        {
+            files = parameters.SourceFiles;
+        }
+        else if (parameters.TryGetTag(SourceFilesAskedKey) == true)
+        {
+            // The user was asked already, and picked none: offer to create the asset without a source instead of asking again.
+            files = null;
+        }
+        else
+        {
+            files = await BrowseForSourceFilesAsync(description, true);
+        }
         while (files is null)
         {
             var assetTypeName = TypeDescriptorFactory.Default.AttributeRegistry.GetAttribute<DisplayAttribute>(assetType)?.Name ?? assetType.Name;

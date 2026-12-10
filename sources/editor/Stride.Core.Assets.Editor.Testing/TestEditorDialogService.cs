@@ -139,6 +139,12 @@ public sealed class TestEditorDialogService : IEditorDialogService, IProgressWin
     public Func<UDirectory?, IReadOnlyList<UFile>> PickFiles { get; set; } = _ => [];
 
     /// <summary>
+    /// The filters of the file pickers opened so far (<see cref="OpenFilePickerAsync"/>, <see cref="OpenMultipleFilesPickerAsync"/>),
+    /// or <c>null</c> for a picker without filters.
+    /// </summary>
+    public List<IReadOnlyList<FilePickerFilter>?> FilePickerFilters { get; } = [];
+
+    /// <summary>
     /// Picks the folder of the next folder pickers, from their initial folder; <c>null</c> cancels them.
     /// </summary>
     public Func<UDirectory?, UDirectory?> PickFolder { get; set; } = _ => null;
@@ -249,10 +255,18 @@ public sealed class TestEditorDialogService : IEditorDialogService, IProgressWin
     }
 
     /// <inheritdoc/>
-    public Task<UFile?> OpenFilePickerAsync(UDirectory? initialPath = null, IReadOnlyList<FilePickerFilter>? filters = null) => Task.FromResult(PickFile(initialPath));
+    public Task<UFile?> OpenFilePickerAsync(UDirectory? initialPath = null, IReadOnlyList<FilePickerFilter>? filters = null)
+    {
+        FilePickerFilters.Add(filters);
+        return Task.FromResult(PickFile(initialPath));
+    }
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<UFile>> OpenMultipleFilesPickerAsync(UDirectory? initialPath = null, IReadOnlyList<FilePickerFilter>? filters = null) => Task.FromResult(PickFiles(initialPath));
+    public Task<IReadOnlyList<UFile>> OpenMultipleFilesPickerAsync(UDirectory? initialPath = null, IReadOnlyList<FilePickerFilter>? filters = null)
+    {
+        FilePickerFilters.Add(filters);
+        return Task.FromResult(PickFiles(initialPath));
+    }
 
     /// <inheritdoc/>
     public Task<UDirectory?> OpenFolderPickerAsync(UDirectory? initialPath = null) => Task.FromResult(PickFolder(initialPath));

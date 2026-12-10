@@ -348,9 +348,11 @@ public sealed class AddAssetTests
         fixture.Dialogs.PickFiles = _ => [wood];
         fixture.Dialogs.PickButton = _ => 1;
         fixture.Dialogs.Answer = MessageBoxResult.Yes;
+        var picks = Generator.PickCount;
 
         var created = await RunAsync(fixture, FindTemplate(fixture, TestTemplatePackage.OtherImportId), null);
 
+        Assert.Equal(picks + 1, Generator.PickCount);
         Assert.Equal(2, fixture.Dialogs.Messages.Count);
         Assert.Contains("do you want to copy it", fixture.Dialogs.Messages[0]);
         Assert.Contains("default location", fixture.Dialogs.Messages[1]);
@@ -384,7 +386,8 @@ public sealed class AddAssetTests
     }
 
     /// <summary>
-    /// Proves that cancelling the file picker of a template run from the Add asset menu creates no asset and asks nothing else.
+    /// Proves that cancelling the file picker of a template run from the Add asset menu asks the generator for source files once,
+    /// creates no asset and asks nothing else.
     /// </summary>
     [Fact]
     public async Task RunningAFileTemplateFromTheMenuCreatesNothingWhenThePickerIsCancelled()
@@ -393,9 +396,11 @@ public sealed class AddAssetTests
         fixture.OnUiThread(() => fixture.Assets.SelectedLocations.Add(fixture.Package));
         // No file picked, as a cancelled picker answers
         fixture.Dialogs.PickFiles = _ => [];
+        var picks = Generator.PickCount;
 
         var created = await RunAsync(fixture, FindTemplate(fixture, TestTemplatePackage.OtherImportId), null);
 
+        Assert.Equal(picks + 1, Generator.PickCount);
         Assert.Empty(created);
         Assert.Empty(fixture.Session.AllAssets);
         Assert.Empty(fixture.Dialogs.Messages);

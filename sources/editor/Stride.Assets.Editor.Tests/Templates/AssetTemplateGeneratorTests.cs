@@ -14,6 +14,7 @@ using Stride.Assets.Textures;
 using Stride.Core;
 using Stride.Core.Assets;
 using Stride.Core.Assets.Editor.Components.TemplateDescriptions;
+using Stride.Core.Assets.IO;
 using Stride.Core.Assets.Editor.Tests.Helpers;
 using Stride.Core.Assets.Templates;
 using Stride.Core.Diagnostics;
@@ -40,6 +41,7 @@ public sealed class AssetTemplateGeneratorTests
     private static readonly Guid TextureId = new("BB8BC7E6-D1D9-4B8D-BD2C-A0FA07ED290D");
     private static readonly Guid SpriteSheetId = new("3778061A-5621-46F0-9091-B7C7E725237D");
     private static readonly Guid ModelId = new("3B778954-54C4-4FF3-97EF-4CD7AEA0B97D");
+    private static readonly Guid PickFilterId = new("A5B4C3D2-E1F0-4A9B-8C7D-6E5F4A3B2C1D");
 
     /// <summary>
     /// A 1x1 PNG image.
@@ -208,9 +210,72 @@ public sealed class AssetTemplateGeneratorTests
 
         var texture = Assert.Single(await RunAsync(fixture, TextureId));
 
+        // The generator's picker asked once; the cancelled pick leads to the offer, not to a second picker
+        Assert.Single(dialogs.FilePickerFilters);
         Assert.Contains("without a source file", Assert.Single(dialogs.Messages));
         Assert.Equal(AssetsSessionFixture.Url("ColorTexture"), texture.Url);
         Assert.True(string.IsNullOrEmpty(Assert.IsType<TextureAsset>(texture.Asset).Source?.ToString()));
+    }
+
+    /// <summary>
+    /// Proves that cancelling the source picker of a template run from the Add asset menu asks for files once, then cancels the
+    /// creation with the template's own offer instead of opening its picker again.
+    /// </summary>
+    [Fact]
+    public async Task CancellingTheSourcePickerOfTheAddAssetMenuAsksForFilesOnce()
+    {
+        await using var fixture = await OpenAsync();
+        var dialogs = Dialogs(fixture);
+        // The picker picks nothing, then "Cancel" answers the offer to create the texture without a source
+        dialogs.PickButton = _ => 3;
+
+        Assert.Empty(await RunAsync(fixture, TextureId));
+
+        Assert.Single(dialogs.FilePickerFilters);
+        Assert.Empty(fixture.Session.AllAssets);
+    }
+
+    /// <summary>
+    /// Proves that a file template run from the Add asset menu picks its files with the picker of its generator, the overridden
+    /// filter included, and not with the extensions of its asset type.
+    /// </summary>
+    [Fact]
+    public async Task ATemplateRunFromTheAddAssetMenuPicksItsFilesWithTheGeneratorFilter()
+    {
+        await using var fixture = await OpenAsync();
+        using var files = new TemporaryFiles();
+        var walk = files.Write("Walk.png", Png);
+        var dialogs = Dialogs(fixture);
+        // The file stays where it is
+        dialogs.PickFiles = _ => [walk];
+        dialogs.PickButton = _ => 2;
+
+        var texture = Assert.Single(await RunAsync(fixture, PickFilterId));
+
+        var filters = Assert.Single(dialogs.FilePickerFilters)!;
+        Assert.Contains(filters, filter => filter.Patterns?.Contains(PickFilterTemplateGenerator.FilterExtension) == true);
+        Assert.Equal(walk, Assert.IsType<TextureAsset>(texture.Asset).Source);
+    }
+
+    /// <summary>
+    /// Proves that a sprite sheet template run from the Add asset menu asks for its images and makes one sprite per picked image.
+    /// </summary>
+    [Fact]
+    public async Task TheSpriteSheetTemplatePicksItsImagesFromTheAddAssetMenu()
+    {
+        await using var fixture = await OpenAsync();
+        using var files = new TemporaryFiles();
+        var walk = files.Write("Walk.png", Png);
+        var dialogs = Dialogs(fixture);
+        // The image stays where it is
+        dialogs.PickFiles = _ => [walk];
+        dialogs.PickButton = _ => 2;
+
+        var sheet = Assert.Single(await RunAsync(fixture, SpriteSheetId));
+
+        Assert.Single(dialogs.FilePickerFilters);
+        var asset = Assert.IsType<SpriteSheetAsset>(sheet.Asset);
+        Assert.Equal([walk], asset.Sprites.Select(x => x.Source));
     }
 
     [Fact]
@@ -348,7 +413,9 @@ public sealed class AssetTemplateGeneratorTests
         package.Templates.Add(Describe(new TemplateAssetDescription { Id = ScriptId, Name = "Sync script", AssetTypeName = nameof(ScriptSourceFileAsset), DefaultOutputName = "Script", Group = "Script" }, directory, "TestSyncScript"));
         package.Templates.Add(Describe(new TemplateAssetFactoryDescription { Id = CompositorId, Name = "Graphics compositor", AssetTypeName = nameof(GraphicsCompositorAsset), DefaultOutputName = "GraphicsCompositor", Group = "Miscellaneous", DerivedFrom = AssetsSessionFixture.Url("Base") }, directory));
         package.Templates.Add(Describe(new TemplateAssetFactoryDescription { Id = TextureId, Name = "Color", AssetTypeName = nameof(TextureAsset), DefaultOutputName = "ColorTexture", Group = "Texture", FactoryTypeName = nameof(ColorTextureFactory), ImportSource = true }, directory));
+        TemplateManager.Register(new PickFilterTemplateGenerator());
         package.Templates.Add(Describe(new TemplateAssetFactoryDescription { Id = SpriteSheetId, Name = "2D sprites", AssetTypeName = nameof(SpriteSheetAsset), DefaultOutputName = "SpriteSheet", Group = "Sprite", FactoryTypeName = nameof(SpriteSheetSprite2DFactory), ImportSource = true }, directory));
+        package.Templates.Add(Describe(new TemplateAssetFactoryDescription { Id = PickFilterId, Name = "Filtered texture", AssetTypeName = nameof(TextureAsset), DefaultOutputName = "FilteredTexture", Group = "Texture", FactoryTypeName = nameof(ColorTextureFactory), ImportSource = true }, directory));
         package.Templates.Add(Describe(new TemplateAssetFactoryDescription { Id = ModelId, Name = "3D model", AssetTypeName = nameof(ModelAsset), DefaultOutputName = "Model", Group = "Model", ImportSource = true }, directory));
         TemplateManager.RegisterPackage(package);
         return package;
@@ -360,6 +427,21 @@ public sealed class AssetTemplateGeneratorTests
         description.Description = description.Name + " for the tests";
         description.FullPath = new UFile(Path.Combine(directory, (fileName ?? description.Name.Replace(" ", "")) + TemplateDescription.FileExtension));
         return description;
+    }
+
+    /// <summary>
+    /// A generator of a template of the test package that picks its files with a filter of its own, which offers none of the
+    /// extensions of its asset type's importers.
+    /// </summary>
+    private sealed class PickFilterTemplateGenerator : AssetFromFileTemplateGenerator
+    {
+        public const string FilterExtension = ".sdtestfilter";
+
+        public override bool IsSupportingTemplate(TemplateDescription templateDescription) => templateDescription.Id == PickFilterId;
+
+        /// <inheritdoc/>
+        protected override Task<IEnumerable<UFile>?> BrowseForSourceFilesAsync(TemplateAssetDescription description, bool allowMultiSelection)
+            => BrowseForSourceFilesAsync(new FileExtensionCollection("Test source files", FilterExtension), allowMultiSelection);
     }
 
     private sealed class FakeScriptNamePrompt : IScriptNamePrompt
