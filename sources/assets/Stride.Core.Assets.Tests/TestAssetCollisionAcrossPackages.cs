@@ -68,11 +68,17 @@ public class TestAssetCollisionAcrossPackages : TestBase
         Assert.Equal(AssetMessageCode.AssetUrlCollisionAcrossPackages, message.MessageCode);
         Assert.NotNull(message.AssetReference);
         Assert.Equal(setup.WindowsItem.Id, message.AssetReference.Id);
-        Assert.Contains(setup.WindowsItem.FullPath.ToString(), message.Text);
-        Assert.Contains(setup.WindowsPackage.FullPath.ToString(), message.Text);
         Assert.Contains("[Capsule]", message.Text);
-        Assert.Contains(setup.GameItem.FullPath.ToString(), message.Text);
-        Assert.Contains(setup.GamePackage.FullPath.ToString(), message.Text);
+        var windowsFileIndex = message.Text.IndexOf(setup.WindowsItem.FullPath.ToString(), StringComparison.Ordinal);
+        var windowsPackageIndex = message.Text.IndexOf(setup.WindowsPackage.FullPath.ToString(), StringComparison.Ordinal);
+        var gameFileIndex = message.Text.IndexOf(setup.GameItem.FullPath.ToString(), StringComparison.Ordinal);
+        var gamePackageIndex = message.Text.IndexOf(setup.GamePackage.FullPath.ToString(), StringComparison.Ordinal);
+        Assert.True(windowsFileIndex >= 0, $"The message does not name {setup.WindowsItem.FullPath}: {message.Text}");
+        Assert.True(windowsPackageIndex >= 0, $"The message does not name {setup.WindowsPackage.FullPath}: {message.Text}");
+        Assert.True(gameFileIndex >= 0, $"The message does not name {setup.GameItem.FullPath}: {message.Text}");
+        Assert.True(gamePackageIndex >= 0, $"The message does not name {setup.GamePackage.FullPath}: {message.Text}");
+        Assert.True(windowsFileIndex < gameFileIndex, $"The message names the existing file before the new one: {message.Text}");
+        Assert.True(windowsPackageIndex < gamePackageIndex, $"The message names the existing package before the new one: {message.Text}");
     }
 
     /// <summary>
