@@ -9,6 +9,12 @@ using Stride.Core.Serialization.Contents;
 
 namespace Stride.Physics
 {
+    /// <summary>
+    /// Describes a <see cref="HeightfieldColliderShape"/> in an asset.
+    /// </summary>
+    /// <remarks>
+    /// Thin or fast bodies can pass through the heightfield it creates; see <see cref="HeightfieldColliderShape"/> for the limitation and what to try.
+    /// </remarks>
     [ContentSerializer(typeof(DataContentSerializer<HeightfieldColliderShapeDesc>))]
     [DataContract("HeightfieldColliderShapeDesc")]
     [Display(300, "Heightfield")]

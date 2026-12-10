@@ -292,6 +292,12 @@ namespace Stride.Engine
 
         private float ccdMotionThreshold;
 
+        /// <summary>
+        /// Gets or sets the movement in a simulation step above which continuous collision detection is used.
+        /// </summary>
+        /// <remarks>
+        /// Continuous collision detection reduces, but does not remove, tunnelling of thin or fast bodies through a <see cref="HeightfieldColliderShape"/>.
+        /// </remarks>
         [DataMember(67)]
         public float CcdMotionThreshold
         {
@@ -312,6 +318,12 @@ namespace Stride.Engine
 
         private float ccdSweptSphereRadius;
 
+        /// <summary>
+        /// Gets or sets the radius of the sphere that continuous collision detection sweeps along the movement.
+        /// </summary>
+        /// <remarks>
+        /// Continuous collision detection reduces, but does not remove, tunnelling of thin or fast bodies through a <see cref="HeightfieldColliderShape"/>.
+        /// </remarks>
         [DataMember(68)]
         public float CcdSweptSphereRadius
         {
