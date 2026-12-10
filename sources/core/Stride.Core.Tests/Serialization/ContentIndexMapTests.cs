@@ -17,6 +17,9 @@ public class ContentIndexMapTests
         return "index-" + Guid.NewGuid().ToString("N");
     }
 
+    /// <summary>
+    /// Proves that an asset URL round-trips through the index file, including URLs that start with '#'.
+    /// </summary>
     [Theory]
     [InlineData("#MainScene")]
     [InlineData("#Scene/MainScene")]
@@ -40,6 +43,9 @@ public class ContentIndexMapTests
         Assert.Equal(objectId, id);
     }
 
+    /// <summary>
+    /// Proves that an empty line in the index file is skipped instead of failing the load.
+    /// </summary>
     [Fact]
     public void EmptyLinesAreIgnored()
     {
