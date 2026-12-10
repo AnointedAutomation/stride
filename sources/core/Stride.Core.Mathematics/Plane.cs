@@ -189,6 +189,12 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
     /// <summary>
     /// Changes the coefficients of the normal vector of the plane to make it of unit length.
     /// </summary>
+    /// <remarks>
+    /// This method changes the plane in place. Called on a property, an indexer result, a <c>readonly</c> field or an <see langword="in"/> parameter,
+    /// it changes a copy and the original plane is left unchanged; use <see cref="Normalize(Plane)"/> in those cases.
+    /// A zero-length normal is not checked: the division by its length makes the normal components NaN, and <c>D</c> NaN or infinite.
+    /// </remarks>
+    /// <seealso cref="Normalize(Plane)"/>
     public void Normalize()
     {
         float magnitude = 1.0f / MathF.Sqrt((Normal.X * Normal.X) + (Normal.Y * Normal.Y) + (Normal.Z * Normal.Z));
@@ -433,6 +439,10 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
     /// <param name="normalZ">The Z component of the normal.</param>
     /// <param name="planeD">The distance of the plane along its normal from the origin.</param>
     /// <param name="result">When the method completes, contains the normalized plane.</param>
+    /// <remarks>
+    /// The input values are not modified.
+    /// A zero-length normal is not checked: the division by its length makes the normal components NaN, and <c>D</c> NaN or infinite.
+    /// </remarks>
     public static void Normalize(float normalX, float normalY, float normalZ, float planeD, out Plane result)
     {
         float magnitude = 1.0f / MathF.Sqrt((normalX * normalX) + (normalY * normalY) + (normalZ * normalZ));
@@ -448,6 +458,10 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
     /// </summary>
     /// <param name="plane">The source plane.</param>
     /// <param name="result">When the method completes, contains the normalized plane.</param>
+    /// <remarks>
+    /// The input plane is not modified.
+    /// A zero-length normal is not checked: the division by its length makes the normal components NaN, and <c>D</c> NaN or infinite.
+    /// </remarks>
     public static void Normalize(ref readonly Plane plane, out Plane result)
     {
         float magnitude = 1.0f / MathF.Sqrt((plane.Normal.X * plane.Normal.X) + (plane.Normal.Y * plane.Normal.Y) + (plane.Normal.Z * plane.Normal.Z));
@@ -463,6 +477,10 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
     /// </summary>
     /// <param name="plane">The source plane.</param>
     /// <returns>The normalized plane.</returns>
+    /// <remarks>
+    /// The input plane is not modified.
+    /// A zero-length normal is not checked: the division by its length makes the normal components NaN, and <c>D</c> NaN or infinite.
+    /// </remarks>
     public static Plane Normalize(Plane plane)
     {
         float magnitude = 1.0f / MathF.Sqrt((plane.Normal.X * plane.Normal.X) + (plane.Normal.Y * plane.Normal.Y) + (plane.Normal.Z * plane.Normal.Z));

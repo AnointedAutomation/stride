@@ -323,6 +323,12 @@ public struct Quaternion : IEquatable<Quaternion>, ISpanFormattable
     /// <summary>
     /// Converts the quaternion into a unit quaternion.
     /// </summary>
+    /// <remarks>
+    /// This method changes the quaternion in place. Called on a property, an indexer result, a <c>readonly</c> field or an <see langword="in"/> parameter,
+    /// it changes a copy and the original quaternion is left unchanged; use <see cref="Normalize(Quaternion)"/> in those cases.
+    /// A quaternion whose length is not greater than <see cref="MathUtil.ZeroTolerance"/> is left unchanged.
+    /// </remarks>
+    /// <seealso cref="Normalize(Quaternion)"/>
     public void Normalize()
     {
         float length = Length();
@@ -754,6 +760,7 @@ public struct Quaternion : IEquatable<Quaternion>, ISpanFormattable
     /// </summary>
     /// <param name="value">The quaternion to normalize.</param>
     /// <param name="result">When the method completes, contains the normalized quaternion.</param>
+    /// <remarks>The input quaternion is not modified.</remarks>
     public static void Normalize(ref readonly Quaternion value, out Quaternion result)
     {
         Quaternion temp = value;
@@ -766,6 +773,7 @@ public struct Quaternion : IEquatable<Quaternion>, ISpanFormattable
     /// </summary>
     /// <param name="value">The quaternion to normalize.</param>
     /// <returns>The normalized quaternion.</returns>
+    /// <remarks>The input quaternion is not modified.</remarks>
     public static Quaternion Normalize(Quaternion value)
     {
         value.Normalize();
