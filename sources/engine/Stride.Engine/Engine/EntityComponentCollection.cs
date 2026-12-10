@@ -162,6 +162,9 @@ namespace Stride.Engine
 
         protected override void InsertItem(int index, EntityComponent item)
         {
+            // Before ValidateItem: a change refused for its thread must leave the component and the entity untouched
+            CheckOwnerThread();
+
             ValidateItem(index, item, false);
 
             base.InsertItem(index, item);
@@ -172,6 +175,8 @@ namespace Stride.Engine
 
         protected override void RemoveItem(int index)
         {
+            CheckOwnerThread();
+
             var item = this[index];
             if (item is TransformComponent)
             {
@@ -187,6 +192,8 @@ namespace Stride.Engine
 
         protected override void SetItem(int index, EntityComponent item)
         {
+            CheckOwnerThread();
+
             var oldItem = ValidateItem(index, item, true);
 
             if (item != oldItem)
@@ -199,6 +206,12 @@ namespace Stride.Engine
 
             // Notify the entity about this component being updated
             entity?.OnComponentChanged(index, oldItem, item);
+        }
+
+        private void CheckOwnerThread()
+        {
+            if (entity != null)
+                entity.EntityManager?.CheckOwnerThread(entity);
         }
 
         private EntityComponent ValidateItem(int index, EntityComponent item, bool isReplacing)
