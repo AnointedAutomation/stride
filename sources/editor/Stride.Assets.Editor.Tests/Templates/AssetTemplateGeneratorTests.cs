@@ -208,9 +208,9 @@ public sealed class AssetTemplateGeneratorTests
         // "Create" (the first button) when asked about the missing source
         dialogs.PickButton = _ => 1;
 
-        var texture = Assert.Single(await RunAsync(fixture, TextureId));
+        // Like an import that gives no file: the generator asks for one itself, and offers to create the asset without a source
+        var texture = Assert.Single(await RunAsync(fixture, TextureId, []));
 
-        // The generator's picker asked once; the cancelled pick leads to the offer, not to a second picker
         Assert.Single(dialogs.FilePickerFilters);
         Assert.Contains("without a source file", Assert.Single(dialogs.Messages));
         Assert.Equal(AssetsSessionFixture.Url("ColorTexture"), texture.Url);
@@ -218,21 +218,20 @@ public sealed class AssetTemplateGeneratorTests
     }
 
     /// <summary>
-    /// Proves that cancelling the source picker of a template run from the Add asset menu asks for files once, then cancels the
-    /// creation with the template's own offer instead of opening its picker again.
+    /// Proves that cancelling the source picker of a template run from the Add asset menu creates nothing, and asks nothing else.
     /// </summary>
     [Fact]
-    public async Task CancellingTheSourcePickerOfTheAddAssetMenuAsksForFilesOnce()
+    public async Task CancellingTheSourcePickerOfTheAddAssetMenuCreatesNothing()
     {
         await using var fixture = await OpenAsync();
         var dialogs = Dialogs(fixture);
-        // The picker picks nothing, then "Cancel" answers the offer to create the texture without a source
-        dialogs.PickButton = _ => 3;
 
         Assert.Empty(await RunAsync(fixture, TextureId));
 
         Assert.Single(dialogs.FilePickerFilters);
+        Assert.Empty(dialogs.Messages);
         Assert.Empty(fixture.Session.AllAssets);
+        Assert.False(fixture.Session.IsDirty);
     }
 
     /// <summary>

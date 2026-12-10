@@ -48,7 +48,6 @@ public class AssetFromFileTemplateGenerator : AssetFactoryTemplateGenerator, ISo
     public async Task<bool> PickSourceFilesAsync(AssetTemplateGeneratorParameters parameters)
     {
         ArgumentNullException.ThrowIfNull(parameters);
-        parameters.SetTag(SourceFilesAskedKey, true);
         var files = await BrowseForSourceFilesAsync((TemplateAssetDescription)parameters.Description, true);
         if (files is null)
             return false;

@@ -127,11 +127,11 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
 
         // The Add asset menu passes no files: the template that imports them asks for them here, through its generator's own
         // picker, before the copy prompt, so that a file picked outside the resource folders is offered to be copied as a dropped
-        // one is. The generator remembers that it was asked, so a cancelled pick leads to its usual creation without a source
-        // rather than to a second picker.
+        // one is. A cancelled pick creates nothing.
         if (files is null && templateDescription.ImportSource && generator is ISourceFilesTemplateGenerator sourceFilesGenerator)
         {
-            await sourceFilesGenerator.PickSourceFilesAsync(parameters);
+            if (!await sourceFilesGenerator.PickSourceFilesAsync(parameters))
+                return [];
         }
 
         try
@@ -460,6 +460,7 @@ public sealed partial class AssetCollectionViewModel : IAddChildViewModel
             }
             catch (Exception ex)
             {
+                logger.Error($"An error occurred while copying '{file.FullPath}' to '{finalPath}'.", ex);
                 var message = Tr._p("Message", "An error occurred while copying the asset to the resources folder: {0}").ToFormat(ex.Message);
                 await Dialogs.MessageBoxAsync(message, MessageBoxButton.OK, MessageBoxImage.Error);
                 return false;
