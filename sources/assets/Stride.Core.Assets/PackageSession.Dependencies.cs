@@ -522,6 +522,8 @@ partial class PackageSession
             // A project without a restore output (no SDK, or not restored yet) has no dependencies to read
             if (!string.IsNullOrEmpty(project.ProjectAssetsFile) && File.Exists(project.ProjectAssetsFile))
                 UpdateDependencies(project, true, true);
+            else
+                WarnMissingRestoreOutput(log, project);
 
             // 1. Load store package
             LoadDependencyPackages(log, project, loadParameters);
@@ -662,6 +664,8 @@ partial class PackageSession
             {
                 if (!string.IsNullOrEmpty(project.ProjectAssetsFile) && File.Exists(project.ProjectAssetsFile))
                     UpdateDependencies(project, false, true);
+                else
+                    WarnMissingRestoreOutput(log, project);
                 LoadDependencyPackages(log, project, loadParameters);
             }
             LoadCompanionPackages(GetRootDirectory(), log, LoadEditorPackages, EditorToolkit);
@@ -732,6 +736,18 @@ partial class PackageSession
         }
         projectLoadCache.Clear();
         processingProjects.Clear();
+    }
+
+    /// <summary>
+    /// Warns that the dependencies of <paramref name="project"/> are not read: it has no restore output, so it loads
+    /// without its packages until it is restored.
+    /// </summary>
+    private static void WarnMissingRestoreOutput(ILogger log, SolutionProject project)
+    {
+        var reason = string.IsNullOrEmpty(project.ProjectAssetsFile)
+            ? "its MSBuild evaluation declares no ProjectAssetsFile"
+            : $"'{project.ProjectAssetsFile}' does not exist";
+        log.Warning($"The package dependencies of project [{project.Name}] are not read ({reason}): restore the project to load them.");
     }
 
     /// <summary>
