@@ -16,7 +16,18 @@ namespace Stride.Assets.Models
     public class ThreeDAssetImporter : ModelAssetImporter
     {
         // Supported file extensions for this importer
-        internal const string FileExtensions = ".dae;.3ds;.gltf;.glb;.obj;.blend;.x;.md2;.md3;.dxf;.ply;.stl;.stp;.fbx;";
+        internal const string FileExtensions = ".dae;.3ds;.gltf;.glb;.obj;.x;.md2;.md3;.dxf;.ply;.stl;.stp;.fbx;";
+
+        private const string BlendFileExtension = ".blend";
+
+        /// <summary>
+        /// Throws for a Blender file: the bundled Assimp reads no file from Blender 2.8 or newer, so the import cannot work.
+        /// </summary>
+        private static void ThrowIfBlendFile(UFile localPath)
+        {
+            if (string.Equals(localPath.GetFileExtension(), BlendFileExtension, StringComparison.OrdinalIgnoreCase))
+                throw new NotSupportedException("Blender .blend files are not supported. Export the model from Blender as .fbx or .gltf/.glb and import that file.");
+        }
 
         private static readonly Guid Uid = new Guid("30243FC0-CEC7-4433-977E-95DCA29D846E");
 
@@ -29,6 +40,8 @@ namespace Stride.Assets.Models
         /// <inheritdoc/>
         public override EntityInfo GetEntityInfo(UFile localPath, Logger logger, AssetImporterParameters importParameters)
         {
+            ThrowIfBlendFile(localPath);
+
             var meshConverter = new Importer.ThreeD.MeshConverter(logger);
 
             if (!importParameters.InputParameters.TryGet(DeduplicateMaterialsKey, out var deduplicateMaterials))
@@ -77,6 +90,8 @@ namespace Stride.Assets.Models
 
         public override IEnumerable<AssetItem> Import(UFile localPath, AssetImporterParameters importParameters)
         {
+            ThrowIfBlendFile(localPath);
+
             var assetItems = base.Import(localPath, importParameters);
             // Need to remember the DeduplicateMaterials setting per ModelAsset since the importer may be rerun on this asset
             if (!importParameters.InputParameters.TryGet(DeduplicateMaterialsKey, out var deduplicateMaterials))
