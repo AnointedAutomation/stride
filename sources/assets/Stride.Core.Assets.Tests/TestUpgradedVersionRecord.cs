@@ -660,24 +660,24 @@ public class TestUpgradedVersionRecord : IDisposable
     public void AProjectFileThatCantBeWrittenIsReportedWithoutStep()
     {
         var game = WriteProject("Game", """<PackageReference Include="UpgradeRecord.SecondStepThrows" Version="1.0.0" />""");
-        File.SetAttributes(game, FileAttributes.ReadOnly);
-        try
-        {
-            LoadAndSave(game, out var report);
 
-            Assert.Equal(new Dictionary<string, UpgradeStepStatus>
-            {
-                ["UpgradeRecord.SecondStepThrows-2.0.0-P1"] = UpgradeStepStatus.NotRun,
-                ["UpgradeRecord.SecondStepThrows-2.0.0-P2"] = UpgradeStepStatus.NotRun,
-                ["UpgradeRecord.SecondStepThrows-2.0.0-P3"] = UpgradeStepStatus.NotRun,
-                ["Update the package references"] = UpgradeStepStatus.Failed,
-            }, StepStatuses(report, game, "UpgradeRecord.SecondStepThrows"));
-            Assert.NotNull(report.Find(new UFile(game), "UpgradeRecord.SecondStepThrows")!.Steps.Single(x => x.Id is null).Error);
-        }
-        finally
+        // A directory in place of the project file can't be saved by anyone, root included (a read-only file doesn't stop
+        // root). The load asks about the upgrade once the project is read, and saves its references before the steps.
+        LoadAndSave(game, out var report, parameters => parameters.PackageUpgradeRequested = (_, _) =>
         {
-            File.SetAttributes(game, FileAttributes.Normal);
-        }
+            File.Delete(game);
+            Directory.CreateDirectory(game);
+            return PackageUpgradeRequestedAnswer.Upgrade;
+        });
+
+        Assert.Equal(new Dictionary<string, UpgradeStepStatus>
+        {
+            ["UpgradeRecord.SecondStepThrows-2.0.0-P1"] = UpgradeStepStatus.NotRun,
+            ["UpgradeRecord.SecondStepThrows-2.0.0-P2"] = UpgradeStepStatus.NotRun,
+            ["UpgradeRecord.SecondStepThrows-2.0.0-P3"] = UpgradeStepStatus.NotRun,
+            ["Update the package references"] = UpgradeStepStatus.Failed,
+        }, StepStatuses(report, game, "UpgradeRecord.SecondStepThrows"));
+        Assert.NotNull(report.Find(new UFile(game), "UpgradeRecord.SecondStepThrows")!.Steps.Single(x => x.Id is null).Error);
     }
 
     [Theory]
