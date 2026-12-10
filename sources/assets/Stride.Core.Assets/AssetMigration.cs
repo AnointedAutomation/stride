@@ -20,6 +20,8 @@ public static class AssetMigration
     // The engine's format key: the one every asset was migrated for before plugins declared their own
     private const string EngineDependencyName = "Stride";
 
+    private static readonly Logger Log = GlobalLogger.GetLogger("Assets.Migration");
+
     /// <summary>
     /// Migrates the asset for each format key its type declares (<see cref="AssetFormatVersionAttribute"/>): the
     /// engine's first, then the others, such as a plugin's own. A key other than the engine's that the file records no
@@ -67,9 +69,10 @@ public static class AssetMigration
         {
             assetType = AssetYamlSerializer.Default.GetSerializerSettings().TagTypeRegistry.TypeFromTag(mappingStart.Tag, out _);
         }
-        catch (YamlException)
+        catch (YamlException ex)
         {
             // The tag names a type the tag type policy refuses: the asset loads as an unloadable one.
+            Log.Warning($"Asset [{loadAsset.FilePath}] has a tag naming a type the tag type policy refuses; the asset loads as an unloadable one", ex);
             return null;
         }
         if (assetType is null)
@@ -135,9 +138,10 @@ public static class AssetMigration
             {
                 assetType = tagTypeRegistry.TypeFromTag(mappingStart.Tag, out var typeAliased);
             }
-            catch (YamlException)
+            catch (YamlException ex)
             {
                 // The tag names a type the tag type policy refuses: nothing is migrated.
+                context.Log.Warning($"Asset [{assetFullPath}] has a tag naming a type the tag type policy refuses; it is not migrated", ex);
                 return false;
             }
 
