@@ -44,6 +44,10 @@ public sealed class ChunkHeader
 
     public static ChunkHeader Read(SerializationStream stream)
     {
+        var underlying = stream.UnderlyingStream;
+        if (underlying.Length - underlying.Position < sizeof(int))
+            return null; // Shorter than the magic: raw data, not a chunk
+
         int magic = stream.ReadInt32();
         if (magic != Magic)
         {
