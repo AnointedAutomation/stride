@@ -93,6 +93,47 @@ public class TestFixupObjectReferencesUnresolvablePath
         Assert.Null(memberPath);
     }
 
+    /// <summary>
+    /// Proves that a path whose member no longer exists is dropped with a warning instead of throwing, like a path through an item id that is gone.
+    /// </summary>
+    [Fact]
+    public void RunFixupPass_NonExistingMember_DoesNotThrowAndRemovesEntry()
+    {
+        var (root, objectReferences, _, _, _) = CreateFixture();
+        var logger = new LoggerResult();
+
+        var stalePath = new YamlAssetPath();
+        stalePath.PushMember(nameof(Root.Holders));
+        stalePath.PushItemId(IdentifierGenerator.Get(1));
+        stalePath.PushMember("Missing");
+        objectReferences.Set(stalePath, GuidGenerator.Get(3));
+
+        var exception = Record.Exception(() => FixupObjectReferences.RunFixupPass(root, objectReferences, true, false, logger));
+
+        Assert.Null(exception);
+        Assert.Contains(logger.Messages, x => x.Type == LogMessageType.Warning && x.Text.Contains(stalePath.ToString()));
+        Assert.DoesNotContain(objectReferences, reference => reference.Key.Match(stalePath));
+    }
+
+    /// <summary>
+    /// Proves that a path that tries to read a member of a null object does not resolve, while <see cref="YamlAssetPath.ToMemberPath"/> keeps throwing for it.
+    /// </summary>
+    [Fact]
+    public void TryToMemberPath_MemberOfNullObject_ReturnsFalse()
+    {
+        var (root, _, _, _, _) = CreateFixture();
+
+        var path = new YamlAssetPath();
+        path.PushMember(nameof(Root.Holders));
+        path.PushItemId(IdentifierGenerator.Get(1));
+        path.PushMember(nameof(Holder.Target));
+        path.PushMember(nameof(Identifiable.Id));
+
+        Assert.False(path.TryToMemberPath(root, out var memberPath));
+        Assert.Null(memberPath);
+        Assert.Throws<InvalidOperationException>(() => path.ToMemberPath(root));
+    }
+
     private static (Root Root, YamlAssetMetadata<Guid> ObjectReferences, YamlAssetPath ValidPath, YamlAssetPath BrokenPath, Identifiable Target) CreateFixture()
     {
         ShadowObject.Enable = true;
