@@ -9,6 +9,9 @@ using Stride.Core.Yaml.Serialization;
 
 namespace Stride.Core.Assets.Tests;
 
+/// <summary>
+/// The asset YAML serializers apply the tag type policy and report a refused tag against the member being read.
+/// </summary>
 public class TestAssetYamlTagRestriction
 {
     [DataContract("TagRestrictionHolder")]
@@ -23,6 +26,9 @@ public class TestAssetYamlTagRestriction
         public PropertyKey? Key { get; set; }
     }
 
+    /// <summary>
+    /// The asset serializer refuses a tag naming a type without [DataContract] and reports it on the member.
+    /// </summary>
     [Fact]
     public void AssetSerializerRejectsPlainType()
     {
@@ -42,6 +48,9 @@ public class TestAssetYamlTagRestriction
         Assert.Contains(log.Messages, message => message.Type == LogMessageType.Warning && message.Text.Contains(typeName, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// The PropertyKey serializer reports a refused owner class with the scalar position.
+    /// </summary>
     [Fact]
     public void PropertyKeySerializerReportsRefusedOwnerClass()
     {
