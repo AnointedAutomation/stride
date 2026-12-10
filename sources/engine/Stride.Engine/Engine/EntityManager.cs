@@ -25,7 +25,7 @@ namespace Stride.Engine
     /// </summary>
     public abstract class EntityManager : ComponentBase, Core.Collections.IReadOnlySet<Entity>
     {
-        // TODO: Make this class threadsafe (current locks aren't sufficients)
+        // Not thread safe by design: changes must happen on the owning thread, enforced by CheckOwnerThread.
         private static readonly ProfilingKey DrawKey = new ProfilingKey("EntityManager.Draw");
 
         public ExecutionMode ExecutionMode { get; protected set; } = ExecutionMode.Runtime;
@@ -47,6 +47,9 @@ namespace Stride.Engine
         private int addEntityLevel = 0;
 
         private readonly ProcessorManager flexibleProcessors;
+
+        // Thread that created this manager: the only one that may change its entities and their components.
+        private int ownerThreadId = Environment.CurrentManagedThreadId;
 
         /// <summary>
         /// Occurs when an entity is added.
@@ -93,6 +96,40 @@ namespace Stride.Engine
             currentDependentProcessors = new List<EntityProcessor>(10);
 
             flexibleProcessors = new ProcessorManager(registry);
+        }
+
+        /// <summary>
+        /// Makes the calling thread the thread that owns this manager.
+        /// </summary>
+        /// <remarks>
+        /// Only for a manager whose changes the caller serializes, so that one thread changes it at a time.
+        /// </remarks>
+        private protected void SetOwnerThreadToCurrentThread()
+        {
+            ownerThreadId = Environment.CurrentManagedThreadId;
+        }
+
+        /// <summary>
+        /// Throws when the calling thread is not the one that owns this manager.
+        /// </summary>
+        /// <param name="entity">The entity the caller is about to change.</param>
+        internal void CheckOwnerThread(Entity entity)
+        {
+            if (Environment.CurrentManagedThreadId != ownerThreadId)
+            {
+                throw new InvalidOperationException($"Entity '{entity.Name}' is part of a scene and can only be changed on the thread that owns the scene (thread {ownerThreadId}), but it was changed on thread {Environment.CurrentManagedThreadId}. Make the change on the owning thread.");
+            }
+        }
+
+        /// <summary>
+        /// Throws when the calling thread is not the one that owns this manager.
+        /// </summary>
+        private void CheckOwnerThread()
+        {
+            if (Environment.CurrentManagedThreadId != ownerThreadId)
+            {
+                throw new InvalidOperationException($"The scene can only be reset on the thread that owns it (thread {ownerThreadId}), but it was reset on thread {Environment.CurrentManagedThreadId}. Make the change on the owning thread.");
+            }
         }
 
         /// <summary>
@@ -176,6 +213,8 @@ namespace Stride.Engine
         /// </summary>
         protected internal virtual void Reset()
         {
+            CheckOwnerThread();
+
             var entitiesToRemove = entities.ToList();
             foreach (var entity in entitiesToRemove)
             {
@@ -231,6 +270,8 @@ namespace Stride.Engine
         /// <param name="entity">The entity to add.</param>
         internal void InternalAddEntity(Entity entity)
         {
+            CheckOwnerThread(entity);
+
             // Already added?
             if (entities.Contains(entity))
                 return;
@@ -284,6 +325,8 @@ namespace Stride.Engine
         /// <param name="removeParent">Indicate if entity should be removed from its parent</param>
         internal void InternalRemoveEntity(Entity entity, bool removeParent)
         {
+            CheckOwnerThread(entity);
+
             // Entity wasn't already added
             if (!entities.Contains(entity))
                 return;
@@ -503,6 +546,8 @@ namespace Stride.Engine
 
         internal void NotifyComponentChanged(Entity entity, int index, EntityComponent oldComponent, EntityComponent newComponent)
         {
+            CheckOwnerThread(entity);
+
             // No real update   
             if (oldComponent == newComponent)
                 return;
