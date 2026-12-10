@@ -74,7 +74,7 @@ public class TestMicroThreadLateContinuation
     }
 
     /// <summary>
-    /// Proves that a continuation posted to the context of a failed microthread is not lost and runs on the next scheduler run.
+    /// Proves that a continuation posted to the context of a failed microthread is not lost and runs on the next scheduler run in a new microthread.
     /// </summary>
     [Fact]
     public void Post_AfterFailure_RunsCallback()
@@ -92,10 +92,16 @@ public class TestMicroThreadLateContinuation
         Assert.NotNull(context);
 
         var ran = false;
-        context.Post(_ => ran = true, null);
+        MicroThread? runningDuringCallback = null;
+        context.Post(_ =>
+        {
+            runningDuringCallback = scheduler.RunningMicroThread;
+            ran = true;
+        }, null);
         Assert.False(ran);
         scheduler.Run();
         Assert.True(ran);
+        Assert.NotSame(microThread, runningDuringCallback);
     }
 
     /// <summary>
