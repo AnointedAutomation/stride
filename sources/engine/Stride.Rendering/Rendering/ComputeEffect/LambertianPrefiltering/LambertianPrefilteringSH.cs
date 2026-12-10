@@ -15,6 +15,8 @@ namespace Stride.Rendering.ComputeEffect.LambertianPrefiltering
     /// </summary>
     public class LambertianPrefilteringSH : DrawEffect
     {
+        private const int MaxGroupsPerDimension = 65535;
+
         private int harmonicalOrder;
 
         private readonly ComputeEffectShader firstPassEffect;
@@ -54,6 +56,27 @@ namespace Stride.Rendering.ComputeEffect.LambertianPrefiltering
             secondPassEffect = new ComputeEffectShader(context) { ShaderSourceName = "LambertianPrefilteringSHEffectPass2" };
 
             HarmonicOrder = 3;
+        }
+
+        /// <summary>
+        /// Splits a pass 2 group count across X and Y so that neither dimension goes over <see cref="MaxGroupsPerDimension"/>,
+        /// keeping the product of the two equal to the group count.
+        /// </summary>
+        internal static Int2 ComputePass2GroupCounts(int groupCount)
+        {
+            int groupCountX = 1;
+            int groupCountY = groupCount;
+            while (groupCountY > MaxGroupsPerDimension)
+            {
+                // An odd count cannot be halved without losing or duplicating a group.
+                if ((groupCountY & 1) != 0)
+                    throw new NotSupportedException($"Pass 2 group count {groupCount} cannot be split evenly under {MaxGroupsPerDimension} groups per dimension.");
+
+                groupCountX <<= 1;
+                groupCountY >>= 1;
+            }
+
+            return new Int2(groupCountX, groupCountY);
         }
 
         protected override void DrawCore(RenderDrawContext context)
@@ -100,13 +123,7 @@ namespace Stride.Rendering.ComputeEffect.LambertianPrefiltering
                 }
 
                 // determine the numbers of groups (limited to 65535 groups by dimensions)
-                var groupCountX = 1;
-                var groupCountY = sumsToPerfomRemaining;
-                while (groupCountX >= short.MaxValue)
-                {
-                    groupCountX <<= 1;
-                    groupCountY >>= 1;
-                }
+                Int2 groupCounts = ComputePass2GroupCounts(sumsToPerfomRemaining);
 
                 // create the output buffer if not existing yet
                 if (secondPassOutputBuffer == null)
@@ -114,7 +131,7 @@ namespace Stride.Rendering.ComputeEffect.LambertianPrefiltering
 
                 // draw pass 2
                 secondPassEffect.ThreadNumbers = new Int3(sumsCount, 1, 1);
-                secondPassEffect.ThreadGroupCounts = new Int3(groupCountX, groupCountY, coefficientsCount);
+                secondPassEffect.ThreadGroupCounts = new Int3(groupCounts.X, groupCounts.Y, coefficientsCount);
                 secondPassEffect.Parameters.Set(LambertianPrefilteringSHParameters.BlockSize, sumsCount);
                 secondPassEffect.Parameters.Set(SphericalHarmonicsParameters.HarmonicsOrder, harmonicalOrder);
                 secondPassEffect.Parameters.Set(LambertianPrefilteringSHPass2Keys.InputBuffer, secondPassInputBuffer);
