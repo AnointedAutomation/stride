@@ -51,7 +51,7 @@ public class VertexStreamPropertyGridTests
         var root = new PresenterTestContext().CreatePresenter(new ComputeVertexStreamColor());
         new InlineMemberNodeUpdater().FinalizeTree(root);
 
-        Assert.DoesNotContain(root.Children, x => x.Name == InlineData.InlinedProperty);
+        Assert.DoesNotContain(root.Children, x => string.Equals(x.Name, InlineData.InlinedProperty));
     }
 
     /// <summary>
