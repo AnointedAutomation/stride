@@ -441,7 +441,7 @@ namespace Stride.Engine
             if (DebugEntity == null) return;
 
             // The child of the debug entity carries the shape offset unless the updates add it for this component type
-            debugEntityHasShapeOffset = alwaysAddOffset || !(this is RigidbodyComponent || this is CharacterComponent);
+            debugEntityHasShapeOffset = alwaysAddOffset || ((this as RigidbodyComponent) == null && (this as CharacterComponent) == null);
 
             scene.Entities.Add(entity);
         }
@@ -587,7 +587,7 @@ namespace Stride.Engine
             if (DebugEntity != null)
             {
                 // The derived transform holds the shape offset, which the debug child already carries: remove it from the parent
-                var debugTransform = transform;
+                Matrix debugTransform = transform;
                 if (debugEntityHasShapeOffset && (ColliderShape.LocalOffset != Vector3.Zero || ColliderShape.LocalRotation != Quaternion.Identity))
                 {
                     debugTransform = Matrix.Multiply(ColliderShape.NegativeCenterMatrix, transform);
