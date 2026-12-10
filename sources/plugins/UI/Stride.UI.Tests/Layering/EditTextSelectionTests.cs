@@ -93,6 +93,41 @@ namespace Stride.UI.Tests.Layering
         }
 
         /// <summary>
+        /// Proves that disabling the element before the services are there cancels the request.
+        /// </summary>
+        [Fact]
+        public void SelectionSetBeforeServices_ThenDisabled_IsNotApplied()
+        {
+            var edit = new EditText();
+            edit.IsSelectionActive = true;
+            edit.IsEnabled = false;
+
+            AttachToPage(edit);
+            ((IUIElementUpdate)root).Update(new GameTime());
+
+            Assert.False(edit.IsSelectionActive);
+            Assert.Null(uiSystem.FocusedElement);
+        }
+
+        /// <summary>
+        /// Proves that enabling the element again before the services are there does not bring back a request that disabling it cancelled.
+        /// </summary>
+        [Fact]
+        public void SelectionSetBeforeServices_ThenDisabledAndEnabled_DoesNotComeBack()
+        {
+            var edit = new EditText();
+            edit.IsSelectionActive = true;
+            edit.IsEnabled = false;
+            edit.IsEnabled = true;
+
+            AttachToPage(edit);
+            ((IUIElementUpdate)root).Update(new GameTime());
+
+            Assert.False(edit.IsSelectionActive);
+            Assert.Null(uiSystem.FocusedElement);
+        }
+
+        /// <summary>
         /// Proves that with services already there the selection is applied at once, without waiting for an update.
         /// </summary>
         [Fact]
