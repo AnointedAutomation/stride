@@ -2,9 +2,7 @@
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
 using System;
-using System.Linq;
 using Stride.Assets.Models;
-using Stride.Core.IO;
 using Xunit;
 
 namespace Stride.Assets.Tests
@@ -24,19 +22,32 @@ namespace Stride.Assets.Tests
         }
 
         /// <summary>
-        /// Proves that importing a .blend file fails at once with a not-supported error that names the formats to
-        /// export from Blender instead, rather than an error from the native importer.
+        /// Proves that a .blend file is rejected with the not-supported message, whatever the case of its extension,
+        /// so the editor shows the user why the import cannot work instead of an error from the native importer.
         /// </summary>
         [Fact]
-        public void Import_BlendFile_ThrowsNotSupportedWithClearMessage()
+        public void IsSupportingFile_Blend_ThrowsNotSupported()
         {
             var importer = new ThreeDAssetImporter();
-            var importParameters = importer.GetDefaultParameters(isForReImport: false);
 
-            var exception = Assert.Throws<NotSupportedException>(() => importer.Import(new UFile("/opt/models/modern.blend"), importParameters).ToList());
+            foreach (var filePath in new[] { "model.blend", "MODEL.BLEND" })
+            {
+                var exception = Assert.Throws<NotSupportedException>(() => importer.IsSupportingFile(filePath));
 
-            Assert.Contains(".fbx", exception.Message);
-            Assert.Contains(".gltf", exception.Message);
+                Assert.Equal(ThreeDAssetImporter.BlendNotSupportedMessage, exception.Message);
+            }
+        }
+
+        /// <summary>
+        /// Proves that the importer still claims the formats that can be imported, so rejecting .blend does not stop
+        /// the normal model import path.
+        /// </summary>
+        [Fact]
+        public void IsSupportingFile_Fbx_True()
+        {
+            var importer = new ThreeDAssetImporter();
+
+            Assert.True(importer.IsSupportingFile("model.fbx"));
         }
     }
 }

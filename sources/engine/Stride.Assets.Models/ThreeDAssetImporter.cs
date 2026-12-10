@@ -20,14 +20,7 @@ namespace Stride.Assets.Models
 
         private const string BlendFileExtension = ".blend";
 
-        /// <summary>
-        /// Throws for a Blender file: the bundled Assimp reads no file from Blender 2.8 or newer, so the import cannot work.
-        /// </summary>
-        private static void ThrowIfBlendFile(UFile localPath)
-        {
-            if (string.Equals(localPath.GetFileExtension(), BlendFileExtension, StringComparison.OrdinalIgnoreCase))
-                throw new NotSupportedException("Blender .blend files are not supported. Export the model from Blender as .fbx or .gltf/.glb and import that file.");
-        }
+        internal const string BlendNotSupportedMessage = "Blender .blend files are not supported. Export the model from Blender as .fbx or .gltf/.glb and import that file.";
 
         private static readonly Guid Uid = new Guid("30243FC0-CEC7-4433-977E-95DCA29D846E");
 
@@ -38,10 +31,19 @@ namespace Stride.Assets.Models
         public override string SupportedFileExtensions => FileExtensions;
 
         /// <inheritdoc/>
+        public override bool IsSupportingFile(string filePath)
+        {
+            // The bundled Assimp reads no file from Blender 2.8 or newer, so a .blend cannot be imported.
+            ArgumentNullException.ThrowIfNull(filePath);
+            if (string.Equals(new UFile(filePath).GetFileExtension(), BlendFileExtension, StringComparison.OrdinalIgnoreCase))
+                throw new NotSupportedException(BlendNotSupportedMessage);
+
+            return base.IsSupportingFile(filePath);
+        }
+
+        /// <inheritdoc/>
         public override EntityInfo GetEntityInfo(UFile localPath, Logger logger, AssetImporterParameters importParameters)
         {
-            ThrowIfBlendFile(localPath);
-
             var meshConverter = new Importer.ThreeD.MeshConverter(logger);
 
             if (!importParameters.InputParameters.TryGet(DeduplicateMaterialsKey, out var deduplicateMaterials))
@@ -90,8 +92,6 @@ namespace Stride.Assets.Models
 
         public override IEnumerable<AssetItem> Import(UFile localPath, AssetImporterParameters importParameters)
         {
-            ThrowIfBlendFile(localPath);
-
             var assetItems = base.Import(localPath, importParameters);
             // Need to remember the DeduplicateMaterials setting per ModelAsset since the importer may be rerun on this asset
             if (!importParameters.InputParameters.TryGet(DeduplicateMaterialsKey, out var deduplicateMaterials))
