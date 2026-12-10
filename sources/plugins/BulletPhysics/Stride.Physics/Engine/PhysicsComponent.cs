@@ -593,7 +593,7 @@ namespace Stride.Engine
                     debugTransform = Matrix.Multiply(ColliderShape.NegativeCenterMatrix, transform);
                 }
 
-                debugTransform.Decompose(out _, out Quaternion rotation, out var translation);
+                debugTransform.Decompose(out _, out Quaternion rotation, out Vector3 translation);
                 DebugEntity.Transform.Position = translation;
                 DebugEntity.Transform.Rotation = rotation;
             }
