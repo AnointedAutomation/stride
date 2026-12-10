@@ -64,13 +64,13 @@ namespace Stride.Rendering.ComputeEffect.LambertianPrefiltering
         /// </summary>
         internal static Int2 ComputePass2GroupCounts(int groupCount)
         {
-            var groupCountX = 1;
-            var groupCountY = groupCount;
+            int groupCountX = 1;
+            int groupCountY = groupCount;
             while (groupCountY > MaxGroupsPerDimension)
             {
                 // An odd count cannot be halved without losing or duplicating a group.
                 if ((groupCountY & 1) != 0)
-                    throw new NotSupportedException($"Cannot split {groupCount} compute thread groups across two dimensions: {groupCountY} is odd.");
+                    throw new NotSupportedException($"Pass 2 group count {groupCount} cannot be split evenly under {MaxGroupsPerDimension} groups per dimension.");
 
                 groupCountX <<= 1;
                 groupCountY >>= 1;
@@ -123,7 +123,7 @@ namespace Stride.Rendering.ComputeEffect.LambertianPrefiltering
                 }
 
                 // determine the numbers of groups (limited to 65535 groups by dimensions)
-                var groupCounts = ComputePass2GroupCounts(sumsToPerfomRemaining);
+                Int2 groupCounts = ComputePass2GroupCounts(sumsToPerfomRemaining);
 
                 // create the output buffer if not existing yet
                 if (secondPassOutputBuffer == null)

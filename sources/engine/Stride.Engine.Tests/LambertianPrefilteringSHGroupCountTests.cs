@@ -2,6 +2,7 @@
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
 using System;
+using Stride.Core.Mathematics;
 using Stride.Rendering.ComputeEffect.LambertianPrefiltering;
 using Xunit;
 
@@ -21,7 +22,7 @@ public class LambertianPrefilteringSHGroupCountTests
     [InlineData(65535)]
     public void SmallCounts_StayOnY(int groupCount)
     {
-        var groupCounts = LambertianPrefilteringSH.ComputePass2GroupCounts(groupCount);
+        Int2 groupCounts = LambertianPrefilteringSH.ComputePass2GroupCounts(groupCount);
 
         Assert.Equal(1, groupCounts.X);
         Assert.Equal(groupCount, groupCounts.Y);
@@ -38,7 +39,7 @@ public class LambertianPrefilteringSHGroupCountTests
     [InlineData(1 << 22)]
     public void LargeCounts_SplitAcrossXAndY(int groupCount)
     {
-        var groupCounts = LambertianPrefilteringSH.ComputePass2GroupCounts(groupCount);
+        Int2 groupCounts = LambertianPrefilteringSH.ComputePass2GroupCounts(groupCount);
 
         Assert.Equal(groupCount, groupCounts.X * groupCounts.Y);
         Assert.InRange(groupCounts.X, 1, 65535);
