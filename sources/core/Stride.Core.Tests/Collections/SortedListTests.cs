@@ -317,7 +317,11 @@ public class SortedListTests
         Assert.False(list.ContainsKey(2));
     }
 
-    [Fact(Skip = "TrimExcess implementation may not reduce capacity as expected")]
+    /// <summary>
+    /// Proves that TrimExcess shrinks a list whose usage is far below its capacity down to its element count,
+    /// so the space a list once needed is given back instead of kept for the rest of its life.
+    /// </summary>
+    [Fact]
     public void TrimExcess_ReducesCapacity()
     {
         var list = new Core.Collections.SortedList<int, string>(100);
@@ -327,7 +331,28 @@ public class SortedListTests
         var originalCapacity = list.Capacity;
         list.TrimExcess();
 
-        // TrimExcess reduces capacity when usage < 90%
-        Assert.True(list.Capacity < originalCapacity);
+        Assert.True(originalCapacity >= 100);
+        Assert.Equal(2, list.Capacity);
+    }
+
+    /// <summary>
+    /// Proves that trimming only frees unused space: every element stays, in order and reachable by key.
+    /// </summary>
+    [Fact]
+    public void TrimExcess_KeepsElements()
+    {
+        var list = new Core.Collections.SortedList<int, string>(100);
+        list.Add(3, "three");
+        list.Add(1, "one");
+        list.Add(2, "two");
+
+        list.TrimExcess();
+
+        Assert.Equal(3, list.Count);
+        Assert.Equal(3, list.Capacity);
+        Assert.Equal(new[] { 1, 2, 3 }, list.Keys.ToArray());
+        Assert.Equal("one", list[1]);
+        Assert.Equal("two", list[2]);
+        Assert.Equal("three", list[3]);
     }
 }

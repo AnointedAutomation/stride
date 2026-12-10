@@ -182,16 +182,10 @@ public class SortedList<TKey, TValue> : IDictionary<TKey, TValue>, IDictionary
                                     this.table = newTable;
                             }
 #endif
-            else if (value > inUse)
+            else if (value >= inUse && value != current)
             {
                 var newTable = new KeyValuePair<TKey, TValue>[value];
                 Array.Copy(table, newTable, inUse);
-                this.table = newTable;
-            }
-            else if (value > current)
-            {
-                var newTable = new KeyValuePair<TKey, TValue>[value];
-                Array.Copy(table, newTable, current);
                 this.table = newTable;
             }
         }
