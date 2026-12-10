@@ -51,6 +51,7 @@
     <Compile Include="RenderSystemDrawJobExceptionTest.cs" />
     <Compile Include="EffectSystemTests.cs" />
     <Compile Include="TestEntity.cs" />
+    <Compile Include="TestEntityGetAll.cs" />
     <Compile Include="TestEntityManager.Benchmark.cs" />
     <Compile Include="TestEntityManager.cs" />
     <Compile Include="TestCameraProcessor.cs" />
