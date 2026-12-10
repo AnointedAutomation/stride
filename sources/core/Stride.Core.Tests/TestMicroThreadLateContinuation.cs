@@ -24,6 +24,9 @@ public class TestMicroThreadLateContinuation
         return (scheduler, context, microThread);
     }
 
+    /// <summary>
+    /// Proves that posting to the context of a completed microthread does not throw on the calling thread.
+    /// </summary>
     [Fact]
     public void Post_AfterCompletion_DoesNotThrow()
     {
@@ -31,6 +34,9 @@ public class TestMicroThreadLateContinuation
         Assert.Null(Record.Exception(() => context.Post(_ => { }, null)));
     }
 
+    /// <summary>
+    /// Proves that a continuation posted after completion runs on the scheduler inside a new microthread, not on the caller's thread and not on the finished one.
+    /// </summary>
     [Fact]
     public void Post_AfterCompletion_RunsOnSchedulerInNewMicroThread()
     {
@@ -51,6 +57,9 @@ public class TestMicroThreadLateContinuation
         Assert.NotSame(microThread, runningDuringCallback);
     }
 
+    /// <summary>
+    /// Proves that a continuation posted from a thread pool thread after completion still runs on the scheduler.
+    /// </summary>
     [Fact]
     public async Task Post_AfterCompletion_FromOtherThread_Runs()
     {
@@ -64,6 +73,9 @@ public class TestMicroThreadLateContinuation
         Assert.True(ran);
     }
 
+    /// <summary>
+    /// Proves that a continuation posted to the context of a failed microthread is not lost and runs on the next scheduler run.
+    /// </summary>
     [Fact]
     public void Post_AfterFailure_RunsCallback()
     {
@@ -86,6 +98,9 @@ public class TestMicroThreadLateContinuation
         Assert.True(ran);
     }
 
+    /// <summary>
+    /// Proves that a continuation posted from inside a running microthread still runs inline, so live microthreads keep their previous behaviour.
+    /// </summary>
     [Fact]
     public void Post_WhileRunning_StillRunsInline()
     {
@@ -103,6 +118,9 @@ public class TestMicroThreadLateContinuation
         Assert.True(ran);
     }
 
+    /// <summary>
+    /// Proves that a late continuation inherits the IgnoreExceptions flag of the finished microthread, so a throw inside it does not escape <see cref="Scheduler.Run"/>.
+    /// </summary>
     [Fact]
     public void Post_AfterCompletion_InheritsIgnoreExceptionsFlag()
     {
