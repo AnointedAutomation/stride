@@ -101,6 +101,7 @@ public class TestMicroThreadLateContinuation
         Assert.False(ran);
         scheduler.Run();
         Assert.True(ran);
+        Assert.NotNull(runningDuringCallback);
         Assert.NotSame(microThread, runningDuringCallback);
     }
 
