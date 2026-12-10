@@ -115,7 +115,7 @@ namespace Stride.Engine
         /// Only when the caller serializes every change, so that one thread changes the scene instance at a time. Game Studio
         /// changes the scene instance of its thumbnails on whichever build worker thread builds the next thumbnail.
         /// </remarks>
-        public void TakeOwnership()
+        internal void TakeOwnership()
         {
             SetOwnerThreadToCurrentThread();
         }
