@@ -243,7 +243,7 @@ namespace Stride.Assets.Editor.Preview
                     pitch -= 3 * translation.Y;
                 }
 
-                distance *= 1 / (1 + (Input.MouseWheelDelta / 8));
+                distance = PreviewCameraZoom.Zoom(distance, Input.MouseWheelDelta, previousBoundingSphere.Radius);
 
                 UpdateComponents();
             }
