@@ -40,6 +40,39 @@ namespace Stride.Shaders.Compiler.Direct3D
         public const uint D3DCOMPILE_OPTIMIZATION_LEVEL2 = ((1 << 14) | (1 << 15));
         public const uint D3DCOMPILE_OPTIMIZATION_LEVEL3 = (1 << 15);
 
+        /// <summary>
+        ///   Computes the flags fxc receives for a set of compilation parameters.
+        /// </summary>
+        /// <param name="isDebug">Whether the Shader is compiled for debugging.</param>
+        /// <param name="optimizationLevel">The optimization level of the effect compiler parameters, from 0 to 3.</param>
+        /// <param name="profile">The Graphics profile the Shader is compiled for.</param>
+        /// <returns>The <c>D3DCOMPILE</c> flags to pass to fxc.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">
+        ///   <paramref name="optimizationLevel"/> is outside 0 to 3, and the Shader is not compiled for debugging.
+        /// </exception>
+        internal static uint ComputeShaderFlags(bool isDebug, int optimizationLevel, GraphicsProfile profile)
+        {
+            // fxc optimizes at level 1 when it gets no level flag, which wipes the variables a debugger needs. Unoptimized
+            // bytecode does not fit the 9.x limits, so only Level 10.0 and above can leave it unoptimized.
+            if (isDebug)
+            {
+                uint debugFlags = D3DCOMPILE_DEBUG;
+                if (profile >= GraphicsProfile.Level_10_0)
+                    debugFlags |= D3DCOMPILE_SKIP_OPTIMIZATION;
+                return debugFlags;
+            }
+
+            return optimizationLevel switch
+            {
+                0 => D3DCOMPILE_OPTIMIZATION_LEVEL0,
+                1 => D3DCOMPILE_OPTIMIZATION_LEVEL1,
+                2 => D3DCOMPILE_OPTIMIZATION_LEVEL2,
+                3 => D3DCOMPILE_OPTIMIZATION_LEVEL3,
+
+                _ => throw new ArgumentOutOfRangeException(nameof(optimizationLevel), optimizationLevel,
+                                                           "The optimization level must be between 0 and 3.")
+            };
+        }
 
         /// <summary>
         ///   Compiles the specified Shader source code into byte-code for a given shader stage
@@ -81,23 +114,7 @@ namespace Stride.Shaders.Compiler.Direct3D
             var shaderModel = ShaderStageToString(stage) + "_" + ShaderProfileFromGraphicsProfile(profile);
 
             uint effectFlags = 0;
-            uint shaderFlags = 0;
-
-            if (isDebug)
-            {
-                shaderFlags = D3DCOMPILE_DEBUG;
-
-                // Somehow, this makes the compiler crash with internal errors in some cases when using loops
-                //if (profile >= GraphicsProfile.Level_10_0)
-                //    shaderFlags |= D3DCOMPILE_SKIP_OPTIMIZATION;
-            }
-            else switch (optimLevel)
-            {
-                case 0: shaderFlags |= D3DCOMPILE_OPTIMIZATION_LEVEL0; break;
-                case 1: shaderFlags |= D3DCOMPILE_OPTIMIZATION_LEVEL1; break;
-                case 2: shaderFlags |= D3DCOMPILE_OPTIMIZATION_LEVEL2; break;
-                case 3: shaderFlags |= D3DCOMPILE_OPTIMIZATION_LEVEL3; break;
-            }
+            uint shaderFlags = ComputeShaderFlags(isDebug, optimLevel, profile);
 
             ComPtr<ID3D10Blob> bytecode = default;
             ComPtr<ID3D10Blob> compileErrors = default;
