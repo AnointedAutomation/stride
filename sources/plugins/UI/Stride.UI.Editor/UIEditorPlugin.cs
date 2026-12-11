@@ -20,6 +20,7 @@ using Stride.UI.Editor;
 // The WPF views of these view models
 [assembly: InternalsVisibleTo("Stride.UI.Editor.Wpf" + Stride.PublicKeys.Default)]
 [assembly: InternalsVisibleTo("Stride.UI.Editor.Avalonia" + Stride.PublicKeys.Default)]
+[assembly: InternalsVisibleTo("Stride.GameStudio.Avalonia.Tests" + Stride.PublicKeys.Default)]
 
 namespace Stride.UI.Editor;
 
