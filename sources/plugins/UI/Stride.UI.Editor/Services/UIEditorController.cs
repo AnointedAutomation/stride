@@ -207,7 +207,7 @@ namespace Stride.UI.Editor.Services
         }
 
         /// <inheritdoc />
-        public Task AddPart([NotNull] UIHierarchyItemViewModel parent, UIElement assetSidePart)
+        public Task AddPart([NotNull] UIHierarchyItemViewModel parent, UIElement assetSidePart, int index)
         {
             EnsureAssetAccess();
 
@@ -231,7 +231,7 @@ namespace Stride.UI.Editor.Services
                     var contentControl = parentElement as ContentControl;
                     if (panel != null)
                     {
-                        GameSideNodeContainer.GetNode(panel.Children).Add(gameSidePart);
+                        InsertIntoPanel(GameSideNodeContainer, panel, gameSidePart, index);
                     }
                     else if (contentControl != null)
                     {
@@ -243,6 +243,15 @@ namespace Stride.UI.Editor.Services
                     }
                 }
             });
+        }
+
+        /// <summary>
+        /// Inserts <paramref name="part"/> into the game-side <paramref name="panel"/> at the index it has in the asset,
+        /// so that the preview order follows the visual tree.
+        /// </summary>
+        internal static void InsertIntoPanel(INodeContainer container, Panel panel, UIElement part, int index)
+        {
+            container.GetNode(panel.Children).Add(part, new NodeIndex(index));
         }
 
         /// <inheritdoc />

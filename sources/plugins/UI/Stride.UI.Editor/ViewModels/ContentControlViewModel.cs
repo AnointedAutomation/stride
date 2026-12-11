@@ -87,7 +87,8 @@ namespace Stride.UI.Editor.ViewModels
 
                         // Collect children that need to be notified
                         var childrenToNotify = viewModel.Children.BreadthFirst(x => x.Children).ToList();
-                        await Editor.Controller.AddPart(this, viewModel.AssetSideUIElement);
+                        // A content control has a single content, so it always goes at index 0
+                        await Editor.Controller.AddPart(this, viewModel.AssetSideUIElement, 0);
 
                         // Manually notify the game-side scene
                         viewModel.NotifyGameSidePartAdded().Forget();
