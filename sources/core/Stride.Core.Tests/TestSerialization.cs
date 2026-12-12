@@ -2,7 +2,9 @@
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
 using System.ComponentModel;
+using System.Globalization;
 using Stride.Core.Serialization;
+using Stride.Core.Serialization.Serializers;
 using Xunit;
 
 namespace Stride.Core.Tests;
@@ -55,7 +57,8 @@ public partial class TestSerialization
         public byte[] Data;
         public byte[] DataNull;
         public Guid Guid;
-        //public decimal Decimal; Not implemented
+        public decimal Decimal;
+        public decimal DecimalMax;
     }
 
     [DataContract(Inherited = true)]
@@ -79,6 +82,12 @@ public partial class TestSerialization
         public Dictionary<string, string> Dictionary;
         public Dictionary<string, string> DictionaryNull;
         public readonly List<int> ReadOnlyList = new List<int>();
+    }
+
+    [DataContract]
+    public class DecimalListHolder
+    {
+        public List<decimal> Values = [];
     }
 
     [DataContract]
@@ -202,7 +211,8 @@ public partial class TestSerialization
             U16 = 8,
             U32 = 12,
             U64 = 16,
-            //Decimal = 12300,
+            Decimal = 12300.0001m,
+            DecimalMax = decimal.MaxValue,
             String = "Tat\"asd\\a",
             Data = new byte[] { 12, 31, 11 },
             Guid = Guid.NewGuid(),
@@ -230,6 +240,8 @@ public partial class TestSerialization
         Assert.Equal(source.Data, copy.Data);
         Assert.Equal(source.DataNull, copy.DataNull);
         Assert.Equal(source.Guid, copy.Guid);
+        Assert.Equal(source.Decimal, copy.Decimal);
+        Assert.Equal(source.DecimalMax, copy.DecimalMax);
     }
 
     [Theory]
@@ -336,5 +348,45 @@ public partial class TestSerialization
 
         var member = Assert.IsType<IncompatibleMemberB>(target.Member);
         Assert.Equal(42.0f, member.F);
+    }
+
+    /// <summary>
+    /// Proves that a decimal keeps its exact value, scale and sign of zero through a binary round trip.
+    /// </summary>
+    [Theory]
+    [InlineData("-0.000")]
+    [InlineData("79228162514264337593543950335")]
+    [InlineData("-1.5")]
+    [InlineData("0.0000000000000000000000000001")]
+    public void Serialize_Decimal_PreservesScaleAndSign(string text)
+    {
+        var source = new DecimalListHolder { Values = [decimal.Parse(text, CultureInfo.InvariantCulture)] };
+        var copy = CopyBySerialization(source, SerializationBackend.Binary);
+
+        Assert.Equal(decimal.GetBits(source.Values[0]), decimal.GetBits(copy.Values[0]));
+    }
+
+    /// <summary>
+    /// Proves that deserializing decimal bits with an invalid scale or unused bits throws instead of returning a wrong value.
+    /// </summary>
+    [Fact]
+    public void Deserialize_DecimalWithInvalidFlags_Throws()
+    {
+        var memoryStream = new MemoryStream();
+        var writer = new BinarySerializationWriter(memoryStream);
+        int lo = 1;
+        int mid = 0;
+        int hi = 0;
+        int flags = 0x7FFFFFFF;
+        writer.Serialize(ref lo);
+        writer.Serialize(ref mid);
+        writer.Serialize(ref hi);
+        writer.Serialize(ref flags);
+        writer.Flush();
+
+        memoryStream.Seek(0, SeekOrigin.Begin);
+        var reader = new BinarySerializationReader(memoryStream);
+        decimal result = default;
+        Assert.Throws<ArgumentException>(() => new DecimalSerializer().Serialize(ref result, ArchiveMode.Deserialize, reader));
     }
 }
