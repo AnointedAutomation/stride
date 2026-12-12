@@ -368,8 +368,12 @@ jobs:
           cmake --build _build -- -j$(nproc)
 
       # CMake adds 'lib' prefix on Unix to a target already named 'libbulletc' -> liblibbulletc.so
+      # The host objcopy does not handle ARM ELF, so this one is the NDK's.
       - name: Collect output
-        run: stride-src/.github/scripts/dep-split-debug.sh _build/liblibbulletc.so out/${{ matrix.rid }} symbols/${{ matrix.rid }} libbulletc.so
+        run: |
+          OBJCOPY=$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-objcopy \
+            stride-src/.github/scripts/dep-split-debug.sh _build/liblibbulletc.so \
+            out/${{ matrix.rid }} symbols/${{ matrix.rid }} libbulletc.so
 
       - uses: actions/upload-artifact@v7
         with:
