@@ -75,6 +75,8 @@ public static partial class Program
     private static readonly string AppDllPath = typeof(Program).Assembly.Location;
     // The log file of this session; null when it could not be opened, which is logged.
     private static EditorFileLog fileLog;
+    // The subscription of the file log, kept once so that the same delegate removes it on shutdown.
+    private static Action<ILogMessage> fileLogHandler;
 
     // Startup checkpoints for the AutoTesting runner, which hosts us and collects the file; off otherwise.
     private static string? diagLogPath;
@@ -283,11 +285,13 @@ public static partial class Program
             try
             {
                 fileLog = EditorFileLog.Open(EditorPath.LogsPath, DateTime.Now, Environment.ProcessId);
-                GlobalLogger.GlobalMessageLogged += fileLog.OnMessageLogged;
+                fileLogHandler = fileLog;
+                GlobalLogger.GlobalMessageLogged += fileLogHandler;
             }
             catch (Exception e)
             {
                 fileLog = null;
+                fileLogHandler = null;
                 GlobalLogger.GetLogger("GameStudio").Error($"Could not open the editor log file in {EditorPath.LogsPath}.", e);
             }
 
@@ -342,9 +346,13 @@ public static partial class Program
                 DiagLog("app.Run returned");
             }
 
+            if (fileLogHandler != null)
+            {
+                GlobalLogger.GlobalMessageLogged -= fileLogHandler;
+                fileLogHandler = null;
+            }
             if (fileLog != null)
             {
-                GlobalLogger.GlobalMessageLogged -= fileLog.OnMessageLogged;
                 fileLog.Dispose();
                 fileLog = null;
             }

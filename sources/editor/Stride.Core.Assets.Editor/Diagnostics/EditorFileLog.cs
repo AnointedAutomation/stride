@@ -9,8 +9,11 @@ namespace Stride.Core.Assets.Editor.Diagnostics;
 /// <summary>
 /// The log file of one editor session, in <see cref="EditorPath.LogsPath"/>, and the deletion of the log files older than <see cref="Retention"/>.
 /// </summary>
-/// <remarks>Each message of <see cref="LogMessageType.Info"/> and above gets one line, followed by the text of its exception when it has one.</remarks>
-public sealed class EditorFileLog : LogListener
+    /// <remarks>
+    /// Each message of <see cref="LogMessageType.Info"/> and above gets one line, followed by the text of its exception when it has one.
+    /// The editor subscribes the listener itself, which filters on <see cref="LogListener.MinimumLevel"/>.
+    /// </remarks>
+    public sealed class EditorFileLog : LogListener
 {
     /// <summary>The age from which <see cref="DeleteOldLogs"/> deletes a log file.</summary>
     public static readonly TimeSpan Retention = TimeSpan.FromDays(7);
@@ -88,19 +91,10 @@ public sealed class EditorFileLog : LogListener
         return new EditorFileLog(filePath, streamWriter);
     }
 
-    /// <summary>Writes one line for a message of <see cref="LogMessageType.Info"/> and above, with the text of its exception after it.</summary>
-    /// <param name="message">The message to write; lower levels are skipped.</param>
-    public void OnMessageLogged(ILogMessage message)
-    {
-        if (message.Type < LogMessageType.Info)
-            return;
-
-        WriteMessage(message);
-    }
-
     /// <inheritdoc/>
     protected override void OnLog(ILogMessage logMessage)
     {
+        // The filter of <see cref="LogListener.MinimumLevel"/> has kept out the messages below Info already.
         WriteMessage(logMessage);
     }
 

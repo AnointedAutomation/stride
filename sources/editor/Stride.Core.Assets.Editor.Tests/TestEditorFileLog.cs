@@ -74,18 +74,19 @@ public sealed class TestEditorFileLog : IDisposable
         }
     }
 
-    /// <summary>Proves that the file holds the Info and Error lines with the text of their exception, and no Debug line.</summary>
+    /// <summary>Proves that the handler the editor subscribes writes the Info and Error lines with the text of their exception, and no Debug line.</summary>
     [Fact]
-    public void OnMessageLogged_WritesInfoAndAboveOnly()
+    public void Handler_WritesInfoAndAboveOnly()
     {
         Directory.CreateDirectory(folder);
         string filePath;
         using (EditorFileLog log = EditorFileLog.Open(folder, DateTime.Now, 7))
         {
             filePath = log.FilePath;
-            log.OnMessageLogged(new LogMessage("Test", LogMessageType.Debug, "the debug text"));
-            log.OnMessageLogged(new LogMessage("Test", LogMessageType.Info, "the info text"));
-            log.OnMessageLogged(new LogMessage("Test", LogMessageType.Error, "the error text", new InvalidOperationException("the exception text"), null));
+            Action<ILogMessage> handler = Handler(log);
+            handler(new LogMessage("Test", LogMessageType.Debug, "the debug text"));
+            handler(new LogMessage("Test", LogMessageType.Info, "the info text"));
+            handler(new LogMessage("Test", LogMessageType.Error, "the error text", new InvalidOperationException("the exception text"), null));
         }
 
         string content = ReadAll(filePath);
@@ -98,14 +99,15 @@ public sealed class TestEditorFileLog : IDisposable
 
     /// <summary>Proves that the text of an exception reaches the file once only, on a line after its message.</summary>
     [Fact]
-    public void OnMessageLogged_WritesTheExceptionTextOnce()
+    public void Handler_WritesTheExceptionTextOnce()
     {
         Directory.CreateDirectory(folder);
         string filePath;
         using (EditorFileLog log = EditorFileLog.Open(folder, DateTime.Now, 8))
         {
             filePath = log.FilePath;
-            log.OnMessageLogged(new LogMessage("Test", LogMessageType.Error, "the error text", new InvalidOperationException("the exception text"), null));
+            Action<ILogMessage> handler = Handler(log);
+            handler(new LogMessage("Test", LogMessageType.Error, "the error text", new InvalidOperationException("the exception text"), null));
         }
 
         string content = ReadAll(filePath);
@@ -116,7 +118,7 @@ public sealed class TestEditorFileLog : IDisposable
 
     /// <summary>Proves that a message from any thread gets its own whole line, with no line lost or mangled.</summary>
     [Fact]
-    public void OnMessageLogged_FromManyThreads_WritesEveryLine()
+    public void Handler_FromManyThreads_WritesEveryLine()
     {
         Directory.CreateDirectory(folder);
         const int ThreadCount = 8;
@@ -125,6 +127,7 @@ public sealed class TestEditorFileLog : IDisposable
         using (EditorFileLog log = EditorFileLog.Open(folder, DateTime.Now, 9))
         {
             filePath = log.FilePath;
+            Action<ILogMessage> handler = Handler(log);
             Thread[] threads = new Thread[ThreadCount];
             for (int threadIndex = 0; threadIndex < ThreadCount; threadIndex++)
             {
@@ -132,7 +135,7 @@ public sealed class TestEditorFileLog : IDisposable
                 threads[index] = new Thread(() =>
                 {
                     for (int messageIndex = 0; messageIndex < MessageCount; messageIndex++)
-                        log.OnMessageLogged(new LogMessage("Test", LogMessageType.Info, $"the message text {index} {messageIndex}"));
+                        handler(new LogMessage("Test", LogMessageType.Info, $"the message text {index} {messageIndex}"));
                 });
                 threads[index].Start();
             }
@@ -149,6 +152,12 @@ public sealed class TestEditorFileLog : IDisposable
         }
 
         Assert.Equal(ThreadCount * MessageCount, messageLines);
+    }
+
+    // The editor subscribes the listener through the implicit conversion of LogListener to Action<ILogMessage>.
+    private static Action<ILogMessage> Handler(EditorFileLog log)
+    {
+        return log;
     }
 
     private static string ReadAll(string filePath)
