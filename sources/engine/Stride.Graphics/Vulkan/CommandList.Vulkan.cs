@@ -63,6 +63,11 @@ namespace Stride.Graphics
         /// </summary>
         private readonly Dictionary<Buffer, BarrierLayout> currentCbBufferLayouts = new();
 
+        // Dynamic textures mapped with WriteDiscard write into an upload buffer: the copy to the image is recorded on unmap.
+        private readonly Dictionary<(GraphicsResource Resource, int SubResourceIndex), PendingTextureUpload> pendingTextureUploads = new();
+
+        private readonly record struct PendingTextureUpload(VkBuffer Resource, ulong Offset, int RowPitch, int RowsPerSlice, GraphicsDevice.UploadBufferLease Lease);
+
         // Dynamic rendering state: whether a render pass instance (vkCmdBeginRendering) is active,
         // whether the bound attachments changed since it began, and which depth layout it declared.
         private bool activeRendering;
@@ -1948,27 +1953,7 @@ namespace Stride.Graphics
 
             if (texture != null)
             {
-                texture = texture.RootTexture;
-
-                var mipSlice = subResourceIndex % texture.MipLevelCount;
-                var arraySlice = subResourceIndex / texture.MipLevelCount;
-
-                TransitionTexture(texture, range: null, (uint) subResourceIndex, BarrierLayout.CopyDest, destinationTransferTransitions);
-
-                // TODO VULKAN: Handle depth-stencil (NOTE: only supported on graphics queue)
-                var bufferCopy = new VkBufferImageCopy
-                {
-                    bufferOffset = (ulong) (uploadOffset + alignment),
-                    imageSubresource = new VkImageSubresourceLayers { aspectMask = texture.NativeImageAspect, baseArrayLayer = (uint) arraySlice, layerCount = 1, mipLevel = (uint) mipSlice },
-                    bufferRowLength = (uint) (databox.RowPitch * texture.Format.BlockWidth / texture.Format.BlockSize),
-                    bufferImageHeight = (uint) (rowsPerSlice * texture.Format.BlockHeight),
-                    imageOffset = new VkOffset3D(region.Left, region.Top, region.Front),
-                    imageExtent = new VkExtent3D(region.Right - region.Left, region.Bottom - region.Top, region.Back - region.Front)
-                };
-                BeginCommandOutsideRenderPass();
-                GraphicsDevice.NativeDeviceApi.vkCmdCopyBufferToImage(NativeCommandBuffer, uploadResource, texture.NativeImage, VkImageLayout.TransferDstOptimal, 1, &bufferCopy);
-
-                RestoreAfterTransfer(texture, destinationTransferTransitions, BarrierLayout.CopyDest);
+                RecordTextureUpload(texture, subResourceIndex, region, databox.RowPitch, rowsPerSlice, uploadResource, (ulong) (uploadOffset + alignment));
             }
             else
             {
@@ -1993,6 +1978,75 @@ namespace Stride.Graphics
                     throw new InvalidOperationException();
                 }
             }
+        }
+
+        /// <summary>
+        ///   Records the copy of upload buffer memory to the image of a <see cref="Texture"/>. The memory at
+        ///   <paramref name="bufferOffset"/> holds <paramref name="rowPitch"/> bytes per row and
+        ///   <paramref name="rowsPerSlice"/> rows per depth slice.
+        /// </summary>
+        private unsafe void RecordTextureUpload(Texture texture, int subResourceIndex, ResourceRegion region, int rowPitch, int rowsPerSlice, VkBuffer uploadResource, ulong bufferOffset)
+        {
+            var format = texture.Format;
+            var depth = region.Back - region.Front;
+            var rowCount = (region.Bottom - region.Top + format.BlockHeight - 1) / format.BlockHeight;
+            var rowBytes = (region.Right - region.Left + format.BlockWidth - 1) / format.BlockWidth * format.BlockSize;
+
+            // The copy reads the last row only up to the width of the region
+            var lastSliceBytes = rowPitch * (rowCount - 1) + rowBytes;
+            var lengthInBytes = depth > 1 ? rowPitch * rowsPerSlice * (depth - 1) + lastSliceBytes : lastSliceBytes;
+
+            // The host wrote the upload buffer, the copy reads it
+            AddPendingBarrier(PipelineBarriers.BufferBarrier(uploadResource, VkPipelineStageFlags.Host, VkAccessFlags.HostWrite, VkPipelineStageFlags.Transfer, VkAccessFlags.TransferRead,
+                                                             bufferOffset, (ulong) lengthInBytes));
+
+            texture = texture.RootTexture;
+
+            var mipSlice = subResourceIndex % texture.MipLevelCount;
+            var arraySlice = subResourceIndex / texture.MipLevelCount;
+
+            TransitionTexture(texture, range: null, (uint) subResourceIndex, BarrierLayout.CopyDest, destinationTransferTransitions);
+
+            // TODO VULKAN: Handle depth-stencil (NOTE: only supported on graphics queue)
+            var bufferCopy = new VkBufferImageCopy
+            {
+                bufferOffset = bufferOffset,
+                imageSubresource = new VkImageSubresourceLayers { aspectMask = texture.NativeImageAspect, baseArrayLayer = (uint) arraySlice, layerCount = 1, mipLevel = (uint) mipSlice },
+                bufferRowLength = (uint) (rowPitch * format.BlockWidth / format.BlockSize),
+                bufferImageHeight = (uint) (rowsPerSlice * format.BlockHeight),
+                imageOffset = new VkOffset3D(region.Left, region.Top, region.Front),
+                imageExtent = new VkExtent3D(region.Right - region.Left, region.Bottom - region.Top, region.Back - region.Front)
+            };
+            BeginCommandOutsideRenderPass();
+            GraphicsDevice.NativeDeviceApi.vkCmdCopyBufferToImage(NativeCommandBuffer, uploadResource, texture.NativeImage, VkImageLayout.TransferDstOptimal, 1, &bufferCopy);
+
+            RestoreAfterTransfer(texture, destinationTransferTransitions, BarrierLayout.CopyDest);
+        }
+
+        /// <summary>
+        ///   Maps a sub-resource of a non-staging <see cref="Texture"/> that is discarded: the caller writes upload buffer
+        ///   memory, and <see cref="UnmapSubResource"/> records the copy to the image.
+        /// </summary>
+        private MappedResource MapTextureUpload(Texture texture, int subResourceIndex)
+        {
+            if (pendingTextureUploads.ContainsKey((texture, subResourceIndex)))
+                throw new InvalidOperationException($"The sub-resource {subResourceIndex} of texture {texture.Format} ({texture.Width}x{texture.Height}) is already mapped.");
+
+            var mipLevel = subResourceIndex % texture.MipLevelCount;
+            var rowPitch = texture.ComputeRowPitch(mipLevel);
+            var slicePitch = texture.ComputeSlicePitch(mipLevel);
+
+            // Buffer-to-image copies need the same alignment as in UpdateSubResource
+            var blockSize = texture.Format.BlockSize;
+            var alignmentMask = (blockSize < 4 ? 4 : blockSize) - 1;
+            var sizeInBytes = texture.ComputeSubResourceSize(subResourceIndex);
+            var uploadMemory = GraphicsDevice.AllocateUploadBuffer(sizeInBytes + alignmentMask, out var uploadResource, out var uploadOffset, out var uploadLease);
+            var alignment = ((uploadOffset + alignmentMask) & ~alignmentMask) - uploadOffset;
+
+            pendingTextureUploads.Add((texture, subResourceIndex),
+                new PendingTextureUpload(uploadResource, (ulong) (uploadOffset + alignment), rowPitch, slicePitch / rowPitch, uploadLease));
+
+            return new MappedResource(texture, subResourceIndex, new DataBox(uploadMemory + alignment, rowPitch, slicePitch), offsetInBytes: 0, sizeInBytes: sizeInBytes);
         }
 
         // TODO GRAPHICS REFACTOR what should we do with this?
@@ -2031,6 +2085,15 @@ namespace Stride.Graphics
                     if (lengthInBytes == 0)
                         lengthInBytes = buffer.SizeInBytes;
                 }
+            }
+
+            // A non-staging texture has no host-visible memory: only a discard can write it, through an upload buffer.
+            if (resource is Texture nonStagingTexture && usage != GraphicsResourceUsage.Staging)
+            {
+                if (mapMode != MapMode.WriteDiscard)
+                    throw new InvalidOperationException($"Cannot map a {nonStagingTexture.Usage} texture with {mapMode} on Vulkan; only WriteDiscard is supported for non-staging textures.");
+
+                return MapTextureUpload(nonStagingTexture, subResourceIndex);
             }
 
             if (mapMode == MapMode.Read || mapMode == MapMode.ReadWrite || mapMode == MapMode.Write)
@@ -2100,6 +2163,15 @@ namespace Stride.Graphics
         // TODO GRAPHICS REFACTOR what should we do with this?
         public unsafe partial void UnmapSubResource(MappedResource unmapped)
         {
+            if (unmapped.Resource is Texture texture && pendingTextureUploads.TryGetValue((texture, unmapped.SubResourceIndex), out var upload))
+            {
+                // The copy is recorded now, so the commands already recorded keep reading the previous contents.
+                GraphicsDevice.ReleaseUploadBuffer(upload.Lease);
+                RecordTextureUpload(texture, unmapped.SubResourceIndex, GetWholeSubResourceRegion(texture, unmapped.SubResourceIndex), upload.RowPitch, upload.RowsPerSlice, upload.Resource, upload.Offset);
+                pendingTextureUploads.Remove((texture, unmapped.SubResourceIndex));
+                return;
+            }
+
             GraphicsDevice.NativeDeviceApi.vkUnmapMemory(GraphicsDevice.NativeDevice, unmapped.Resource.NativeMemory);
         }
 
