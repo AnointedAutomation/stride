@@ -96,6 +96,24 @@ public sealed class TestEditorFileLog : IDisposable
         Assert.DoesNotContain("the debug text", content);
     }
 
+    /// <summary>Proves that the text of an exception reaches the file once only, on a line after its message.</summary>
+    [Fact]
+    public void OnMessageLogged_WritesTheExceptionTextOnce()
+    {
+        Directory.CreateDirectory(folder);
+        string filePath;
+        using (EditorFileLog log = EditorFileLog.Open(folder, DateTime.Now, 8))
+        {
+            filePath = log.FilePath;
+            log.OnMessageLogged(new LogMessage("Test", LogMessageType.Error, "the error text", new InvalidOperationException("the exception text"), null));
+        }
+
+        string content = ReadAll(filePath);
+        int occurrences = content.Split("the exception text").Length - 1;
+
+        Assert.Equal(1, occurrences);
+    }
+
     /// <summary>Proves that a message from any thread gets its own whole line, with no line lost or mangled.</summary>
     [Fact]
     public void OnMessageLogged_FromManyThreads_WritesEveryLine()

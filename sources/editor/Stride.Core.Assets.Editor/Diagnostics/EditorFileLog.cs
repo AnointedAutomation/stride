@@ -9,7 +9,8 @@ namespace Stride.Core.Assets.Editor.Diagnostics;
 /// <summary>
 /// The log file of one editor session, in <see cref="EditorPath.LogsPath"/>, and the deletion of the log files older than <see cref="Retention"/>.
 /// </summary>
-public sealed class EditorFileLog : IDisposable
+/// <remarks>Each message of <see cref="LogMessageType.Info"/> and above gets one line, followed by the text of its exception when it has one.</remarks>
+public sealed class EditorFileLog : LogListener
 {
     /// <summary>The age from which <see cref="DeleteOldLogs"/> deletes a log file.</summary>
     public static readonly TimeSpan Retention = TimeSpan.FromDays(7);
@@ -25,6 +26,7 @@ public sealed class EditorFileLog : IDisposable
     {
         FilePath = filePath;
         this.writer = writer;
+        MinimumLevel = LogMessageType.Info;
     }
 
     /// <summary>Gets the path of the file that this session writes.</summary>
@@ -86,39 +88,58 @@ public sealed class EditorFileLog : IDisposable
         return new EditorFileLog(filePath, streamWriter);
     }
 
-    /// <summary>Writes one line for a message of <see cref="LogMessageType.Info"/> and above, with the exception of the message after it.</summary>
+    /// <summary>Writes one line for a message of <see cref="LogMessageType.Info"/> and above, with the text of its exception after it.</summary>
     /// <param name="message">The message to write; lower levels are skipped.</param>
     public void OnMessageLogged(ILogMessage message)
     {
         if (message.Type < LogMessageType.Info)
             return;
 
-        string line = $"{DateTime.Now.ToString(TimestampFormat, CultureInfo.InvariantCulture)} {message}";
-        LogMessage? logMessage = message as LogMessage;
+        WriteMessage(message);
+    }
 
-        // Messages arrive from many threads; one write at a time keeps the lines whole.
-        lock (writerLock)
-        {
-            if (writer is null)
-                return;
+    /// <inheritdoc/>
+    protected override void OnLog(ILogMessage logMessage)
+    {
+        WriteMessage(logMessage);
+    }
 
-            writer.WriteLine(line);
-            if (logMessage?.Exception is not null)
-                writer.WriteLine(logMessage.Exception.ToString());
-        }
+    /// <inheritdoc/>
+    protected override string GetDefaultText(ILogMessage logMessage)
+    {
+        // The default text of the base class ends with the exception, which the file writes on a line of its own.
+        string module = logMessage.Module != null ? $" [{logMessage.Module}]:" : string.Empty;
+        return $"{DateTime.Now.ToString(TimestampFormat, CultureInfo.InvariantCulture)}{module} {logMessage.Type}: {logMessage.Text}";
     }
 
     /// <summary>Flushes the lines that are still buffered and closes the file.</summary>
-    public void Dispose()
+    public override void Dispose()
     {
         lock (writerLock)
         {
-            if (writer is null)
+            if (writer == null)
                 return;
 
             writer.Flush();
             writer.Dispose();
             writer = null;
+        }
+    }
+
+    private void WriteMessage(ILogMessage message)
+    {
+        string line = GetDefaultText(message);
+        string exceptionText = GetExceptionText(message);
+
+        // Messages arrive from many threads; one write at a time keeps the lines whole.
+        lock (writerLock)
+        {
+            if (writer == null)
+                return;
+
+            writer.WriteLine(line);
+            if (exceptionText.Length > 0)
+                writer.WriteLine(exceptionText);
         }
     }
 
