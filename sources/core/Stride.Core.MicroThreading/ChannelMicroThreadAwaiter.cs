@@ -11,12 +11,12 @@ public class ChannelMicroThreadAwaiter<T> : ICriticalNotifyCompletion
 
     private bool isCompleted;
 
-    internal MicroThread MicroThread;
+    internal MicroThread? MicroThread;
     internal Action Continuation;
     internal T Result;
     internal bool YieldOnAwait;
 
-    public static ChannelMicroThreadAwaiter<T> New(MicroThread microThread)
+    public static ChannelMicroThreadAwaiter<T> New(MicroThread? microThread)
     {
         lock (pool)
         {
@@ -35,7 +35,7 @@ public class ChannelMicroThreadAwaiter<T> : ICriticalNotifyCompletion
         }
     }
 
-    public ChannelMicroThreadAwaiter(MicroThread microThread)
+    public ChannelMicroThreadAwaiter(MicroThread? microThread)
     {
         MicroThread = microThread;
     }
@@ -47,9 +47,9 @@ public class ChannelMicroThreadAwaiter<T> : ICriticalNotifyCompletion
 
     public void OnCompleted(Action continuation)
     {
-        if (YieldOnAwait)
+        if (YieldOnAwait && MicroThread is { } microThread)
         {
-            MicroThread.ScheduleContinuation(ScheduleMode.Last, continuation);
+            microThread.ScheduleContinuation(ScheduleMode.Last, continuation);
             return;
         }
 
@@ -58,9 +58,9 @@ public class ChannelMicroThreadAwaiter<T> : ICriticalNotifyCompletion
 
     public void UnsafeOnCompleted(Action continuation)
     {
-        if (YieldOnAwait)
+        if (YieldOnAwait && MicroThread is { } microThread)
         {
-            MicroThread.ScheduleContinuation(ScheduleMode.Last, continuation);
+            microThread.ScheduleContinuation(ScheduleMode.Last, continuation);
             return;
         }
 

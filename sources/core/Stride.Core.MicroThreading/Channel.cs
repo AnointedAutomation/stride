@@ -67,17 +67,17 @@ public class Channel<T>
         receiver.IsCompleted = true;
 
         MicroThread? current = MicroThread.Current;
-        ChannelMicroThreadAwaiter<T> senderAwaiter = ChannelMicroThreadAwaiter<T>.New(current!);
+        ChannelMicroThreadAwaiter<T> senderAwaiter = ChannelMicroThreadAwaiter<T>.New(current);
         senderAwaiter.Result = data;
 
         if (Preference == ChannelPreference.PreferSender)
         {
-            receiver.MicroThread.ScheduleContinuation(ScheduleMode.Last, receiver.Continuation);
+            receiver.MicroThread?.ScheduleContinuation(ScheduleMode.Last, receiver.Continuation);
             senderAwaiter.IsCompleted = true;
         }
         else if (Preference == ChannelPreference.PreferReceiver)
         {
-            receiver.MicroThread.ScheduleContinuation(ScheduleMode.First, receiver.Continuation);
+            receiver.MicroThread?.ScheduleContinuation(ScheduleMode.First, receiver.Continuation);
             if (current == null)
             {
                 // Nothing to yield outside a micro thread: the caller continues at once.
@@ -112,17 +112,17 @@ public class Channel<T>
         sender.IsCompleted = true;
 
         MicroThread? current = MicroThread.Current;
-        ChannelMicroThreadAwaiter<T> receiverAwaiter = ChannelMicroThreadAwaiter<T>.New(current!);
+        ChannelMicroThreadAwaiter<T> receiverAwaiter = ChannelMicroThreadAwaiter<T>.New(current);
         receiverAwaiter.Result = sender.Result;
 
         if (Preference == ChannelPreference.PreferReceiver)
         {
-            sender.MicroThread.ScheduleContinuation(ScheduleMode.Last, sender.Continuation);
+            sender.MicroThread?.ScheduleContinuation(ScheduleMode.Last, sender.Continuation);
             receiverAwaiter.IsCompleted = true;
         }
         else if (Preference == ChannelPreference.PreferSender)
         {
-            sender.MicroThread.ScheduleContinuation(ScheduleMode.First, sender.Continuation);
+            sender.MicroThread?.ScheduleContinuation(ScheduleMode.First, sender.Continuation);
             if (current == null)
             {
                 // Nothing to yield outside a micro thread: the caller continues at once.
