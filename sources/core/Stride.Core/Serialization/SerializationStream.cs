@@ -85,7 +85,8 @@ public abstract class SerializationStream
     /// <summary>
     /// Serializes the specified string value.
     /// </summary>
-    /// <param name="value">The value to serialize</param>
+    /// <param name="value">The value to serialize. Must not be null.</param>
+    /// <exception cref="ArgumentNullException">Writers throw when <paramref name="value"/> is null; null strings are handled by the member serializer layer.</exception>
     public abstract void Serialize(ref string value);
 
     /// <summary>

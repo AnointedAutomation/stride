@@ -77,6 +77,9 @@ public class BinarySerializationWriter : SerializationStream
     /// <inheritdoc />
     public override void Serialize(ref string value)
     {
+        if (value == null)
+            throw new ArgumentNullException(nameof(value), "SerializationStream.Serialize(ref string) does not accept null. Serialize nullable strings through a member or DataSerializer<string> obtained from MemberSerializer<string>.Create, which writes the null flag.");
+
         Writer.Write(value);
     }
 
