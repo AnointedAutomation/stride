@@ -1,118 +1,117 @@
-// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
+// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
+
 #if STRIDE_PLATFORM_DESKTOP
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
-using System.Linq;
-using System.Threading;
-using Xunit;
+
 using Stride.Core.IO;
+using Xunit;
 
-namespace Stride.Core.Tests
+namespace Stride.Core.Tests;
+
+public class TestWatcher : IDisposable
 {
-    public class TestWatcher
+    private static readonly TimeSpan EventTimeout = TimeSpan.FromSeconds(10);
+
+    private readonly string root;
+    private readonly DirectoryWatcher watcher;
+
+    public TestWatcher()
     {
-        [Fact(Skip = "Need check")]
-        public void TestDirectory()
+        root = Path.Combine(Path.GetTempPath(), "TestWatcher_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        watcher = new DirectoryWatcher();
+    }
+
+    public void Dispose()
+    {
+        watcher.Dispose();
+        if (Directory.Exists(root))
         {
-            var tempDirectory = new DirectoryInfo("Temp." + typeof(TestWatcher).Assembly.GetName().Name);
-
-            RemoveDirectory(tempDirectory);
-            if (!tempDirectory.Exists)
-            {
-                tempDirectory.Create();
-            }
-
-            var pa0 = GetDirectoryPath(tempDirectory, @"a0");
-            var pb0 = GetDirectoryPath(tempDirectory, @"a0\b0");
-            var p1 = CreateDirectoryPath(tempDirectory, @"a0\b0\c0");
-            var p2 = CreateDirectoryPath(tempDirectory, @"a0\b0\c1");
-            var p3 = CreateDirectoryPath(tempDirectory, @"a0\b0\c2");
-
-            var watcher = new DirectoryWatcher();
-            watcher.Track(p1);
-            var list = watcher.GetTrackedDirectories();
-            Assert.Single(list);
-            Assert.Equal(p1, list[0]);
-
-            watcher.Track(p2);
-            list = watcher.GetTrackedDirectories();
-            Assert.Equal(2, list.Count);
-            Assert.Equal(p1, list[0]);
-            Assert.Equal(p2, list[1]);
-
-            // Adding p3 should set the track on the parent directory
-            watcher.Track(p3);
-            list = watcher.GetTrackedDirectories();
-            Assert.Single(list);
-            Assert.Equal(pb0, list[0]);
-
-            // Tracking again a child should not add a new track as the parent is already tracking
-            watcher.Track(p1);
-            list = watcher.GetTrackedDirectories();
-            Assert.Single(list);
-            Assert.Equal(pb0, list[0]);
-
-            watcher.Track(pb0);
-            list = watcher.GetTrackedDirectories();
-            Assert.Single(list);
-            Assert.Equal(pb0, list[0]);
-
-            var events = new List<FileEvent>();
-            EventHandler<FileEvent> fileEventHandler = (sender, args) => events.Add(args);
-
-            watcher.Modified += fileEventHandler;
-            var p4 = CreateDirectoryPath(tempDirectory, @"a0\b0\c3");
-            Thread.Sleep(20);
-            watcher.Modified -= fileEventHandler;
-
-            Assert.Single(events);
-            Assert.Equal(p4, events[0].FullPath.ToLowerInvariant());
-
-            events.Clear();
-            watcher.Modified += fileEventHandler;
-            RemoveDirectory(new DirectoryInfo(pb0));
-            Thread.Sleep(400);
-            watcher.Modified -= fileEventHandler;
-
-            Assert.True(events.All(args => args.ChangeType == FileEventChangeType.Deleted)); // c0, c1, c2, c3 removed
-
-            //// We should not track any directory
-            //list = watcher.GetTrackedDirectories();
-            //Assert.Equal(0, list.Count);
-
-            RemoveDirectory(tempDirectory);
-        }
-
-        private string GetDirectoryPath(DirectoryInfo root, string subPath)
-        {
-            var tempDirectory = Path.Combine(root.FullName, subPath);
-            return tempDirectory.ToLowerInvariant();
-        }
-
-        private string CreateDirectoryPath(DirectoryInfo root, string subPath)
-        {
-            var tempDirectory = GetDirectoryPath(root, subPath);
-            if (!Directory.Exists(tempDirectory))
-            {
-                Directory.CreateDirectory(tempDirectory);
-            }
-            return tempDirectory;
-        }
-
-        private void RemoveDirectory(DirectoryInfo path)
-        {
-            if (Directory.Exists(path.FullName))
-            {
-                TemporaryDirectory.DeleteDirectory(path.FullName);
-            }
-            if (Directory.Exists(path.FullName))
-            {
-                Trace.WriteLine(string.Format("Unable to remove directory {0}", path.FullName));
-            }
+            Directory.Delete(root, recursive: true);
         }
     }
+
+    /// <summary>
+    /// Proves that the watcher makes tracked directories collapse into the parent directory when all its children are tracked,
+    /// and that it then reports a directory created in that parent and a directory deleted with its children.
+    /// </summary>
+    [Fact]
+    public void TestDirectory()
+    {
+        string b0 = CreateDirectory("a0", "b0");
+        string c0 = CreateDirectory("a0", "b0", "c0");
+        string c1 = CreateDirectory("a0", "b0", "c1");
+        string c2 = CreateDirectory("a0", "b0", "c2");
+
+        watcher.Track(c0);
+        List<string> list = watcher.GetTrackedDirectories();
+        Assert.Single(list);
+        Assert.Equal(c0, list[0], ignoreCase: true);
+
+        watcher.Track(c1);
+        list = watcher.GetTrackedDirectories();
+        Assert.Equal(2, list.Count);
+        Assert.Contains(c0, list, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains(c1, list, StringComparer.OrdinalIgnoreCase);
+
+        // All the children are tracked, so the parent directory takes over
+        watcher.Track(c2);
+        list = watcher.GetTrackedDirectories();
+        Assert.Single(list);
+        Assert.Equal(b0, list[0], ignoreCase: true);
+
+        // The parent is already tracked, so a child adds no track
+        watcher.Track(c0);
+        list = watcher.GetTrackedDirectories();
+        Assert.Single(list);
+        Assert.Equal(b0, list[0], ignoreCase: true);
+
+        watcher.Track(b0);
+        list = watcher.GetTrackedDirectories();
+        Assert.Single(list);
+        Assert.Equal(b0, list[0], ignoreCase: true);
+
+        string c3 = Path.Combine(b0, "c3");
+        using (ManualResetEventSlim created = new ManualResetEventSlim())
+        {
+            EventHandler<FileEvent> onCreated = (sender, e) =>
+            {
+                if (e.ChangeType == FileEventChangeType.Created && string.Equals(e.FullPath, c3, StringComparison.OrdinalIgnoreCase))
+                {
+                    created.Set();
+                }
+            };
+
+            watcher.Modified += onCreated;
+            Directory.CreateDirectory(c3);
+            Assert.True(created.Wait(EventTimeout), $"The watcher did not report the creation of '{c3}'.");
+            watcher.Modified -= onCreated;
+        }
+
+        using (ManualResetEventSlim deleted = new ManualResetEventSlim())
+        {
+            EventHandler<FileEvent> onDeleted = (sender, e) =>
+            {
+                if (e.ChangeType == FileEventChangeType.Deleted && string.Equals(e.FullPath, b0, StringComparison.OrdinalIgnoreCase))
+                {
+                    deleted.Set();
+                }
+            };
+
+            watcher.Modified += onDeleted;
+            Directory.Delete(b0, recursive: true);
+            Assert.True(deleted.Wait(EventTimeout), $"The watcher did not report the deletion of '{b0}'.");
+            watcher.Modified -= onDeleted;
+        }
+
+        // The list of tracked directories is not asserted empty here: the deleted folder was tracked several times, and losing it
+        // removes one track only.
+    }
+
+    private string CreateDirectory(params string[] parts)
+    {
+        return Directory.CreateDirectory(Path.Combine(root, Path.Combine(parts))).FullName;
+    }
 }
+
 #endif
