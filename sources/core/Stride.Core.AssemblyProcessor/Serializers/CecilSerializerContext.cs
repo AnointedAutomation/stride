@@ -206,15 +206,44 @@ internal class CecilSerializerContext
         return serializerType;
     }
 
+    /// <summary>
+    /// Tells whether <paramref name="type"/> contains a generic parameter that is not a parameter of
+    /// <paramref name="genericType"/> itself, so that a serializer of <paramref name="genericType"/> cannot express it.
+    /// </summary>
+    private static bool HasForeignGenericParameter(TypeReference type, TypeReference genericType)
+    {
+        switch (type)
+        {
+            case GenericParameter genericParameter:
+                return genericParameter.Owner is not TypeReference owner
+                    || (!TypeReferenceEqualityComparer.Default.Equals(owner, genericType)
+                        && !TypeReferenceEqualityComparer.Default.Equals(owner.Resolve(), genericType.Resolve()));
+            case GenericInstanceType genericInstanceType:
+                return HasForeignGenericParameter(genericInstanceType.ElementType, genericType)
+                    || genericInstanceType.GenericArguments.Any(genericArgument => HasForeignGenericParameter(genericArgument, genericType));
+            case TypeSpecification typeSpecification:
+                return HasForeignGenericParameter(typeSpecification.ElementType, genericType);
+            default:
+                return false;
+        }
+    }
+
     private void CollectSerializerDependencies(TypeReference type, SerializableTypeInfo serializableTypeInfo, string profile = "Default", SerializerDescriptor? descriptor = null)
     {
         // Find the nearest serializable base type so the generated serializer can chain to it
         for (var baseType = type; (baseType = ResolveGenericsVisitor.Process(baseType, baseType.Resolve().BaseType)) != null;)
         {
-            if (baseType.ContainsGenericParameter())
-                continue; // ResolveGenericsVisitor failed, the type it returned is not closed, we can't serialize it
+            // An open base is fine when it is open only over the generic parameters of the type itself: the generated
+            // serializer has the same parameters, so the base can be closed with them. Any other open base is a type
+            // left open by ResolveGenericsVisitor, which we can't serialize.
+            if (HasForeignGenericParameter(baseType, type))
+                continue;
 
-            var parentSerializableTypeInfo = ResolveSerializer(baseType, false, profile);
+            // An open base is only checked through its definition: registering the base closed over the generic
+            // parameters of this type would write them inside a serializer attribute, which holds closed types only.
+            var parentSerializableTypeInfo = baseType.ContainsGenericParameter()
+                ? ResolveSerializer(baseType.Resolve(), false, profile, generic: true)
+                : ResolveSerializer(baseType, false, profile);
             if (parentSerializableTypeInfo?.SerializerType is not null)
             {
                 if (descriptor is not null)

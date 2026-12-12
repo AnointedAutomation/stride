@@ -337,4 +337,82 @@ public partial class TestSerialization
         var member = Assert.IsType<IncompatibleMemberB>(target.Member);
         Assert.Equal(42.0f, member.F);
     }
+
+    /// <summary>
+    /// Proves that a generic type deriving from a generic inherited base keeps the base members when it is serialized
+    /// with a value type argument.
+    /// </summary>
+    [Theory]
+    [InlineData(SerializationBackend.Binary)]
+    public void TestSerializationGenericSubclassOfGenericBase(SerializationBackend serializationBackend)
+    {
+        var source = new GenericDerived<int> { A = 1, Value = 7, B = 2 };
+        var copy = CopyBySerialization(source, serializationBackend);
+
+        Assert.Equal(1, copy.A);
+        Assert.Equal(7, copy.Value);
+        Assert.Equal(2, copy.B);
+    }
+
+    /// <summary>
+    /// Proves that a generic type deriving from a generic inherited base keeps the base members when it is serialized
+    /// with a reference type argument.
+    /// </summary>
+    [Theory]
+    [InlineData(SerializationBackend.Binary)]
+    public void TestSerializationGenericSubclassOfGenericBaseWithReferenceType(SerializationBackend serializationBackend)
+    {
+        var source = new GenericDerived<string> { A = 1, Value = "x", B = 2 };
+        var copy = CopyBySerialization(source, serializationBackend);
+
+        Assert.Equal(1, copy.A);
+        Assert.Equal("x", copy.Value);
+        Assert.Equal(2, copy.B);
+    }
+
+    /// <summary>
+    /// Proves that a type deriving from a closed generic inherited base still keeps the base members.
+    /// </summary>
+    [Theory]
+    [InlineData(SerializationBackend.Binary)]
+    public void TestSerializationSubclassOfClosedGenericBase(SerializationBackend serializationBackend)
+    {
+        var source = new ClosedDerived { A = 1, Value = 7, B = 2 };
+        var copy = CopyBySerialization(source, serializationBackend);
+
+        Assert.Equal(1, copy.A);
+        Assert.Equal(7, copy.Value);
+        Assert.Equal(2, copy.B);
+    }
+
+}
+
+// Top-level: the assembly processor does not serialize a generic type declared inside another type.
+
+[DataContract(Inherited = true)]
+public class GenericBase<T>
+{
+    public int A { get; set; }
+    public T Value { get; set; } = default!;
+}
+
+public class GenericDerived<T> : GenericBase<T>
+{
+    public int B { get; set; }
+}
+
+public class ClosedDerived : GenericBase<int>
+{
+    public int B { get; set; }
+}
+
+/// <summary>
+/// Names the closed forms of <see cref="GenericDerived{T}"/> in a serialized type, which is how the assembly
+/// processor learns about them and registers their serializers.
+/// </summary>
+[DataContract]
+public class GenericDerivedHolder
+{
+    public GenericDerived<int> Int = null!;
+    public GenericDerived<string> String = null!;
 }
