@@ -6,20 +6,28 @@ using System.Reflection.Emit;
 using Stride.Core.Diagnostics;
 using Stride.Core.Reflection;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Stride.Core.Assets.Tests;
 
 /// <summary>
 /// Tests that a session loads the asset assemblies of every package it holds, whatever path of references leads to them.
 /// </summary>
-public class PackageSessionTests : IDisposable
+public class PackageSessionTests(ITestOutputHelper output) : IDisposable
 {
     private readonly string directory = Path.Combine(Path.GetTempPath(), "Stride.PackageSession." + Guid.NewGuid().ToString("N"));
 
     public void Dispose()
     {
-        try { Directory.Delete(directory, recursive: true); }
-        catch (IOException) { /* a file loaded by path stays locked */ }
+        try
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The session loads the emitted assembly from disk, and Windows locks it until the test host exits.
+            output.WriteLine($"Unable to delete the temporary directory [{directory}]: {ex.Message}");
+        }
     }
 
     /// <summary>

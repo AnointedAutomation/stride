@@ -609,9 +609,9 @@ internal class SerializationProcessor : IAssemblyDefinitionProcessor
             if (!type.IsClass || type.IsAbstract)
                 continue;
 
-            for (var baseType = type.BaseType; baseType is not null;)
+            for (var baseType = type.BaseType; baseType != null;)
             {
-                if (baseType.FullName == AssetTypeFullName)
+                if (string.Equals(baseType.FullName, AssetTypeFullName, StringComparison.Ordinal))
                     return true;
 
                 TypeDefinition? resolvedBaseType;
@@ -624,7 +624,7 @@ internal class SerializationProcessor : IAssemblyDefinitionProcessor
                     throw new InvalidOperationException($"Unable to resolve the base type [{baseType.FullName}] of type [{type.FullName}].", ex);
                 }
 
-                if (resolvedBaseType is null)
+                if (resolvedBaseType == null)
                     throw new InvalidOperationException($"Unable to resolve the base type [{baseType.FullName}] of type [{type.FullName}].");
 
                 baseType = resolvedBaseType.BaseType;

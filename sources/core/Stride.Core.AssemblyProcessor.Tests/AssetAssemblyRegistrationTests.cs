@@ -10,6 +10,11 @@ namespace Stride.Core.AssemblyProcessor.Tests;
 /// Tests the scan that decides whether an assembly is registered in the <c>Assets</c> category, where the editor and
 /// the asset compiler look for asset types.
 /// </summary>
+/// <remarks>
+/// The modules are built in memory, not read from built assemblies: this project must not reference the engine, which a
+/// reference to a built asset assembly would. The base type lives in another module, as <c>Stride.Core.Assets.Asset</c>
+/// does for a game.
+/// </remarks>
 public class AssetAssemblyRegistrationTests
 {
     /// <summary>
