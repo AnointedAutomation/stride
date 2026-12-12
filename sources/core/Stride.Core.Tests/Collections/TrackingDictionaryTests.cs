@@ -51,6 +51,71 @@ public class TrackingDictionaryTests
         Assert.Equal(10, eventArgs.Item);
     }
 
+    /// <summary>
+    /// Proves that removing a key/value pair that is in the dictionary removes it, returns <see langword="true"/> and
+    /// raises one Remove event that carries the key and the value.
+    /// </summary>
+    [Fact]
+    public void RemoveKeyValuePair_ExistingItem_RemovesItemAndTriggersEvent()
+    {
+        var dict = new TrackingDictionary<string, int> { { "key1", 10 } };
+        TrackingCollectionChangedEventArgs? eventArgs = null;
+        var eventCount = 0;
+        dict.CollectionChanged += (sender, args) =>
+        {
+            eventCount++;
+            if (args.Action == NotifyCollectionChangedAction.Remove)
+                eventArgs = args;
+        };
+
+        var result = dict.Remove(new KeyValuePair<string, int>("key1", 10));
+
+        Assert.True(result);
+        Assert.Empty(dict);
+        Assert.Equal(1, eventCount);
+        Assert.NotNull(eventArgs);
+        Assert.Equal(NotifyCollectionChangedAction.Remove, eventArgs.Action);
+        Assert.Equal("key1", eventArgs.Key);
+        Assert.Equal(10, eventArgs.Item);
+    }
+
+    /// <summary>
+    /// Proves that removing a key/value pair whose value does not match the stored value returns
+    /// <see langword="false"/>, keeps the item and raises no event.
+    /// </summary>
+    [Fact]
+    public void RemoveKeyValuePair_MismatchedValue_KeepsItemAndRaisesNoEvent()
+    {
+        var dict = new TrackingDictionary<string, int> { { "key1", 10 } };
+        var eventCount = 0;
+        dict.CollectionChanged += (sender, args) => eventCount++;
+
+        var result = dict.Remove(new KeyValuePair<string, int>("key1", 99));
+
+        Assert.False(result);
+        Assert.Single(dict);
+        Assert.Equal(10, dict["key1"]);
+        Assert.Equal(0, eventCount);
+    }
+
+    /// <summary>
+    /// Proves that removing a key/value pair that is not in the dictionary returns <see langword="false"/> and raises
+    /// no event.
+    /// </summary>
+    [Fact]
+    public void RemoveKeyValuePair_MissingKey_RaisesNoEvent()
+    {
+        var dict = new TrackingDictionary<string, int>();
+        var eventCount = 0;
+        dict.CollectionChanged += (sender, args) => eventCount++;
+
+        var result = dict.Remove(new KeyValuePair<string, int>("key1", 10));
+
+        Assert.False(result);
+        Assert.Empty(dict);
+        Assert.Equal(0, eventCount);
+    }
+
     [Fact]
     public void Remove_ReturnsFalseForNonExistingKey()
     {
