@@ -390,32 +390,28 @@ namespace Stride.Assets.Presentation.AssetEditors
                     return new AssemblyChangedEvent(trackedAssembly.LoadedAssembly, AssemblyChangeType.Project, trackedAssembly.Project.FilePath, trackedAssembly.Project);
                 }
 
-                var directoryName = Path.GetDirectoryName(trackedAssembly.Project.FilePath) + Path.DirectorySeparatorChar;
-                var changedFileDirectoryName = Path.GetDirectoryName(changedFile) + Path.DirectorySeparatorChar;
+                var directoryName = Path.GetDirectoryName(trackedAssembly.Project.FilePath);
 
                 // Only handle .cs files under this project's directory (DefaultItems auto import *.cs).
                 // TODO: Check actual unevaluated .csproj to get the auto includes/excludes?
-                if (Path.GetExtension(changedFile)?.ToLowerInvariant() != ".cs"
-                    || !changedFileDirectoryName.StartsWith(directoryName, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                switch (e.ChangeType)
+                var sourceChange = ProjectSourceChanges.Classify(e.ChangeType, e.FullPath, renameEvent?.OldFullPath, directoryName);
+                switch (sourceChange)
                 {
-                    // File membership changed: reconcile the asset tree (no MSBuild/workspace reload).
-                    case FileEventChangeType.Created:
-                    case FileEventChangeType.Deleted:
-                    case FileEventChangeType.Renamed:
-                        return new AssemblyChangedEvent(trackedAssembly.LoadedAssembly, AssemblyChangeType.ProjectAssets, e.FullPath, trackedAssembly.Project)
+                    // Content changed, or a temporary file renamed over a script: reload just this document's text.
+                    case SourceFileChange.Content:
+                        return new AssemblyChangedEvent(trackedAssembly.LoadedAssembly, AssemblyChangeType.Source, e.FullPath, trackedAssembly.Project)
                         {
                             SourceChangeType = e.ChangeType,
                             OldChangedFile = renameEvent?.OldFullPath,
                         };
 
-                    // Content changed: reload just this document's text.
-                    case FileEventChangeType.Changed:
-                        return new AssemblyChangedEvent(trackedAssembly.LoadedAssembly, AssemblyChangeType.Source, changedFile, trackedAssembly.Project)
+                    // File membership changed: reconcile the asset tree (no MSBuild/workspace reload).
+                    case SourceFileChange.Membership:
+                    case SourceFileChange.MembershipAndContent:
+                        return new AssemblyChangedEvent(trackedAssembly.LoadedAssembly, AssemblyChangeType.ProjectAssets, e.FullPath, trackedAssembly.Project)
                         {
-                            SourceChangeType = FileEventChangeType.Changed,
+                            SourceChangeType = e.ChangeType,
+                            OldChangedFile = renameEvent?.OldFullPath,
                         };
                 }
             }
