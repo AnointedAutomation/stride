@@ -136,6 +136,7 @@ sources/sdk/
 +-- Stride.Build.Sdk/
 |   +-- Stride.PackageMetadata.props           # NuGet metadata shared by the engine packages
 |   +-- nuget-icon.png                         # Icon of the engine packages
+|   +-- nuget-readme.md                        # README of the engine packages
 |   +-- Sdk/
 |       +-- Sdk.props                          # Entry point (before project file)
 |       +-- Sdk.targets                        # Entry point (after project file)

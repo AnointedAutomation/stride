@@ -6,13 +6,16 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://stride3d.net</PackageProjectUrl>
     <PackageIcon>nuget-icon.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/stride3d/stride</RepositoryUrl>
     <Copyright>Copyright © Stride contributors</Copyright>
     <Authors>Stride contributors</Authors>
   </PropertyGroup>
 
+  <!-- A project with its own README sets PackageReadmeFile and packs it after this import, which replaces both items. -->
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)nuget-icon.png" Pack="true" PackagePath="" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)nuget-readme.md" Pack="true" PackagePath="README.md" Visible="false" />
   </ItemGroup>
 
 </Project>
