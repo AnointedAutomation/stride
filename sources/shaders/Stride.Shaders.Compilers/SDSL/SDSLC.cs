@@ -142,7 +142,7 @@ public record struct SDSLC(IExternalShaderLoader ShaderLoader)
             }
         }
 
-        return lastBuffer != null;
+        return true;
     }
 
     /// <summary>

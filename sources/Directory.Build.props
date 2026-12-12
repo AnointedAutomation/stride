@@ -22,5 +22,7 @@
          a plugin outside this repository opts in per id. Stride's own projects (the editors, the built-in plugins,
          the tests) change with it, so they all opt in here, in one place. -->
     <NoWarn>$(NoWarn);CS1591;VSTHRD200;STREXP001;STREXP002;STREXP003;STREXP004;STREXP005;STREXP006;STREXP007;STREXP008;STREXP009;STREXP010;STREXP011</NoWarn>
+    <!-- A struct compared with null is always false or true; fail the build. -->
+    <WarningsAsErrors>$(WarningsAsErrors);CS8073</WarningsAsErrors>
   </PropertyGroup>
 </Project>

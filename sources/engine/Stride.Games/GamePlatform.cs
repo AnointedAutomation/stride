@@ -327,10 +327,6 @@ namespace Stride.Games
 
         protected void AddDevice(DisplayMode mode,  GraphicsDeviceInformation deviceBaseInfo, GameGraphicsParameters preferredParameters, List<GraphicsDeviceInformation> graphicsDeviceInfos)
         {
-            // TODO: Temporary woraround
-            if (mode == null)
-                mode = new DisplayMode(PixelFormat.R8G8B8A8_UNorm, 800, 480, new Rational(60, 1));
-
             var deviceInfo = deviceBaseInfo.Clone();
 
             deviceInfo.PresentationParameters.RefreshRate = mode.RefreshRate;
