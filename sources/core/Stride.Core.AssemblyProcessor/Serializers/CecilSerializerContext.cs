@@ -11,6 +11,8 @@ internal class CecilSerializerContext
 {
     private readonly TextWriter log;
 
+    public TextWriter Log => log;
+
     public CecilSerializerContext(PlatformType platform, AssemblyDefinition assembly, TextWriter log)
     {
         Platform = platform;

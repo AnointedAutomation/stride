@@ -570,13 +570,13 @@ internal class SerializationProcessor : IAssemblyDefinitionProcessor
         // Emit: AssemblyRegistry.Register(typeof(Factory).GetTypeInfo().Assembly, new[] { "Engine" });
         // An assembly that defines asset types also goes to the Assets category, where the editor and the asset compiler
         // look for them: a game does not have to register its asset assemblies by hand.
-        var categories = ContainsAssetType(module)
+        string[] categories = ContainsAssetType(module, serializerContext.Log)
             ? new[] { Reflection.AssemblyCommonCategories.Engine, Reflection.AssemblyCommonCategories.Assets }
             : new[] { Reflection.AssemblyCommonCategories.Engine };
         il.EmitTypeofAssembly(serializerFactoryType, getTypeFromHandleRef, getTypeInfoRef, getAssemblyRef)
           .Emit(OpCodes.Ldc_I4, categories.Length)
           .Emit(OpCodes.Newarr, module.TypeSystem.String);
-        for (var i = 0; i < categories.Length; i++)
+        for (int i = 0; i < categories.Length; i++)
         {
             il.Emit(OpCodes.Dup)
               .Emit(OpCodes.Ldc_I4, i)
@@ -602,14 +602,14 @@ internal class SerializationProcessor : IAssemblyDefinitionProcessor
     /// A base type that cannot be resolved fails the processing: the categories an assembly registers with must not
     /// depend on which of its references happened to be readable.
     /// </remarks>
-    internal static bool ContainsAssetType(ModuleDefinition module)
+    internal static bool ContainsAssetType(ModuleDefinition module, TextWriter log)
     {
-        foreach (var type in module.GetTypes())
+        foreach (TypeDefinition type in module.GetTypes())
         {
             if (!type.IsClass || type.IsAbstract)
                 continue;
 
-            for (var baseType = type.BaseType; baseType != null;)
+            for (TypeReference? baseType = type.BaseType; baseType != null;)
             {
                 if (string.Equals(baseType.FullName, AssetTypeFullName, StringComparison.Ordinal))
                     return true;
@@ -621,17 +621,27 @@ internal class SerializationProcessor : IAssemblyDefinitionProcessor
                 }
                 catch (ResolutionException ex)
                 {
-                    throw new InvalidOperationException($"Unable to resolve the base type [{baseType.FullName}] of type [{type.FullName}].", ex);
+                    throw UnableToResolveBaseType(type, baseType, log, ex);
                 }
 
                 if (resolvedBaseType == null)
-                    throw new InvalidOperationException($"Unable to resolve the base type [{baseType.FullName}] of type [{type.FullName}].");
+                    throw UnableToResolveBaseType(type, baseType, log, null);
 
                 baseType = resolvedBaseType.BaseType;
             }
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Logs the failure to resolve a base type, and builds the exception that reports it.
+    /// </summary>
+    private static InvalidOperationException UnableToResolveBaseType(TypeDefinition type, TypeReference baseType, TextWriter log, Exception? innerException)
+    {
+        string message = $"Unable to resolve the base type [{baseType.FullName}] of type [{type.FullName}].";
+        log.WriteLine($"Error: {message}");
+        return innerException == null ? new InvalidOperationException(message) : new InvalidOperationException(message, innerException);
     }
 
     /// <summary>

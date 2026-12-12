@@ -23,12 +23,19 @@ public class PackageSessionTests(ITestOutputHelper output) : IDisposable
         {
             Directory.Delete(directory, recursive: true);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (IOException ex)
         {
-            // The session loads the emitted assembly from disk, and Windows locks it until the test host exits.
-            output.WriteLine($"Unable to delete the temporary directory [{directory}]: {ex.Message}");
+            LogDeleteFailure(ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            LogDeleteFailure(ex);
         }
     }
+
+    // The session loads the emitted assembly from disk, and Windows locks it until the test host exits.
+    private void LogDeleteFailure(Exception ex)
+        => output.WriteLine($"Unable to delete the temporary directory [{directory}]: {ex.Message}");
 
     /// <summary>
     /// Proves that the assembly of a library the game reaches only through another library is loaded, and registered in

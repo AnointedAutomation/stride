@@ -34,7 +34,7 @@ public class AssetAssemblyRegistrationTests
         var assetTypeReference = gameModule.ImportReference(assetType);
         gameModule.Types.Add(new TypeDefinition("Game", "MyAsset", TypeAttributes.Public | TypeAttributes.Class, assetTypeReference));
 
-        Assert.True(SerializationProcessor.ContainsAssetType(gameModule));
+        Assert.True(SerializationProcessor.ContainsAssetType(gameModule, TextWriter.Null));
     }
 
     /// <summary>
@@ -49,7 +49,7 @@ public class AssetAssemblyRegistrationTests
         gameModule.Types.Add(baseType);
         gameModule.Types.Add(new TypeDefinition("Game", "MyDerivedComponent", TypeAttributes.Public | TypeAttributes.Class, baseType));
 
-        Assert.False(SerializationProcessor.ContainsAssetType(gameModule));
+        Assert.False(SerializationProcessor.ContainsAssetType(gameModule, TextWriter.Null));
     }
 
     private static ModuleDefinition CreateModule(string name, IAssemblyResolver resolver)
