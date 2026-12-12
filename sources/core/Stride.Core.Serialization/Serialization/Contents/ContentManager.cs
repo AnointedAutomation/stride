@@ -725,8 +725,9 @@ public sealed partial class ContentManager : IContentManager
                 }
             }
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            Log.Warning($"Could not compute asset suggestions for the missing asset '{url}'.", exception);
             // Suggestions are best effort; an index map that cannot enumerate must not replace the real error
         }
 
