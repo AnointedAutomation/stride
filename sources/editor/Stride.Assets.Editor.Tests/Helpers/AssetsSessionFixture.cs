@@ -7,7 +7,6 @@ using Stride.Core;
 using Stride.Core.Assets;
 using Stride.Core.Assets.Editor.Tests.Helpers;
 using Stride.Core.Assets.Editor.Services;
-using Stride.Core.Assets.Editor.Tests.Helpers;
 using Stride.Core.Assets.Editor.ViewModels;
 using Stride.Core.IO;
 using Stride.Core.Presentation.Quantum.ViewModels;
@@ -125,20 +124,8 @@ public sealed class AssetsSessionFixture : IAsyncDisposable
     public static DispatcherTask<AssetsSessionFixture> OpenWithLibraryAsync(bool initializeEditor, (string Location, Asset Asset)[] mainAssets, (string Location, Asset Asset)[] libraryAssets)
     {
         // One dispatcher call at a time, as on the UI thread: the session raises its events on the thread pool
-        return OpenWithLibraryAsync(initializeEditor, new ExclusiveDispatcherService(), mainAssets, libraryAssets);
-    }
-
-    /// <summary>
-    /// Saves a package with the given assets and a library package that it depends on, with the given dispatcher as the UI
-    /// thread, then opens the session and imports the library project.
-    /// </summary>
-    /// <param name="initializeEditor">Whether to run the editor plugin's session initialization (build services, commands and updaters).</param>
-    /// <param name="dispatcher">The dispatcher of the UI thread; an exclusive one opens the session in it, another one from it.</param>
-    public static DispatcherTask<AssetsSessionFixture> OpenWithLibraryAsync(bool initializeEditor, IDispatcherService dispatcher, (string Location, Asset Asset)[] mainAssets, (string Location, Asset Asset)[] libraryAssets)
-    {
-        return dispatcher is ExclusiveDispatcherService
-            ? DispatcherTask.InDispatcher(() => OpenCoreAsync(initializeEditor, dispatcher, mainAssets, libraryAssets))
-            : new DispatcherTask<AssetsSessionFixture>(OpenCoreAsync(initializeEditor, dispatcher, mainAssets, libraryAssets));
+        var dispatcher = new ExclusiveDispatcherService();
+        return DispatcherTask.InDispatcher(() => OpenCoreAsync(initializeEditor, dispatcher, mainAssets, libraryAssets));
     }
 
     private static async Task<AssetsSessionFixture> OpenCoreAsync(bool initializeEditor, IDispatcherService dispatcher, (string Location, Asset Asset)[] assets, (string Location, Asset Asset)[]? libraryAssets = null)
