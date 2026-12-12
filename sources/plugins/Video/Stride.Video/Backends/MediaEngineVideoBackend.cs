@@ -97,8 +97,9 @@ internal sealed unsafe class MediaEngineVideoBackend : VideoBackend
             mediaEngineEx->SetSourceFromByteStream(byteStream, uri_bstr);
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            VideoInstance.Logger.Error($"Failed to initialize the video from '{url}'.", exception);
             ReleaseMedia();
             return false;
         }

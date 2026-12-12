@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Stride.Core.Assets;
 using Stride.Core.Assets.Editor.Services;
+using Stride.Core.Diagnostics;
 using Stride.Core.Assets.Editor.ViewModel;
 using Stride.Core.Assets.Editor.ViewModels;
 using Stride.Core.Serialization;
@@ -51,6 +52,8 @@ namespace Stride.Assets.Presentation
                 cancellationTokenSource.Cancel();
             }
         }
+
+        private static readonly Logger Log = GlobalLogger.GetLogger(nameof(EffectCompilerServerSession));
 
         private readonly SessionViewModel session;
         private readonly IDispatcherService dispatcher;
@@ -109,9 +112,9 @@ namespace Stride.Assets.Presentation
                 // Run main socket loop
                 Task.Run(() => effectCompilerMessageLayer.MessageLoop());
             }
-            catch
+            catch (Exception exception)
             {
-                // TODO: Log error
+                Log.Error($"Failed to start the effect compiler server for package '{package.Package.Meta.Name}'.", exception);
             }
         }
 
@@ -294,10 +297,9 @@ namespace Stride.Assets.Presentation
                         UpdateImportEffectLogPendingCount(session.ImportEffectLogPendingCount + 1);
                     }
                 }
-                catch
+                catch (Exception exception)
                 {
-                    // TODO Log error
-                    //Log.Warning("Received an effect compilation request which could not be decoded. Make sure Windows project compiled successfully and is up to date.");
+                    Log.Warning("Received an effect compilation request which could not be decoded. Make sure Windows project compiled successfully and is up to date.", exception);
                 }
             });
         }

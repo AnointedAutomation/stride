@@ -26,8 +26,10 @@ using NuGet.Protocol.Core.Types;
 using NuGet.Resolver;
 using NuGet.Versioning;
 using Stride.Core.Assets;
+using Stride.Core.Diagnostics;
 using Stride.Core.Extensions;
 using Stride.Core.Windows;
+using ILogger = NuGet.Common.ILogger;
 using ISettings = NuGet.Configuration.ISettings;
 using PackageSource = NuGet.Configuration.PackageSource;
 using PackageSourceProvider = NuGet.Configuration.PackageSourceProvider;
@@ -49,6 +51,8 @@ public partial class NugetStore : INugetDownloadProgress
     private long lastReportTicks;
 
     private readonly string? oldRootDirectory;
+
+    private static readonly Logger Log = GlobalLogger.GetLogger(nameof(NugetStore));
 
     private static readonly Regex powerShellProgressRegex = GetPowerShellProgressRegex();
 
@@ -547,8 +551,15 @@ public partial class NugetStore : INugetDownloadProgress
                         var extractedDir = resolver.GetInstallPath(identity.Id, identity.Version);
                         if (Directory.Exists(extractedDir))
                         {
-                            try { Directory.Delete(extractedDir, recursive: true); }
-                            catch { continue; }
+                            try
+                            {
+                                Directory.Delete(extractedDir, recursive: true);
+                            }
+                            catch (Exception exception)
+                            {
+                                Log.Warning($"Could not delete the stale extracted package folder '{extractedDir}'; it is skipped.", exception);
+                                continue;
+                            }
                         }
 
                         try

@@ -3,6 +3,7 @@
 
 using System.Diagnostics;
 using System.Text.RegularExpressions;
+using Stride.Core.Diagnostics;
 using Stride.Core.Presentation.Commands;
 using Stride.Core.Presentation.Services;
 using Stride.Core.Presentation.ViewModels;
@@ -13,6 +14,7 @@ namespace Stride.Launcher.ViewModels;
 
 public sealed partial class DocumentationPageViewModel : DispatcherViewModel
 {
+    private static readonly Logger Log = GlobalLogger.GetLogger(nameof(DocumentationPageViewModel));
     private static readonly Regex ParsingRegex = GetParsingRegex();
     private const string DocPageScheme = "page:";
     private const string PageUrlFormatString = "{0}{1}";
@@ -30,8 +32,9 @@ public sealed partial class DocumentationPageViewModel : DispatcherViewModel
         {
             Process.Start(new ProcessStartInfo(Url) { UseShellExecute = true });
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            Log.Warning($"Failed to open the documentation url '{Url}' of version '{Version}'.", exception);
             await ServiceProvider.Get<IDialogService>().MessageBoxAsync(Strings.ErrorOpeningBrowser, MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -69,10 +72,11 @@ public sealed partial class DocumentationPageViewModel : DispatcherViewModel
     public static async Task<List<DocumentationPageViewModel>> FetchGettingStartedPages(IViewModelServiceProvider serviceProvider, string version)
     {
         var result = new List<DocumentationPageViewModel>();
+        var gettingStartedUrl = string.Format(Urls.GettingStarted, version);
         string urlData;
         try
         {
-            using var response = await LauncherHttpClient.Instance.GetAsync(string.Format(Urls.GettingStarted, version));
+            using var response = await LauncherHttpClient.Instance.GetAsync(gettingStartedUrl);
             response.EnsureSuccessStatusCode();
             urlData = await response.Content.ReadAsStringAsync();
 
@@ -103,8 +107,9 @@ public sealed partial class DocumentationPageViewModel : DispatcherViewModel
             }
             return result;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            Log.Warning($"Failed to fetch the Getting Started pages for version '{version}' from '{gettingStartedUrl}'.", exception);
             result.Clear();
         }
         return result;
