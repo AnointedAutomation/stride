@@ -9,6 +9,7 @@ using Stride.Assets.Rendering;
 using Stride.Core.Assets.Editor.Quantum.NodePresenters.Commands;
 using Stride.Core.Assets.Editor.Quantum.NodePresenters.Keys;
 using Stride.Core.Assets.Presentation.Quantum.NodePresenters;
+using Stride.Core.Assets.Presentation.ViewModels;
 using Stride.Core.Extensions;
 using Stride.Core.Presentation.Quantum.Presenters;
 using Stride.Rendering.Compositing;
@@ -27,15 +28,17 @@ internal sealed class CameraSlotNodeUpdater : AssetNodePresenterUpdaterBase
         }
         else if (node.Value is SceneCameraSlotId)
         {
-            // Grab all graphics compositor of the same package as the asset.
-            // TODO: we do not take all package dependencies for now because we don't want to include Stride package compositors.
-            var graphicsCompositors = node.Asset.Directory.Package.Assets.Where(x => x.AssetType == typeof(GraphicsCompositorAsset));
+            // The slots of the graphics compositors of the local packages; the read-only Stride packages are not listed.
+            ISessionViewModel session = node.Asset.Directory.Package.Session;
+            IEnumerable<AssetViewModel> graphicsCompositors = session.LocalPackages.SelectMany(package => package.Assets).Where(x => x.AssetType == typeof(GraphicsCompositorAsset));
 
-            var entries = new List<AbstractNodeEntry>();
+            var entries = new List<AbstractNodeEntry>
+            {
+                new AbstractNodeValue(new SceneCameraSlotId(), AbstractNodeValue.Null.DisplayValue, AbstractNodeValue.Null.Order),
+            };
             foreach (var compositor in graphicsCompositors)
             {
                 var asset = (GraphicsCompositorAsset)compositor.Asset;
-                entries.Add(new AbstractNodeValue(new SceneCameraSlotId(), AbstractNodeValue.Null.DisplayValue, AbstractNodeValue.Null.Order));
                 var i = 0;
                 foreach (var slot in asset.Cameras)
                 {
