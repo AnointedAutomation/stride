@@ -89,6 +89,10 @@
     </Compile>
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Stride.Core.AssemblyProcessor.Tests" />
+  </ItemGroup>
+
   <!-- Items that have no role in the build process -->
   <ItemGroup>
     <None Include="app.config" />

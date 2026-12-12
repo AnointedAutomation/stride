@@ -36,6 +36,11 @@ internal struct SerializerCodegenContext
 
 internal class SerializationProcessor : IAssemblyDefinitionProcessor
 {
+    /// <summary>
+    /// The full name of the base class of every asset type.
+    /// </summary>
+    private const string AssetTypeFullName = "Stride.Core.Assets.Asset";
+
     public bool Process(AssemblyProcessorContext context)
     {
         var serializerContext = new CecilSerializerContext(context.Platform, context.Assembly, context.Log);
@@ -563,13 +568,21 @@ internal class SerializationProcessor : IAssemblyDefinitionProcessor
         il.Emit(OpCodes.Call, dataSerializerFactoryRegisterRef);
 
         // Emit: AssemblyRegistry.Register(typeof(Factory).GetTypeInfo().Assembly, new[] { "Engine" });
+        // An assembly that defines asset types also goes to the Assets category, where the editor and the asset compiler
+        // look for them: a game does not have to register its asset assemblies by hand.
+        var categories = ContainsAssetType(module)
+            ? new[] { Reflection.AssemblyCommonCategories.Engine, Reflection.AssemblyCommonCategories.Assets }
+            : new[] { Reflection.AssemblyCommonCategories.Engine };
         il.EmitTypeofAssembly(serializerFactoryType, getTypeFromHandleRef, getTypeInfoRef, getAssemblyRef)
-          .Emit(OpCodes.Ldc_I4_1)
-          .Emit(OpCodes.Newarr, module.TypeSystem.String)
-          .Emit(OpCodes.Dup)
-          .Emit(OpCodes.Ldc_I4_0)
-          .Emit(OpCodes.Ldstr, Reflection.AssemblyCommonCategories.Engine)
-          .Emit(OpCodes.Stelem_Ref);
+          .Emit(OpCodes.Ldc_I4, categories.Length)
+          .Emit(OpCodes.Newarr, module.TypeSystem.String);
+        for (var i = 0; i < categories.Length; i++)
+        {
+            il.Emit(OpCodes.Dup)
+              .Emit(OpCodes.Ldc_I4, i)
+              .Emit(OpCodes.Ldstr, categories[i])
+              .Emit(OpCodes.Stelem_Ref);
+        }
 
         var assemblyRegistryRegisterMethodRef = module.ImportReference(strideCoreModule.GetType("Stride.Core.Reflection.AssemblyRegistry").Methods.Single(x => x.Name == "Register" && x.Parameters[1].ParameterType.IsArray));
         il.Emit(OpCodes.Call, assemblyRegistryRegisterMethodRef)
@@ -580,6 +593,45 @@ internal class SerializationProcessor : IAssemblyDefinitionProcessor
         var moduleCtorIL = moduleConstructor.Body.GetILProcessor();
         var callInitializeInstruction = moduleCtorIL.Create(OpCodes.Call, module.ImportReference(initializeMethod));
         moduleCtorIL.InsertBefore(moduleConstructor.Body.Instructions.Last(), callInitializeInstruction);
+    }
+
+    /// <summary>
+    /// Tells whether <paramref name="module"/> defines a type that derives from <c>Stride.Core.Assets.Asset</c>.
+    /// </summary>
+    /// <remarks>
+    /// A base type that cannot be resolved fails the processing: the categories an assembly registers with must not
+    /// depend on which of its references happened to be readable.
+    /// </remarks>
+    internal static bool ContainsAssetType(ModuleDefinition module)
+    {
+        foreach (var type in module.GetTypes())
+        {
+            if (!type.IsClass || type.IsAbstract)
+                continue;
+
+            for (var baseType = type.BaseType; baseType is not null;)
+            {
+                if (baseType.FullName == AssetTypeFullName)
+                    return true;
+
+                TypeDefinition? resolvedBaseType;
+                try
+                {
+                    resolvedBaseType = baseType.Resolve();
+                }
+                catch (ResolutionException ex)
+                {
+                    throw new InvalidOperationException($"Unable to resolve the base type [{baseType.FullName}] of type [{type.FullName}].", ex);
+                }
+
+                if (resolvedBaseType is null)
+                    throw new InvalidOperationException($"Unable to resolve the base type [{baseType.FullName}] of type [{type.FullName}].");
+
+                baseType = resolvedBaseType.BaseType;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
