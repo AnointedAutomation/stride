@@ -23,6 +23,13 @@ public partial class TestSerialization
         public int B;
     }
 
+    [DataContract]
+    public class SerializeStringHolder
+    {
+        public string? Value;
+        public List<string?>? Items;
+    }
+
     public enum SerializeEnum
     {
         Enum1,
@@ -260,6 +267,41 @@ public partial class TestSerialization
 
         Assert.Equal(source.Dictionary, copy.Dictionary);
         Assert.Null(copy.DictionaryNull);
+    }
+
+    /// <summary>
+    /// Proves that a null string field round-trips as null, with no exception.
+    /// </summary>
+    [Fact]
+    public void Serialize_NullStringField_RoundTripsAsNull()
+    {
+        var source = new SerializeStringHolder { Value = null, Items = new List<string?>() };
+        var copy = CopyBySerialization(source, SerializationBackend.Binary);
+        Assert.Null(copy.Value);
+    }
+
+    /// <summary>
+    /// Proves that a null string item in a list round-trips as a null item, beside a non-null item and an empty string.
+    /// </summary>
+    [Fact]
+    public void Serialize_ListWithNullStringItem_RoundTripsNullItem()
+    {
+        var source = new SerializeStringHolder { Items = ["a", null, ""] };
+        var copy = CopyBySerialization(source, SerializationBackend.Binary);
+        Assert.Equal(new[] { "a", null, "" }, copy.Items);
+    }
+
+    /// <summary>
+    /// Proves that serializing a null string directly through the binary writer throws an <see cref="ArgumentNullException"/> that names the parameter and points to the member serializer.
+    /// </summary>
+    [Fact]
+    public void BinaryWriter_SerializeNullStringDirectly_ThrowsArgumentNullExceptionWithGuidance()
+    {
+        var writer = new BinarySerializationWriter(new MemoryStream());
+        string value = null!;
+        var ex = Assert.Throws<ArgumentNullException>(() => writer.Serialize(ref value));
+        Assert.Equal("value", ex.ParamName);
+        Assert.Contains("MemberSerializer<string>.Create", ex.Message, StringComparison.Ordinal);
     }
 
     [Theory]
