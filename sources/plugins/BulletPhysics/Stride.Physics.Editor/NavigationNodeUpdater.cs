@@ -43,12 +43,23 @@ namespace Stride.Physics.Editor
                     return;
                 }
 
-                var navigationSettings = gameSettingsAsset.GetOrDefault<NavigationSettings>();
+                NavigationSettings navigationSettings = gameSettingsAsset.TryGet<NavigationSettings>();
 
                 foreach (var child in node.Children)
                     child.IsVisible = false;
 
                 // TODO: Add dependency on game settings, so that this value updates automatically
+
+                if (node.Commands.All(x => x.Name != CreateNewInstanceCommand.CommandName))
+                    node.Commands.Add(new SyncAnonymousNodePresenterCommand(CreateNewInstanceCommand.CommandName, UpdateNavigationGroup));
+
+                if (navigationSettings == null)
+                {
+                    // A group created here would have an id that the game settings do not contain
+                    node.AttachedProperties[AbstractNodeEntryData.Key] = AbstractNodeValue.Null.Yield();
+                    node.AttachedProperties[DisplayData.AttributeDisplayNameKey] = "Add Navigation settings to Game Settings";
+                    return;
+                }
 
                 IEnumerable<AbstractNodeEntry> types = AbstractNodeValue.Null.Yield();
 
@@ -57,9 +68,6 @@ namespace Stride.Physics.Editor
                 var selectedId = (Guid)node.Value;
                 var selectedGroup = navigationSettings.Groups.FirstOrDefault(x => x.Id == selectedId);
                 node.AttachedProperties[AbstractNodeEntryData.Key] = types;
-
-                if (node.Commands.All(x => x.Name != CreateNewInstanceCommand.CommandName))
-                    node.Commands.Add(new SyncAnonymousNodePresenterCommand(CreateNewInstanceCommand.CommandName, UpdateNavigationGroup));
 
                 node.AttachedProperties.Add(DisplayData.AttributeDisplayNameKey, selectedGroup?.Name ?? AbstractNodeValue.Null.DisplayValue);
             }
