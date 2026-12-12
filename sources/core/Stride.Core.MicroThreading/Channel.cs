@@ -61,20 +61,37 @@ public class Channel<T>
             return waitingMicroThread;
         }
 
-        var receiver = receivers.Dequeue();
+        ChannelMicroThreadAwaiter<T> receiver = receivers.Dequeue();
+        // Receive queues a receiver only inside a micro thread, so this one can be resumed.
+        MicroThread receiverMicroThread = receiver.MicroThread ?? throw new InvalidOperationException("A waiting receiver has no micro thread.");
         receiver.Result = data;
+        // Complete the receiver before it runs, so its continuation sees the value.
+        receiver.IsCompleted = true;
+
+        MicroThread? current = MicroThread.Current;
+        ChannelMicroThreadAwaiter<T> senderAwaiter = ChannelMicroThreadAwaiter<T>.New(current);
+        senderAwaiter.Result = data;
+
         if (Preference == ChannelPreference.PreferSender)
         {
-            receiver.MicroThread.ScheduleContinuation(ScheduleMode.Last, receiver.Continuation);
+            receiverMicroThread.ScheduleContinuation(ScheduleMode.Last, receiver.Continuation);
+            senderAwaiter.IsCompleted = true;
         }
         else if (Preference == ChannelPreference.PreferReceiver)
         {
-            receiver.MicroThread.ScheduleContinuation(ScheduleMode.First, receiver.Continuation);
-            throw new NotImplementedException();
-            //await Scheduler.Yield();
+            receiverMicroThread.ScheduleContinuation(ScheduleMode.First, receiver.Continuation);
+            if (current == null)
+            {
+                // Nothing to yield outside a micro thread: the caller continues at once.
+                senderAwaiter.IsCompleted = true;
+            }
+            else
+            {
+                senderAwaiter.YieldOnAwait = true;
+            }
         }
-        receiver.IsCompleted = true;
-        return receiver;
+
+        return senderAwaiter;
     }
 
     /// <summary>
@@ -92,18 +109,46 @@ public class Channel<T>
             return waitingMicroThread;
         }
 
-        var sender = senders.Dequeue();
+        ChannelMicroThreadAwaiter<T> sender = senders.Dequeue();
+        // Complete the sender before it runs, so its continuation sees the send.
+        sender.IsCompleted = true;
+
+        MicroThread? current = MicroThread.Current;
+        ChannelMicroThreadAwaiter<T> receiverAwaiter = ChannelMicroThreadAwaiter<T>.New(current);
+        receiverAwaiter.Result = sender.Result;
+
         if (Preference == ChannelPreference.PreferReceiver)
         {
-            sender.MicroThread.ScheduleContinuation(ScheduleMode.Last, sender.Continuation);
+            MicroThread? senderMicroThread = sender.MicroThread;
+            if (senderMicroThread != null)
+            {
+                senderMicroThread.ScheduleContinuation(ScheduleMode.Last, sender.Continuation);
+            }
+            receiverAwaiter.IsCompleted = true;
         }
         else if (Preference == ChannelPreference.PreferSender)
         {
-            sender.MicroThread.ScheduleContinuation(ScheduleMode.First, sender.Continuation);
-            throw new NotImplementedException();
-            //await Scheduler.Yield();
+            MicroThread? senderMicroThread = sender.MicroThread;
+            if (senderMicroThread == null)
+            {
+                // A sender queued outside a micro thread has nothing to resume, so the receiver continues at once.
+                receiverAwaiter.IsCompleted = true;
+            }
+            else
+            {
+                senderMicroThread.ScheduleContinuation(ScheduleMode.First, sender.Continuation);
+                if (current == null)
+                {
+                    // Nothing to yield outside a micro thread: the caller continues at once.
+                    receiverAwaiter.IsCompleted = true;
+                }
+                else
+                {
+                    receiverAwaiter.YieldOnAwait = true;
+                }
+            }
         }
-        sender.IsCompleted = true;
-        return sender;
+
+        return receiverAwaiter;
     }
 }
