@@ -160,16 +160,19 @@ internal class SerializationProcessor : IAssemblyDefinitionProcessor
                 Module = module,
             };
 
+            var genericResolver = ResolveGenericsVisitor.FromMapping(type, serializerType);
+
             if (descriptor.SerializedParentType != null)
             {
-                ctx.ParentType = descriptor.SerializedParentType;
+                // The collected parent type uses the generic parameters of the data type: close it with the parameters
+                // of the generated serializer, which is what its field type, GetSerializer call and Serialize use.
+                ctx.ParentType = genericResolver != null ? genericResolver.VisitDynamic(descriptor.SerializedParentType) : descriptor.SerializedParentType;
                 ctx.ParentSerializerField = new FieldDefinition("parentSerializer", Mono.Cecil.FieldAttributes.Private, dataSerializerTypeRef.MakeGenericType(ctx.ParentType));
                 serializerType.Fields.Add(ctx.ParentSerializerField);
 
                 hash.Write("parent");
+                hash.Write(ctx.ParentType.FullName);
             }
-
-            var genericResolver = ResolveGenericsVisitor.FromMapping(type, serializerType);
 
             foreach (var serializableItem in ctx.SerializableItems)
             {
