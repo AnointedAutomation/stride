@@ -97,9 +97,10 @@ public static class TypeDescriptorExtensions
         }
     }
 
-    private static bool IsInstantiableType(Type type)
+    internal static bool IsInstantiableType(Type type)
     {
-        var instantiable = (type.IsPublic || type.IsNestedPublic) && !type.IsAbstract && type.GetConstructor(Type.EmptyTypes) != null;
+        // An open generic type definition has no constructor that can be called, so it can never be instantiated.
+        var instantiable = (type.IsPublic || type.IsNestedPublic) && !type.IsAbstract && !type.ContainsGenericParameters && type.GetConstructor(Type.EmptyTypes) != null;
         if (!instantiable)
             return false;
 
