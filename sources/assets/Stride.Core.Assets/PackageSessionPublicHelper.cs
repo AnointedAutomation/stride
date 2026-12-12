@@ -102,11 +102,12 @@ public static class PackageSessionPublicHelper
                 return sdk.Directory;
         }
 
-        var instance = MSBuildLocator.QueryVisualStudioInstances().FirstOrDefault(x => isNETCore
-            ? x.DiscoveryType == DiscoveryType.DotNetSdk && x.Version.Major == NetMajorVersion
-            : (x.DiscoveryType == DiscoveryType.VisualStudioSetup || x.DiscoveryType == DiscoveryType.DeveloperConsole) && x.Version.Major >= 16);
-        if (instance != null)
-            return instance.MSBuildPath;
+        var instances = MSBuildLocator.QueryVisualStudioInstances().ToList();
+        foreach (var instance in instances)
+        {
+            if (RejectReason(instance.DiscoveryType, instance.Version, isNETCore, NetMajorVersion) == null)
+                return instance.MSBuildPath;
+        }
 
         var resolved = sdk switch
         {
@@ -114,8 +115,60 @@ public static class PackageSessionPublicHelper
             { GlobalJsonPath: not null } => $"The global.json file {sdk.GlobalJsonPath} asks for the .NET SDK {sdk.RequestedVersion}, which is not installed. ",
             _ => "",
         };
-        throw new InvalidOperationException($"Could not find a MSBuild installation (expected 16.0 or later). {resolved}" +
-            $"Please ensure you have the .NET {NetMajorVersion} SDK installed from Microsoft's website");
+        List<(string Name, Version Version, DiscoveryType Type, string MSBuildPath)> found = instances
+            .Select(x => (x.Name, x.Version, x.DiscoveryType, x.MSBuildPath))
+            .ToList();
+        throw new InvalidOperationException(BuildNotFoundMessage(found, resolved, isNETCore, NetMajorVersion));
+    }
+
+    /// <summary>
+    /// Says why an MSBuild instance cannot be used, or returns <c>null</c> when it can.
+    /// </summary>
+    /// <param name="type">The way MSBuildLocator found the instance.</param>
+    /// <param name="version">The version of the instance.</param>
+    /// <param name="isNETCore">Whether the process runs on .NET, and not on .NET Framework.</param>
+    /// <param name="netMajor">The major version of .NET that the process runs on.</param>
+    internal static string? RejectReason(DiscoveryType type, Version version, bool isNETCore, int netMajor)
+    {
+        if (isNETCore)
+        {
+            if (type != DiscoveryType.DotNetSdk)
+                return "not a .NET SDK";
+            if (version.Major != netMajor)
+                return $"needs .NET {version.Major}, this process runs on .NET {netMajor}";
+            return null;
+        }
+
+        if (type == DiscoveryType.VisualStudioSetup || type == DiscoveryType.DeveloperConsole)
+        {
+            if (version.Major < 16)
+                return "older than 16.0";
+            return null;
+        }
+
+        return "not a Visual Studio install";
+    }
+
+    /// <summary>
+    /// Builds the message of the exception that no MSBuild can be used, with every instance that was found and the reason it was not used.
+    /// </summary>
+    /// <param name="instances">The instances that MSBuildLocator found.</param>
+    /// <param name="resolvedSdkText">The text that explains the SDK that dotnet resolved, or an empty string.</param>
+    /// <param name="isNETCore">Whether the process runs on .NET, and not on .NET Framework.</param>
+    /// <param name="netMajor">The major version of .NET that the process runs on.</param>
+    internal static string BuildNotFoundMessage(IReadOnlyList<(string Name, Version Version, DiscoveryType Type, string MSBuildPath)> instances, string resolvedSdkText, bool isNETCore, int netMajor)
+    {
+        var message = $"Could not find a MSBuild installation (expected 16.0 or later). {resolvedSdkText}" +
+            $"Please ensure you have the .NET {netMajor} SDK installed from Microsoft's website";
+        if (instances.Count == 0)
+            return message + Environment.NewLine + "MSBuildLocator found no MSBuild instance.";
+
+        foreach (var instance in instances)
+        {
+            message += Environment.NewLine +
+                $"- {instance.Name} {instance.Version} ({instance.Type}) at {instance.MSBuildPath}: {RejectReason(instance.Type, instance.Version, isNETCore, netMajor)}";
+        }
+        return message;
     }
 
     // Function copied from MSBuildLocator.ApplyDotNetSdkEnvironmentVariables. Copyright (c) Microsoft. All rights reserved. Licensed under the MIT license.
