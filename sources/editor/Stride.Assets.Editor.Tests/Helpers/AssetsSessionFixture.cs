@@ -7,7 +7,6 @@ using Stride.Core;
 using Stride.Core.Assets;
 using Stride.Core.Assets.Editor.Tests.Helpers;
 using Stride.Core.Assets.Editor.Services;
-using Stride.Core.Assets.Editor.Tests.Helpers;
 using Stride.Core.Assets.Editor.ViewModels;
 using Stride.Core.IO;
 using Stride.Core.Presentation.Quantum.ViewModels;
@@ -29,6 +28,7 @@ namespace Stride.Assets.Editor.Tests.Helpers;
 public sealed class AssetsSessionFixture : IAsyncDisposable
 {
     public const string PackageName = "TestGame";
+    public const string LibraryPackageName = "LibraryPackage";
 
     private bool disposed;
 
@@ -46,6 +46,12 @@ public sealed class AssetsSessionFixture : IAsyncDisposable
 
     public UFile PackagePath => new(Path.Combine(PackageDirectory, PackageName + Stride.Core.Assets.Package.PackageFileExtension));
 
+    public string LibraryPackageDirectory => Path.Combine(Directory, LibraryPackageName);
+
+    public UFile LibraryPackagePath => new(Path.Combine(LibraryPackageDirectory, LibraryPackageName + Stride.Core.Assets.Package.PackageFileExtension));
+
+    public UFile LibraryProjectPath => new(Path.Combine(LibraryPackageDirectory, LibraryPackageName + ".csproj"));
+
     public IViewModelServiceProvider ServiceProvider { get; }
 
     public TestPluginHost Plugins { get; }
@@ -61,6 +67,11 @@ public sealed class AssetsSessionFixture : IAsyncDisposable
     public PackageViewModel Package => Session.LocalPackages.Single();
 
     /// <summary>
+    /// The library package of <see cref="OpenWithLibraryAsync"/>.
+    /// </summary>
+    public PackageViewModel LibraryPackage => Session.LocalPackages.Single(x => string.Equals(x.Package.Meta.Name, LibraryPackageName, StringComparison.Ordinal));
+
+    /// <summary>
     /// The messages of the loading, for assertion failures.
     /// </summary>
     public string Log => string.Join(Environment.NewLine, Result.Messages.Select(x => x.ToString()));
@@ -73,6 +84,10 @@ public sealed class AssetsSessionFixture : IAsyncDisposable
     public AssetViewModel Asset(string location) => Session.GetAssetByUrl(Url(location)) ?? throw new InvalidOperationException($"No asset at {location}");
 
     public T Asset<T>(string location) where T : AssetViewModel => Assert.IsType<T>(Asset(location), exactMatch: false);
+
+    public AssetViewModel LibraryAsset(string location) => Session.GetAssetByUrl("/" + LibraryPackageName + "/" + location) ?? throw new InvalidOperationException($"No asset at {location} in the library package");
+
+    public T LibraryAsset<T>(string location) where T : AssetViewModel => Assert.IsType<T>(LibraryAsset(location), exactMatch: false);
 
     /// <summary>
     /// Saves a package with the given assets (location relative to the package, asset) and opens it.
@@ -101,7 +116,19 @@ public sealed class AssetsSessionFixture : IAsyncDisposable
             : new DispatcherTask<AssetsSessionFixture>(OpenCoreAsync(initializeEditor, dispatcher, assets));
     }
 
-    private static async Task<AssetsSessionFixture> OpenCoreAsync(bool initializeEditor, IDispatcherService dispatcher, (string Location, Asset Asset)[] assets)
+    /// <summary>
+    /// Saves a package with the given assets and a library package that it depends on (location relative to its package, asset),
+    /// then opens the session and imports the library project, as a game that references a library project is opened.
+    /// </summary>
+    /// <param name="initializeEditor">Whether to run the editor plugin's session initialization (build services, commands and updaters).</param>
+    public static DispatcherTask<AssetsSessionFixture> OpenWithLibraryAsync(bool initializeEditor, (string Location, Asset Asset)[] mainAssets, (string Location, Asset Asset)[] libraryAssets)
+    {
+        // One dispatcher call at a time, as on the UI thread: the session raises its events on the thread pool
+        var dispatcher = new ExclusiveDispatcherService();
+        return DispatcherTask.InDispatcher(() => OpenCoreAsync(initializeEditor, dispatcher, mainAssets, libraryAssets));
+    }
+
+    private static async Task<AssetsSessionFixture> OpenCoreAsync(bool initializeEditor, IDispatcherService dispatcher, (string Location, Asset Asset)[] assets, (string Location, Asset Asset)[]? libraryAssets = null)
     {
         dispatcher.EnsureAccess();
         var directory = Path.Combine(Path.GetTempPath(), "Stride.Assets.Editor.Tests", Guid.NewGuid().ToString("N"));
@@ -117,7 +144,9 @@ public sealed class AssetsSessionFixture : IAsyncDisposable
             new FakeThumbnailDataFactory(),
         ]);
         var fixture = new AssetsSessionFixture(directory, serviceProvider, plugins);
-        fixture.WritePackage(assets);
+        fixture.WritePackage(assets, withLibraryDependency: libraryAssets is not null);
+        if (libraryAssets is not null)
+            fixture.WriteLibraryPackage(libraryAssets);
         var session = await SessionViewModel.OpenSessionAsync(fixture.PackagePath, loadParameters => TestPackageLoad.WithoutMSBuild(fixture.PackagePath, null, fixture.Result, loadParameters),
             fixture.Result, new TestMainViewModel(serviceProvider), serviceProvider);
         if (session is null)
@@ -125,6 +154,13 @@ public sealed class AssetsSessionFixture : IAsyncDisposable
         fixture.Session = session;
         if (initializeEditor)
             plugins.InitializeSession(session);
+        if (libraryAssets is not null)
+        {
+            // The load of the opened project skips MSBuild, so its project reference brings nothing in: the library project is
+            // imported as its own project, as the editor adds it to a game that references it
+            if (await session.AddExistingProjectAsync(fixture.LibraryProjectPath) is null)
+                throw new InvalidOperationException("The library package could not be imported:" + Environment.NewLine + fixture.Log);
+        }
         return fixture;
     }
 
@@ -155,7 +191,7 @@ public sealed class AssetsSessionFixture : IAsyncDisposable
         }
     }
 
-    private void WritePackage((string Location, Asset Asset)[] assets)
+    private void WritePackage((string Location, Asset Asset)[] assets, bool withLibraryDependency = false)
     {
         System.IO.Directory.CreateDirectory(Path.Combine(PackageDirectory, "Assets"));
 
@@ -167,6 +203,11 @@ public sealed class AssetsSessionFixture : IAsyncDisposable
             "    <TargetFramework>net10.0</TargetFramework>" + Environment.NewLine +
             "    <StrideContainsAssetTypes>false</StrideContainsAssetTypes>" + Environment.NewLine +
             "  </PropertyGroup>" + Environment.NewLine +
+            (withLibraryDependency
+                ? "  <ItemGroup>" + Environment.NewLine +
+                  "    <ProjectReference Include=\"../" + LibraryPackageName + "/" + LibraryPackageName + ".csproj\" />" + Environment.NewLine +
+                  "  </ItemGroup>" + Environment.NewLine
+                : string.Empty) +
             "</Project>" + Environment.NewLine);
 
         var package = new Stride.Core.Assets.Package
@@ -182,6 +223,38 @@ public sealed class AssetsSessionFixture : IAsyncDisposable
         {
             var extension = AssetRegistry.GetDefaultExtension(asset.GetType()) ?? throw new InvalidOperationException($"{asset.GetType()} has no AssetDescription");
             var path = Path.Combine(PackageDirectory, "Assets", location + extension);
+            System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            AssetFileSerializer.Save(path, asset, null);
+        }
+    }
+
+    private void WriteLibraryPackage((string Location, Asset Asset)[] assets)
+    {
+        System.IO.Directory.CreateDirectory(Path.Combine(LibraryPackageDirectory, "Assets"));
+
+        // A .csproj next to the package makes it a project of the solution, hence editable. It declares that it holds no
+        // asset types so that the session does not build it.
+        File.WriteAllText(Path.Combine(LibraryPackageDirectory, LibraryPackageName + ".csproj"),
+            "<Project Sdk=\"Microsoft.NET.Sdk\">" + Environment.NewLine +
+            "  <PropertyGroup>" + Environment.NewLine +
+            "    <TargetFramework>net10.0</TargetFramework>" + Environment.NewLine +
+            "    <StrideContainsAssetTypes>false</StrideContainsAssetTypes>" + Environment.NewLine +
+            "  </PropertyGroup>" + Environment.NewLine +
+            "</Project>" + Environment.NewLine);
+
+        var package = new Stride.Core.Assets.Package
+        {
+            FullPath = LibraryPackagePath,
+            Meta = { Name = LibraryPackageName, Version = new PackageVersion("1.0.0") },
+            AssetFolders = { new AssetFolder("Assets") },
+            ResourceFolders = { "Resources" },
+        };
+        AssetFileSerializer.Save(LibraryPackagePath.ToOSPath(), package, null);
+
+        foreach (var (location, asset) in assets)
+        {
+            var extension = AssetRegistry.GetDefaultExtension(asset.GetType()) ?? throw new InvalidOperationException($"{asset.GetType()} has no AssetDescription");
+            var path = Path.Combine(LibraryPackageDirectory, "Assets", location + extension);
             System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             AssetFileSerializer.Save(path, asset, null);
         }

@@ -3,15 +3,21 @@
 
 using Stride.Assets.Editor.Quantum.NodePresenters.Updaters;
 using Stride.Assets.Editor.Tests.Helpers;
+using Stride.Assets.Editor.ViewModels;
+using Stride.Assets.Entities;
 using Stride.Assets.Materials;
 using Stride.Assets.Models;
+using Stride.Assets.Presentation.ViewModels;
 using Stride.Assets.Rendering;
 using Stride.Assets.Sprite;
 using Stride.Core;
+using Stride.Core.Assets;
 using Stride.Core.Assets.Editor.Quantum.NodePresenters.Commands;
 using Stride.Core.Assets.Editor.Quantum.NodePresenters.Keys;
+using Stride.Core.Assets.Quantum;
 using Stride.Core.IO;
 using Stride.Core.Presentation.Quantum.ViewModels;
+using Stride.Engine;
 using Stride.Graphics;
 using Stride.Rendering;
 using Stride.Rendering.Compositing;
@@ -152,5 +158,95 @@ public sealed class NodeUpdaterTests
         var defaults = root.GetChild(nameof(GameSettingsAsset.Defaults));
         Assert.NotNull(defaults);
         Assert.Contains(defaults.Children, x => x.DisplayName == DisplayAttribute.GetDisplayName(typeof(RenderingSettings)));
+    }
+
+    /// <summary>
+    /// Proves that the camera slot picker offers the slots of every compositor of the package with exactly one "None" entry:
+    /// two compositors with one slot each give three entries.
+    /// </summary>
+    [Fact]
+    public async Task CameraSlotListHasOneNoneEntryWithTwoCompositors()
+    {
+        var main = new GraphicsCompositorAsset();
+        main.Cameras.Add(new SceneCameraSlot { Name = "Main" });
+        var editor = new GraphicsCompositorAsset();
+        editor.Cameras.Add(new SceneCameraSlot { Name = "Editor" });
+        await using var fixture = await AssetsSessionFixture.OpenAsync(initializeEditor: true, ("MainScene", new SceneAsset()), ("Main", main), ("Editor", editor));
+        Assert.False(fixture.Result.HasErrors, fixture.Log);
+
+        var scene = fixture.Asset<SceneViewModel>("MainScene");
+        AddCameraEntity(fixture, scene);
+        var slot = await PropertiesOfCameraSlotAsync(fixture, await OpenSceneEditorAsync(scene));
+
+        var slotIds = EntriesOf(slot).OfType<AbstractNodeValue>().Select(x => x.Value).OfType<SceneCameraSlotId>().ToList();
+        Assert.Single(slotIds, x => x.IsEmpty);
+        Assert.Equal(2, slotIds.Count(x => !x.IsEmpty));
+        // One entry per slot of the two compositors
+        var mainCompositor = Assert.IsType<GraphicsCompositorAsset>(fixture.Asset("Main").Asset);
+        var editorCompositor = Assert.IsType<GraphicsCompositorAsset>(fixture.Asset("Editor").Asset);
+        Assert.Contains(mainCompositor.Cameras[0].ToSlotId(), slotIds);
+        Assert.Contains(editorCompositor.Cameras[0].ToSlotId(), slotIds);
+    }
+
+    /// <summary>
+    /// Proves that the camera slot picker lists the slots of a compositor that lives in another local package than the scene:
+    /// the scene is in the library package, the compositor in the game package, and the picker offers its slot.
+    /// </summary>
+    [Fact]
+    public async Task CameraSlotListIncludesCompositorsOfOtherLocalPackages()
+    {
+        var compositor = new GraphicsCompositorAsset();
+        compositor.Cameras.Add(new SceneCameraSlot { Name = "Main" });
+        await using var fixture = await AssetsSessionFixture.OpenWithLibraryAsync(initializeEditor: true,
+            [("Compositor", compositor)],
+            [("LibraryScene", new SceneAsset())]);
+        Assert.False(fixture.Result.HasErrors, fixture.Log);
+
+        var scene = fixture.LibraryAsset<SceneViewModel>("LibraryScene");
+        AddCameraEntity(fixture, scene);
+        var slot = await PropertiesOfCameraSlotAsync(fixture, await OpenSceneEditorAsync(scene));
+
+        var slotIds = EntriesOf(slot).OfType<AbstractNodeValue>().Select(x => x.Value).OfType<SceneCameraSlotId>().ToList();
+        var gameCompositor = Assert.IsType<GraphicsCompositorAsset>(fixture.Asset("Compositor").Asset);
+        Assert.Contains(gameCompositor.Cameras[0].ToSlotId(), slotIds);
+        Assert.Single(slotIds, x => x.IsEmpty);
+    }
+
+    private static async Task<SceneEditorViewModel> OpenSceneEditorAsync(SceneViewModel scene)
+    {
+        var editor = new SceneEditorViewModel(scene);
+        Assert.True(await editor.Initialize());
+        return editor;
+    }
+
+    /// <summary>
+    /// Adds an entity with a camera component to the scene, through the property graph as the editor does.
+    /// </summary>
+    private static void AddCameraEntity(AssetsSessionFixture fixture, SceneViewModel scene)
+    {
+        var graph = (AssetCompositeHierarchyPropertyGraph<EntityDesign, Entity>)scene.PropertyGraph!;
+        var undoRedo = fixture.Session.UndoRedoService ?? throw new InvalidOperationException("The session has no undo/redo service.");
+        using (undoRedo.CreateTransaction())
+        {
+            var design = new EntityDesign(new Entity("Camera") { new CameraComponent() });
+            graph.AddPartToAsset(new AssetPartCollection<EntityDesign, Entity> { design }, design, null, 0);
+        }
+    }
+
+    /// <summary>
+    /// The slot node of the camera component of the given scene, as the property grid builds it.
+    /// </summary>
+    private static async Task<NodeViewModel> PropertiesOfCameraSlotAsync(AssetsSessionFixture fixture, SceneEditorViewModel editor)
+    {
+        var camera = editor.HierarchyRoot.InnerSubEntities.BreadthFirstEntities().Single(x => x.Name == "Camera");
+        var graph = await fixture.Session.AssetViewProperties.GenerateSelectionPropertiesAsync([camera]);
+        var components = graph!.RootNode.GetChild(nameof(Entity.Components))!;
+        var component = components.Children.Single(x => x.NodeValue is CameraComponent);
+        return component.GetChild(nameof(CameraComponent.Slot))!;
+    }
+
+    private static IEnumerable<AbstractNodeEntry> EntriesOf(NodeViewModel node)
+    {
+        return Assert.IsAssignableFrom<IEnumerable<AbstractNodeEntry>>(node.AssociatedData[AbstractNodeEntryData.AbstractNodeMatchingEntries]);
     }
 }
