@@ -256,9 +256,11 @@ public abstract class UPath : IEquatable<UPath>, IComparable
         return hashCode;
     }
 
+    // Uses the same equivalence as Equals: char.ToLowerInvariant folds UTF-16 chars one by one, which differs from
+    // ordinal ignore case for some code points (Greek final sigma, supplement plane pairs) and breaks the contract.
     private static int ComputeStringHashCodeCaseInsensitive(string text)
     {
-        return text.Aggregate(0, (current, t) => (current * 397) ^ char.ToLowerInvariant(t));
+        return StringComparer.OrdinalIgnoreCase.GetHashCode(text);
     }
 
     public int CompareTo(object? obj)
