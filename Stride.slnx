@@ -106,6 +106,7 @@
   <Folder Name="/25-StrideRuntime.Tests/">
     <Project Path="sources/engine/Stride.Engine.NoAssets.Tests/Stride.Engine.NoAssets.Tests.csproj" />
     <Project Path="sources/engine/Stride.Engine.Tests/Stride.Engine.Tests.csproj" />
+    <Project Path="sources/engine/Stride.Games.Tests/Stride.Games.Tests.csproj" />
     <Project Path="sources/engine/Stride.Graphics.Regression/Stride.Graphics.Regression.csproj" />
     <Project Path="sources/engine/Stride.Graphics.Tests.10_0/Stride.Graphics.Tests.10_0.csproj" />
     <Project Path="sources/engine/Stride.Graphics.Tests.11_0/Stride.Graphics.Tests.11_0.csproj" />
