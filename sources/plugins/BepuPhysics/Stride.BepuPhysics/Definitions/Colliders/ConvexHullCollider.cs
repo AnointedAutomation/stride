@@ -64,7 +64,8 @@ public sealed class ConvexHullCollider : ColliderBase
         foreach (var (hull, center) in _cache.Hulls)
         {
             var poseForThisHull = localPose;
-            poseForThisHull.Position += center;
+            // The hull shape is recentered on its center of mass, in its own frame; the child pose rotates the shape, so the offset must rotate too.
+            poseForThisHull.Position += System.Numerics.Vector3.Transform(center, localPose.Orientation);
             builder.Add(hull, poseForThisHull, Mass);
         }
     }
