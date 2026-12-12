@@ -92,6 +92,11 @@ namespace Stride.Rendering.Shadows
 
             // Map to texture space
             float4 projectedPosition = mul(float4(positionWS,1), WorldToShadow[cascadeIndex]);
+
+            // A pixel on or behind the light's plane is not in front of it, so this shadow map cannot shadow it.
+            if (projectedPosition.w <= 0.0)
+                return 1;
+
             projectedPosition /= projectedPosition.w;
 
             // Apply bias in view space

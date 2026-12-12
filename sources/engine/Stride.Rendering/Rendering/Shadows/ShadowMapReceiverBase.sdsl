@@ -38,6 +38,11 @@ namespace Stride.Rendering.Shadows
 
             float4 shadowPosition = mul(float4(shadowPositionWS, 1.0), WorldToShadowCascadeUV[cascadeIndex + lightIndex * TCascadeCountBase]);
             shadowPosition.z -= DepthBiases[lightIndex];
+
+            // A pixel on or behind the light's plane is not in front of it, so this shadow map cannot shadow it.
+            if (shadowPosition.w <= 0.0)
+                return 1.0;
+
             shadowPosition.xyz /= shadowPosition.w;
 
             return FilterShadow(shadowPosition.xy, shadowPosition.z);
