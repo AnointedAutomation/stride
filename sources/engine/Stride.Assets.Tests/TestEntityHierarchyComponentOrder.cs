@@ -24,19 +24,19 @@ public class TestEntityHierarchyComponentOrder
     [Fact]
     public void ResetOverrides_ComponentBeforeTransform_KeepsTransform()
     {
-        var context = DeriveAsset(CreateBaseAsset());
-        var entity = context.DerivedAsset.Hierarchy.RootParts.Single();
-        var components = entity.Components;
-        var transformComponent = components.Get<TransformComponent>();
-        var modelComponent = components.Get<ModelComponent>();
+        DeriveAssetTest<PrefabAsset, EntityHierarchyPropertyGraph> context = DeriveAsset(CreateBaseAsset());
+        Entity entity = context.DerivedAsset.Hierarchy.RootParts.Single();
+        EntityComponentCollection components = entity.Components;
+        TransformComponent transformComponent = components.Get<TransformComponent>();
+        ModelComponent modelComponent = components.Get<ModelComponent>();
 
-        var componentsNode = context.DerivedGraph.Container.NodeContainer.GetNode(components);
+        IObjectNode componentsNode = context.DerivedGraph.Container.NodeContainer.GetNode(components);
         componentsNode.Remove(modelComponent, new NodeIndex(components.IndexOf(modelComponent)));
         componentsNode.Add(modelComponent, new NodeIndex(0));
 
         Assert.Equal(1, components.IndexOf(transformComponent));
 
-        ResetPartOverrides(context);
+        ResetPartOverrides(context, entity);
 
         Assert.Equal(2, entity.Components.Count);
         Assert.Single(entity.Components.OfType<TransformComponent>());
@@ -49,13 +49,13 @@ public class TestEntityHierarchyComponentOrder
     [Fact]
     public void ResetOverrides_TransformFirst_Unchanged()
     {
-        var context = DeriveAsset(CreateBaseAsset());
-        var entity = context.DerivedAsset.Hierarchy.RootParts.Single();
-        var transformComponent = entity.Components.Get<TransformComponent>();
+        DeriveAssetTest<PrefabAsset, EntityHierarchyPropertyGraph> context = DeriveAsset(CreateBaseAsset());
+        Entity entity = context.DerivedAsset.Hierarchy.RootParts.Single();
+        TransformComponent transformComponent = entity.Components.Get<TransformComponent>();
 
         Assert.Equal(0, entity.Components.IndexOf(transformComponent));
 
-        ResetPartOverrides(context);
+        ResetPartOverrides(context, entity);
 
         Assert.Equal(2, entity.Components.Count);
         Assert.Same(transformComponent, entity.Components.Get<TransformComponent>());
@@ -63,10 +63,10 @@ public class TestEntityHierarchyComponentOrder
 
     private static PrefabAsset CreateBaseAsset()
     {
-        var entity = new Entity { Name = "Entity" };
+        Entity entity = new Entity { Name = "Entity" };
         entity.Add(new ModelComponent());
 
-        var asset = new PrefabAsset();
+        PrefabAsset asset = new PrefabAsset();
         asset.Hierarchy.Parts.Add(new EntityDesign(entity));
         asset.Hierarchy.RootParts.Add(entity);
         return asset;
@@ -77,11 +77,11 @@ public class TestEntityHierarchyComponentOrder
         return DeriveAssetTest<PrefabAsset, EntityHierarchyPropertyGraph>.DeriveAsset(baseAsset, deriveTwice: false);
     }
 
-    // What "Create Prefab from selection" does on each part of the new prefab.
-    private static void ResetPartOverrides(DeriveAssetTest<PrefabAsset, EntityHierarchyPropertyGraph> context)
+    // Decision: reset the part node instead of context.DerivedGraph.RootNode. Only the part reset reconciles the
+    // component collection of the part through CloneValueFromBase, which is the code the fix repairs.
+    private static void ResetPartOverrides(DeriveAssetTest<PrefabAsset, EntityHierarchyPropertyGraph> context, Entity entity)
     {
-        var entity = context.DerivedAsset.Hierarchy.Parts.Values.Single().Entity;
-        var partNode = (IAssetObjectNode)context.DerivedGraph.Container.NodeContainer.GetNode(entity);
+        IAssetObjectNode partNode = (IAssetObjectNode)context.DerivedGraph.Container.NodeContainer.GetNode(entity);
         partNode.ResetOverrideRecursively();
     }
 }
