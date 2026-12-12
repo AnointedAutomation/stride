@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using Stride.Core;
 using Stride.Core.Assets;
 using Stride.Core.Assets.Compiler;
@@ -113,6 +114,35 @@ namespace Stride.AssetCompiler
                 }
                 unknownTypeResult.CopyTo(builderOptions.Logger);
                 if (unknownTypeResult.HasErrors)
+                    return BuildResultCode.BuildError;
+
+                // A metadata member with no field or property of the same name and type on the data contract is dropped without a message
+                var metadataResult = new LoggerResult();
+                foreach (var assembly in AssemblyRegistry.FindAll())
+                {
+                    Type[] assemblyTypes;
+                    try
+                    {
+                        assemblyTypes = assembly.GetTypes();
+                    }
+                    catch (ReflectionTypeLoadException reflectionTypeLoadException)
+                    {
+                        builderOptions.Logger.Warning($"Could not load all types of assembly '{assembly.GetName().Name}' to check its data contract metadata types. Loader messages: {string.Join(" ", reflectionTypeLoadException.LoaderExceptions.Where(x => x != null).Select(x => x.Message))}");
+                        assemblyTypes = reflectionTypeLoadException.Types.Where(x => x != null).Select(x => x!).ToArray();
+                    }
+
+                    foreach (var type in assemblyTypes)
+                    {
+                        // Not inherited, so that the metadata types of a base class are checked once
+                        if (!type.GetCustomAttributes<DataContractMetadataTypeAttribute>(inherit: false).Any())
+                            continue;
+
+                        foreach (var message in DataContractMetadataValidator.FindMismatches(type, TypeDescriptorFactory.Default.AttributeRegistry))
+                            metadataResult.Error(message);
+                    }
+                }
+                metadataResult.CopyTo(builderOptions.Logger);
+                if (metadataResult.HasErrors)
                     return BuildResultCode.BuildError;
 
                 // Setup variables
