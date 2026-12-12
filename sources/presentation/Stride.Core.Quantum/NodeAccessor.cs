@@ -62,6 +62,10 @@ public readonly struct NodeAccessor
         {
             ((IMemberNode)Node).Update(value);
         }
+        else
+        {
+            throw new InvalidOperationException($"Cannot update a value through an accessor that targets neither a member nor a collection item (node type {Node.GetType().Name}).");
+        }
     }
 
     /// <summary>

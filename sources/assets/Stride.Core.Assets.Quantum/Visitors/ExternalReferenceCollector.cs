@@ -81,7 +81,7 @@ public class ExternalReferenceCollector : IdentifiableObjectVisitorBase
             {
                 externalReferenceAccessors.Add(identifiable, accessors = []);
             }
-            accessors.Add(CurrentPath.GetAccessor());
+            accessors.Add(new NodeAccessor(collection, index));
         }
         else
         {
