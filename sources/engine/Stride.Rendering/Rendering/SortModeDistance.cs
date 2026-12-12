@@ -51,7 +51,8 @@ namespace Stride.Rendering
                 var renderNode = renderNodes[i];
 
                 var renderObject = renderNode.RenderObject;
-                var distance = CollisionHelper.DistancePlanePoint(ref plane, ref renderObject.BoundingBox.Center);
+                var sortPosition = renderObject.SortPosition;
+                var distance = CollisionHelper.DistancePlanePoint(ref plane, ref sortPosition);
                 var distanceI = ComputeDistance(distance);
                 if (reverseDistance)
                     distanceI = ~distanceI;

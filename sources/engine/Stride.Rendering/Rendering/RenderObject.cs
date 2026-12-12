@@ -19,6 +19,14 @@ namespace Stride.Rendering
 
         public BoundingBoxExt BoundingBox;
 
+        /// <summary>
+        /// Gets the position used to sort this object by distance to the camera.
+        /// </summary>
+        /// <remarks>
+        /// It defaults to the center of <see cref="BoundingBox"/>. Override it when the box moves for a reason other than the object's position, so that the sort order does not change.
+        /// </remarks>
+        public virtual Vector3 SortPosition => BoundingBox.Center;
+
         // Kept in cache to quickly know if RenderPerFrameNode was already generated
         public RootRenderFeature RenderFeature;
         public ObjectNodeReference ObjectNode;

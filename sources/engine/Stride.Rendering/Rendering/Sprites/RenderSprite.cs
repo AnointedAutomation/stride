@@ -50,6 +50,7 @@ namespace Stride.Rendering.Sprites
         // Cached states
         private Matrix lastWorldMatrix;
         private Vector2 lastHalfSpriteSize;
+        private Vector2 lastCenterOffset;
         private SpriteType lastSpriteType;
 
         public Matrix WorldMatrix;
@@ -65,13 +66,27 @@ namespace Stride.Rendering.Sprites
         public bool PremultipliedAlpha;
         public Color4 Color;
 
+        /// <summary>
+        /// Gets the entity position, which the pivot offset does not move, so that the offset does not change the draw order.
+        /// </summary>
+        public override Vector3 SortPosition => WorldMatrix.TranslationVector;
+
         internal void CalculateBoundingBox()
         {
             // update the sprite bounding box
             var halfSpriteSize = Sprite?.Size / 2 ?? Vector2.Zero;
+            Vector2 centerOffset;
+            if (Sprite == null)
+            {
+                centerOffset = Vector2.Zero;
+            }
+            else
+            {
+                centerOffset = GetCenterOffset(Sprite);
+            }
 
             // Only calculate if we've changed...
-            if (lastWorldMatrix != WorldMatrix || lastHalfSpriteSize != halfSpriteSize || lastSpriteType != SpriteType)
+            if (lastWorldMatrix != WorldMatrix || lastHalfSpriteSize != halfSpriteSize || lastCenterOffset != centerOffset || lastSpriteType != SpriteType)
             {
                 Vector3 halfBoxSize;
                 var boxWorldPosition = WorldMatrix.TranslationVector;
@@ -81,10 +96,13 @@ namespace Stride.Rendering.Sprites
                     // Make a gross estimation here as we don't have access to the camera view matrix
                     // TODO: move this code or grant camera view matrix access to this processor
                     var maxScale = Math.Max(WorldMatrix.Row1.Length(), Math.Max(WorldMatrix.Row2.Length(), WorldMatrix.Row3.Length()));
-                    halfBoxSize = maxScale * halfSpriteSize.Length() * Vector3.One;
+                    halfBoxSize = maxScale * (halfSpriteSize.Length() + centerOffset.Length()) * Vector3.One;
                 }
                 else
                 {
+                    // The renderer moves the quad by the pivot offset, so the box moves with it
+                    boxWorldPosition -= centerOffset.X * (Vector3)WorldMatrix.Row1 + centerOffset.Y * (Vector3)WorldMatrix.Row2;
+
                     halfBoxSize = new Vector3(
                         Math.Abs(WorldMatrix.M11 * halfSpriteSize.X) + Math.Abs(WorldMatrix.M21 * halfSpriteSize.Y),
                         Math.Abs(WorldMatrix.M12 * halfSpriteSize.X) + Math.Abs(WorldMatrix.M22 * halfSpriteSize.Y),
@@ -97,8 +115,26 @@ namespace Stride.Rendering.Sprites
                 // Save current state for next check
                 lastWorldMatrix = WorldMatrix;
                 lastHalfSpriteSize = halfSpriteSize;
+                lastCenterOffset = centerOffset;
                 lastSpriteType = SpriteType;
             }
+        }
+
+        /// <summary>
+        /// Gets the offset of the sprite quad in world units, which comes from the pivot <see cref="Sprite.Center"/>.
+        /// </summary>
+        internal static Vector2 GetCenterOffset(Sprite sprite)
+        {
+            // calculate normalized position of the center of the sprite (takes into account the possible rotation of the image)
+            var region = sprite.Region;
+            var normalizedCenter = new Vector2(sprite.Center.X / region.Width - 0.5f, 0.5f - sprite.Center.Y / region.Height);
+            if (sprite.Orientation == ImageOrientation.Rotated90)
+            {
+                var oldCenterX = normalizedCenter.X;
+                normalizedCenter.X = -normalizedCenter.Y;
+                normalizedCenter.Y = oldCenterX;
+            }
+            return Vector2.Modulate(normalizedCenter, sprite.SizeInternal);
         }
     }
 }
