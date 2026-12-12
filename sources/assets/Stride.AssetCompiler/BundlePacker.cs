@@ -403,7 +403,7 @@ namespace Stride.AssetCompiler
             return references;
         }
 
-        internal void CollectReferences(DatabaseFileProvider databaseFileProvider, Bundle bundle, HashSet<string> assets, string assetUrl, string referencedBy)
+        internal void CollectReferences(DatabaseFileProvider databaseFileProvider, Bundle bundle, HashSet<string> assets, string assetUrl, string? referencedBy)
         {
             // Already included?
             if (!assets.Add(assetUrl))
@@ -411,7 +411,13 @@ namespace Stride.AssetCompiler
 
             ObjectId objectId;
             if (!databaseFileProvider.ContentIndexMap.TryGetValue(assetUrl, out objectId))
+            {
+                // Only a selector of a named bundle collects a root asset, so only that path can pick an asset nothing compiled.
+                if (referencedBy == null)
+                    throw SelectedAssetNotCompiled(assetUrl, bundle.Name);
+
                 throw ContentNotFound(assetUrl, referencedBy, bundle.Name);
+            }
 
             // Include references
             foreach (var reference in GetChunkReferences(databaseFileProvider, ref objectId))
@@ -420,7 +426,7 @@ namespace Stride.AssetCompiler
             }
         }
 
-        internal void CollectBundle(DatabaseFileProvider databaseFileProvider, ResolvedBundle resolvedBundle, string assetUrl, string referencedBy)
+        internal void CollectBundle(DatabaseFileProvider databaseFileProvider, ResolvedBundle resolvedBundle, string assetUrl, string? referencedBy)
         {
             // Check if index map contains it already (that also means object id has been stored as well)
             if (resolvedBundle.DependencyIndexMap.ContainsKey(assetUrl) || resolvedBundle.IndexMap.ContainsKey(assetUrl))
@@ -446,7 +452,7 @@ namespace Stride.AssetCompiler
 
         // Content that compiled content references was not compiled: the build of an asset schedules the assets it
         // references only inside the types its compiler lists in GetRuntimeTypes.
-        private static InvalidOperationException ContentNotFound(string assetUrl, string referencedBy, string bundleName)
+        private static InvalidOperationException ContentNotFound(string assetUrl, string? referencedBy, string bundleName)
         {
             if (referencedBy is null)
                 return new InvalidOperationException($"Could not find asset {assetUrl} for bundle {bundleName}");
@@ -454,6 +460,12 @@ namespace Stride.AssetCompiler
             return new InvalidOperationException($"Could not find content [{assetUrl}], referenced by [{referencedBy}], for bundle {bundleName}: nothing compiled it. "
                 + $"The compiler of the asset that makes [{referencedBy}] must list the type that holds the reference in its GetRuntimeTypes, "
                 + "so that the build compiles the assets it references.");
+        }
+
+        // A selector of a named bundle picked content that nothing compiled: it is not a root asset and no compiled asset references it.
+        private static InvalidOperationException SelectedAssetNotCompiled(string assetUrl, string bundleName)
+        {
+            return new InvalidOperationException($"Asset [{assetUrl}] is selected by bundle {bundleName} but was not compiled: it is not a root asset and no root asset references it. Mark it as a root asset, or reference it from one.");
         }
 
         private static string FirstSegment(string rootedPath)

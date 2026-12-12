@@ -74,6 +74,20 @@ public sealed class TestBundlePackerMissingContent : IDisposable
         Assert.Equal("Could not find asset NotCompiled for bundle default", exception.Message);
     }
 
+    /// <summary>
+    /// Proves that a named bundle whose selector picks an asset that nothing compiled says that the asset
+    /// is not a root asset and that no root asset references it, and how to fix that.
+    /// </summary>
+    [Fact]
+    public void SelectedAssetNotCompiledSaysToRootIt()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() => new BundlePacker().CollectReferences(provider, new Bundle { Name = "TextBundle" }, [], "NotCompiled", referencedBy: null));
+
+        Assert.Contains("[NotCompiled]", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("TextBundle", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("root asset", exception.Message, StringComparison.Ordinal);
+    }
+
     // A chunk as the content manager writes it: its header, then the list of the content it references
     private void WriteChunk(string url, List<string> references)
     {
