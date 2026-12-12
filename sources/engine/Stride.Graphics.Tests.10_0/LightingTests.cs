@@ -5,9 +5,12 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
+using Stride.Core.Mathematics;
 using Stride.Engine;
+using Stride.Graphics;
 using Stride.Graphics.Regression;
 using Stride.Rendering.Compositing;
+using Stride.Rendering.Lights;
 
 namespace Stride.Graphics.Tests
 {
@@ -192,6 +195,70 @@ namespace Stride.Graphics.Tests
         public void SceneSkyboxMultiple()
         {
             RunGameTest(new LightingTests { Skybox = true, SkyboxRotated = true, TestName = nameof(SceneSkyboxMultiple) });
+        }
+
+        /// <summary>
+        /// Proves that a spot light with a PCF shadow map does not blacken geometry that lies in the light's own
+        /// plane: there the shadow-space w is 0, so the shadow factor has to be 1 instead of a NaN.
+        /// </summary>
+        [Fact]
+        public void SceneSpotLightShadowOnLightPlane()
+        {
+            const string testName = nameof(SceneSpotLightShadowOnLightPlane);
+            var game = new LightingTests
+            {
+                SpotLightShadow = true,
+                TestName = testName,
+                SetupLighting = PlaceCubeFaceInLightPlane,
+            };
+
+            var blackPixels = -1;
+            game.Script.AddTask(async () =>
+            {
+                game.ScreenShotAutomationEnabled = false;
+
+                // Let the effects compile and the shadow map render before reading the frame back.
+                for (var i = 0; i < 3; i++)
+                    await game.Script.NextFrame();
+
+                blackPixels = CountBlackPixels(game);
+                game.Exit();
+            });
+
+            RunGameTest(game, testName);
+
+            // The ambient light alone keeps the face visible, so a pure black pixel is the NaN of a division by w = 0.
+            Assert.Equal(0, blackPixels);
+        }
+
+        private static void PlaceCubeFaceInLightPlane(LightingTests game)
+        {
+            var scene = game.SceneSystem.SceneInstance;
+
+            // The cube model is one unit large and centered on its transform, so its front face lies at z = 3.5.
+            scene.First(x => x.Name == "Cube").Transform.Position = new Vector3(-1, 0.5f, 3.0f);
+
+            // The light looks along -Z from the plane of that face: every pixel of the face has a shadow-space w of 0.
+            var lightEntity = scene.First(x => x.Name == nameof(SpotLightShadow));
+            lightEntity.Transform.Position = new Vector3(-1, 0.5f, 3.5f);
+            lightEntity.Transform.Rotation = Quaternion.Identity;
+
+            var shadow = ((LightSpot)lightEntity.Get<LightComponent>().Type).Shadow;
+            shadow.Filter = new LightShadowMapFilterTypePcf { FilterSize = LightShadowMapFilterTypePcfSize.Filter5x5 };
+            // The default normal offset would move the face out of the light's plane and hide the w = 0 case.
+            shadow.BiasParameters.NormalOffsetScale = 0;
+        }
+
+        private static int CountBlackPixels(LightingTests game)
+        {
+            using var image = game.GraphicsDevice.Presenter.BackBuffer.GetDataAsImage(game.GraphicsContext.CommandList);
+            var black = 0;
+            foreach (var pixel in image.PixelBuffer[0].GetPixels<Color>())
+            {
+                if (pixel.R == 0 && pixel.G == 0 && pixel.B == 0)
+                    black++;
+            }
+            return black;
         }
 
     }
