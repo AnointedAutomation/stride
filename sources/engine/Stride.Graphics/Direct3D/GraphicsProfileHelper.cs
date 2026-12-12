@@ -18,14 +18,21 @@ internal static class GraphicsProfileHelper
     ///   Converts an array of <see cref="GraphicsProfile"/>s to an array of corresponding <see cref="D3DFeatureLevel"/>s.
     /// </summary>
     /// <param name="profiles">An array of <see cref="GraphicsProfile"/>s to convert.</param>
-    /// <returns>An array of Direct3D <see cref="D3DFeatureLevel"/>s.</returns>
-    public static D3DFeatureLevel[] ToFeatureLevel(this GraphicsProfile[] profiles)
+    /// <returns>An array of Direct3D <see cref="D3DFeatureLevel"/>s, or <see langword="null"/> if <paramref name="profiles"/> is <see langword="null"/> or empty.</returns>
+    public static D3DFeatureLevel[] ToFeatureLevel(this GraphicsProfile[] profiles) => profiles is null ? null : ToFeatureLevel((ReadOnlySpan<GraphicsProfile>) profiles);
+
+    /// <summary>
+    ///   Converts a span of <see cref="GraphicsProfile"/>s to an array of corresponding <see cref="D3DFeatureLevel"/>s.
+    /// </summary>
+    /// <param name="profiles">A span of <see cref="GraphicsProfile"/>s to convert.</param>
+    /// <returns>An array of Direct3D <see cref="D3DFeatureLevel"/>s, or <see langword="null"/> if <paramref name="profiles"/> is empty.</returns>
+    public static D3DFeatureLevel[] ToFeatureLevel(this ReadOnlySpan<GraphicsProfile> profiles)
     {
-        if (profiles is null or [])
+        if (profiles.IsEmpty)
             return null;
 
         var featureLevels = new D3DFeatureLevel[profiles.Length];
-        for (var i = 0; i < profiles.Length; i++)
+        for (int i = 0; i < profiles.Length; i++)
             featureLevels[i] = profiles[i].ToFeatureLevel();
         return featureLevels;
     }

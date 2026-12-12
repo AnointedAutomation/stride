@@ -46,6 +46,17 @@ public class TestGraphicsProfileFeatureLevel
     }
 
     /// <summary>
+    ///   Proves that the span overload, which the display mode lookup uses, maps every item through the same rules.
+    /// </summary>
+    [Fact]
+    public void ToFeatureLevel_Span_MapsEachItem()
+    {
+        var profiles = new[] { GraphicsProfile.Level_11_2, GraphicsProfile.Level_11_0 };
+
+        Assert.Equal(new[] { D3DFeatureLevel.Level111, D3DFeatureLevel.Level110 }, profiles.AsSpan().ToFeatureLevel());
+    }
+
+    /// <summary>
     ///   Proves that a value outside the enum throws instead of being handed to Direct3D as a feature level.
     /// </summary>
     [Fact]
