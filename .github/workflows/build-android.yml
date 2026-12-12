@@ -48,6 +48,10 @@ jobs:
         with:
           ref: ${{ github.ref }}
           exclude: samples
+      - name: Check 16 KB page alignment
+        # readelf comes from GNU binutils, which the Windows runner does not have.
+        if: runner.os == 'Linux'
+        run: bash build/check-android-page-alignment.sh
       - uses: ./.github/actions/runner-folders
       - uses: ./.github/actions/unpublished-packages
       - name: Install Android Workload
