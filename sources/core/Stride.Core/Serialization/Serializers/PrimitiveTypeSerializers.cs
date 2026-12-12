@@ -91,6 +91,32 @@ public class DoubleSerializer : DataSerializer<double>
 }
 
 /// <summary>
+/// Data serializer for decimal.
+/// </summary>
+[DataSerializerGlobal(typeof(DecimalSerializer))]
+public class DecimalSerializer : DataSerializer<decimal>
+{
+    /// <inheritdoc/>
+    public override void Serialize(ref decimal obj, ArchiveMode mode, SerializationStream stream)
+    {
+        // The bits are culture-independent and stable, unlike the private field layout of System.Decimal.
+        Span<int> bits = stackalloc int[4];
+        if (mode == ArchiveMode.Serialize)
+        {
+            decimal.GetBits(obj, bits);
+            for (int i = 0; i < 4; i++)
+                stream.Serialize(ref bits[i]);
+        }
+        else
+        {
+            for (int i = 0; i < 4; i++)
+                stream.Serialize(ref bits[i]);
+            obj = new decimal(bits);
+        }
+    }
+}
+
+/// <summary>
 /// Data serializer for char.
 /// </summary>
 [DataSerializerGlobal(typeof(CharSerializer))]
