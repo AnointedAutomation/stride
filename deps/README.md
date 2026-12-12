@@ -54,3 +54,22 @@ To debug with them, download the zip of the platform from the pre-release:
   `libfreetype.a.sha256` is its checksum. Take the object file of the function out of it (`ar x`), find the address of
   the function in it (`nm`), add the offset minus 1, and look up that address with
   `llvm-addr2line -e <object file> <address>`.
+
+## Android 16 KB page alignment
+
+Android 15 devices can use 16 KB memory pages, and Google Play rejects an app whose native libraries are not aligned
+for them. Stride's own native code links with `-Wl,-z,max-page-size=16384` (`sources/native/Stride.Native.targets`).
+The Android libraries in `deps/` come from the dep workflows, which use the same flags:
+
+- FreeType 2.15.0: the `build-android` job of `dep-freetype.yml` passes
+  `-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON` and
+  `-DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"`.
+- Bullet, at the `deps/BulletPhysics/VERSION.txt` commit: the `build-android` job of `dep-bullet.yml` passes the same
+  flags. Both workflows use the NDK of the GitHub-hosted runner, r27 or later.
+
+Each workflow keeps the Android libraries in an `Android/<rid>/` artifact folder. To refresh them, run the workflow on
+the branch, download that artifact, copy the files here, and commit them with the new `VERSION.txt`.
+
+`build/check-android-page-alignment.sh` fails when a `*.so` under a `deps/` folder whose path contains `Android` has
+a LOAD segment aligned below 16384, and when it finds no such file. The Android build lane (`build-android.yml`) runs
+it first.

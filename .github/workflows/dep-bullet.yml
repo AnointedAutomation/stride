@@ -14,12 +14,13 @@ name: "Dep: Build Bullet"
 #   Windows: libbulletc.dll
 #   Linux:   libbulletc.so
 #   macOS:   libbulletc.dylib
+#   Android: libbulletc.so
 #   iOS:     libbulletc.a       (static, statically linked into the .app and
 #                                 accessed via [DllImport("__Internal")])
 #   Managed: BulletSharp.dll (built once, no RID)
 #
 # RIDs covered: win-x64, win-arm64, linux-x64, osx-arm64, ios-arm64,
-#               iossimulator-arm64.
+#               iossimulator-arm64, android-arm, android-arm64, android-x86, android-x64.
 #
 # Debug files: as in dep-freetype.yml, every build compiles with debug info, the libraries ship without it
 # (dep-split-debug.sh), and the debug files go to the symbols pre-release (dep-symbols.yml).
@@ -320,9 +321,69 @@ jobs:
   # stride3d fork's .csproj has a PackageReference to Stride.Core.Mathematics
   # not available in this CI. Native libbulletc is what this workflow ships.
 
+  build-android:
+    name: Build libbulletc (Android ${{ matrix.rid }})
+    needs: resolve
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: armeabi-v7a
+            rid: android-arm
+          - abi: arm64-v8a
+            rid: android-arm64
+          - abi: x86
+            rid: android-x86
+          - abi: x86_64
+            rid: android-x64
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: stride-src, sparse-checkout: .github/scripts }
+
+      - name: Checkout BulletSharpPInvoke (+ bullet submodule)
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.event.inputs.bulletsharp-repo }}
+          ref: ${{ needs.resolve.outputs.commit }}
+          submodules: recursive
+          path: BulletSharpPInvoke
+
+      - name: Strip BulletRobotics from Extras
+        run: sed -i 's/BulletRobotics//g' BulletSharpPInvoke/bullet/Extras/CMakeLists.txt
+
+      - name: Configure & build libbulletc
+        env: { CFLAGS: -g, CXXFLAGS: -g }
+        run: |
+          # 16 KB pages: Google Play rejects an app whose native libraries have LOAD segments aligned to 4 KB.
+          cmake -S BulletSharpPInvoke/libbulletc -B _build \
+            -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=${{ matrix.abi }} \
+            -DANDROID_PLATFORM=android-21 \
+            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
+            -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384" \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+          cmake --build _build -- -j$(nproc)
+
+      # CMake adds 'lib' prefix on Unix to a target already named 'libbulletc' -> liblibbulletc.so
+      - name: Collect output
+        run: stride-src/.github/scripts/dep-split-debug.sh _build/liblibbulletc.so out/${{ matrix.rid }} symbols/${{ matrix.rid }} libbulletc.so
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: libbulletc-${{ matrix.rid }}
+          path: out/${{ matrix.rid }}/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: symbols-bullet-${{ matrix.rid }}
+          path: symbols/${{ matrix.rid }}/
+
   collect:
     name: Collect all platforms
-    needs: [resolve, build-windows, build-linux, build-macos, build-ios]
+    needs: [resolve, build-windows, build-linux, build-macos, build-ios, build-android]
     runs-on: ubuntu-24.04
     steps:
       - name: Download all artifacts
@@ -336,6 +397,12 @@ jobs:
           for rid in win-x64 win-arm64 linux-x64 osx-arm64 ios-arm64 iossimulator-arm64; do
             mkdir -p $OUT/Release/$rid
             cp artifacts/libbulletc-$rid/* $OUT/Release/$rid/ 2>/dev/null || true
+          done
+
+          # Android → Android/{rid}/
+          for rid in android-arm android-arm64 android-x86 android-x64; do
+            mkdir -p $OUT/Android/$rid
+            cp artifacts/libbulletc-$rid/* $OUT/Android/$rid/ 2>/dev/null || true
           done
 
           {
