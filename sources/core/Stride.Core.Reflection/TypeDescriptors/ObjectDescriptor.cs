@@ -189,18 +189,11 @@ public class ObjectDescriptor : ITypeDescriptor
         var bindingFlags = BindingFlags.Instance | BindingFlags.Public;
 
         var metadataTypeAttributes = Type.GetCustomAttributes<DataContractMetadataTypeAttribute>(inherit: true);
-        var metadataClassMemberInfos = metadataTypeAttributes.Any() ? new List<(MemberInfo MemberInfo, Type MemberType)>() : null;
+        List<(MemberInfo MemberInfo, Type MemberType)>? metadataClassMemberInfos = null;
         foreach (var metadataTypeAttr in metadataTypeAttributes)
         {
-            var metadataType = metadataTypeAttr.MetadataClassType;
-            metadataClassMemberInfos!.AddRange(from propertyInfo in metadataType.GetProperties(bindingFlags)
-                                               where propertyInfo.CanRead && propertyInfo.GetIndexParameters().Length == 0 && IsMemberToVisit(propertyInfo)
-                                               select (propertyInfo as MemberInfo, propertyInfo.PropertyType));
-
-            // Add all public fields
-            metadataClassMemberInfos.AddRange(from fieldInfo in metadataType.GetFields(bindingFlags)
-                                              where fieldInfo.IsPublic && IsMemberToVisit(fieldInfo)
-                                              select (fieldInfo as MemberInfo, fieldInfo.FieldType));
+            metadataClassMemberInfos ??= [];
+            metadataClassMemberInfos.AddRange(CollectMetadataMembers(metadataTypeAttr.MetadataClassType, AttributeRegistry));
         }
 
         // TODO: we might want an option to disable non-public.
@@ -228,6 +221,26 @@ public class ObjectDescriptor : ITypeDescriptor
         (AttributeRegistry as AttributeRegistry)?.PrepareMembersCallback?.Invoke(this, memberList);
 
         return memberList;
+    }
+
+    /// <summary>
+    /// Collects the members of a <see cref="DataContractMetadataTypeAttribute"/> metadata class that can carry attributes for the data contract members.
+    /// </summary>
+    internal static List<(MemberInfo MemberInfo, Type MemberType)> CollectMetadataMembers(Type metadataType, IAttributeRegistry attributeRegistry)
+    {
+        const BindingFlags bindingFlags = BindingFlags.Instance | BindingFlags.Public;
+
+        List<(MemberInfo MemberInfo, Type MemberType)> members = [];
+        members.AddRange(from propertyInfo in metadataType.GetProperties(bindingFlags)
+                         where propertyInfo.CanRead && propertyInfo.GetIndexParameters().Length == 0 && IsMemberToVisit(propertyInfo, attributeRegistry)
+                         select (propertyInfo as MemberInfo, propertyInfo.PropertyType));
+
+        // Add all public fields
+        members.AddRange(from fieldInfo in metadataType.GetFields(bindingFlags)
+                         where fieldInfo.IsPublic && IsMemberToVisit(fieldInfo, attributeRegistry)
+                         select (fieldInfo as MemberInfo, fieldInfo.FieldType));
+
+        return members;
     }
 
     static bool IsAccessibleThroughAccessModifiers(PropertyInfo property)
@@ -387,7 +400,9 @@ public class ObjectDescriptor : ITypeDescriptor
         return true;
     }
 
-    protected bool IsMemberToVisit(MemberInfo memberInfo)
+    protected bool IsMemberToVisit(MemberInfo memberInfo) => IsMemberToVisit(memberInfo, AttributeRegistry);
+
+    internal static bool IsMemberToVisit(MemberInfo memberInfo, IAttributeRegistry attributeRegistry)
     {
         // Remove all SyncRoot from members
         if (memberInfo is PropertyInfo && memberInfo.Name == "SyncRoot" && memberInfo.DeclaringType != null && (memberInfo.DeclaringType.Namespace ?? string.Empty).StartsWith(SystemCollectionsNamespace, StringComparison.Ordinal))
@@ -416,6 +431,6 @@ public class ObjectDescriptor : ITypeDescriptor
             }
         }
 
-        return AttributeRegistry.GetAttribute<DataMemberIgnoreAttribute>(memberInfo) is null;
+        return attributeRegistry.GetAttribute<DataMemberIgnoreAttribute>(memberInfo) is null;
     }
 }
