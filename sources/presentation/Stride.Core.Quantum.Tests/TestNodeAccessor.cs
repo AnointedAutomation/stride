@@ -146,4 +146,18 @@ public class TestNodeAccessor
         var intAccessor = new NodeAccessor(intMemberNode, NodeIndex.Empty);
         Assert.False(intAccessor.AcceptValue(null!));
     }
+
+    /// <summary>
+    /// Proves that updating through an accessor that targets neither a member nor a collection item fails
+    /// instead of silently doing nothing.
+    /// </summary>
+    [Fact]
+    public void UpdateValueOnObjectNodeWithoutIndexThrows()
+    {
+        var nodeContainer = new NodeContainer();
+        var objectNode = nodeContainer.GetOrCreateNode(new List<int> { 1, 2, 3 })!;
+        var accessor = new NodeAccessor(objectNode, NodeIndex.Empty);
+
+        Assert.Throws<InvalidOperationException>(() => accessor.UpdateValue(1));
+    }
 }
