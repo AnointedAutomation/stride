@@ -1947,10 +1947,6 @@ namespace Stride.Graphics
             // Done writing the upload buffer: a replaced one is collected only after this frame, which runs the copy below
             GraphicsDevice.ReleaseUploadBuffer(uploadLease);
 
-            // The host wrote the upload buffer, the copy reads it
-            AddPendingBarrier(PipelineBarriers.BufferBarrier(uploadResource, VkPipelineStageFlags.Host, VkAccessFlags.HostWrite, VkPipelineStageFlags.Transfer, VkAccessFlags.TransferRead,
-                                                             (ulong) (uploadOffset + alignment), (ulong) lengthInBytes));
-
             if (texture != null)
             {
                 RecordTextureUpload(texture, subResourceIndex, region, databox.RowPitch, rowsPerSlice, uploadResource, (ulong) (uploadOffset + alignment));
@@ -1965,6 +1961,10 @@ namespace Stride.Graphics
                         dstOffset = (ulong) region.Left,
                         size = (ulong) lengthInBytes
                     };
+
+                    // The host wrote the upload buffer, the copy reads it
+                    AddPendingBarrier(PipelineBarriers.BufferBarrier(uploadResource, VkPipelineStageFlags.Host, VkAccessFlags.HostWrite, VkPipelineStageFlags.Transfer, VkAccessFlags.TransferRead,
+                                                                     (ulong) (uploadOffset + alignment), (ulong) lengthInBytes));
 
                     BeginBufferTransfer(buffer.NativeBuffer, buffer.NativePipelineStageMask, buffer.NativeAccessMask, VkAccessFlags.TransferWrite, bufferCopy.dstOffset, bufferCopy.size);
                     BeginCommandOutsideRenderPass();
