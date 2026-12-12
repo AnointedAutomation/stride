@@ -83,7 +83,8 @@ public sealed class EntityHierarchyElementChangePropagator : GameEditorChangePro
         // The transform component cannot be cloned alone: the game-side entity keeps its own
         if (gameSideNode.Type == typeof(EntityComponentCollection) && assetSideObject is TransformComponent)
         {
-            var transformComponent = (TransformComponent)gameSideNode.Retrieve(new NodeIndex(0));
+            EntityComponentCollection components = (EntityComponentCollection)gameSideNode.Retrieve();
+            TransformComponent transformComponent = components.Get<TransformComponent>();
             transformComponent.Entity = null;
             return transformComponent;
         }

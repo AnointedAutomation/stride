@@ -75,8 +75,9 @@ namespace Stride.Assets.Quantum
             // TODO: check CloneObjectForGameSide if modifying this method, the logic should be factorized at some point.
             if (IsComponentForComponentCollection(node, value) && value is TransformComponent)
             {
-                // We never clone TransformComponent, we cannot replace them. Instead, return the existing one.
-                var transformComponent = (TransformComponent)node.Retrieve(new NodeIndex(0));
+                // We never clone TransformComponent; return the entity's existing one, wherever it is in the collection.
+                EntityComponentCollection components = (EntityComponentCollection)node.Retrieve();
+                TransformComponent transformComponent = components.Get<TransformComponent>();
                 // We still reset the Entity to null to make sure it works nicely with reconcilation, etc.
                 transformComponent.Entity = null;
                 return transformComponent;

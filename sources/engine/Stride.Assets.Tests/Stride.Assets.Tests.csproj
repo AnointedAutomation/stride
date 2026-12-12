@@ -32,6 +32,15 @@
     <Compile Include="..\..\assets\Stride.Core.Assets.Tests\Helpers\RepositoryFiles.cs">
       <Link>RepositoryFiles.cs</Link>
     </Compile>
+    <Compile Include="..\..\assets\Stride.Core.Assets.Quantum.Tests\Helpers\DeriveAssetTest.cs">
+      <Link>Helpers\DeriveAssetTest.cs</Link>
+    </Compile>
+    <Compile Include="..\..\assets\Stride.Core.Assets.Quantum.Tests\Helpers\AssetTestContainer.cs">
+      <Link>Helpers\AssetTestContainer.cs</Link>
+    </Compile>
+    <Compile Include="..\..\assets\Stride.Core.Assets.Quantum.Tests\Helpers\Types.cs">
+      <Link>Helpers\Types.cs</Link>
+    </Compile>
     <Compile Include="TestAssetFileExtensionDeclarations.cs" />
     <Compile Include="TestModelTextureImport.cs" />
     <Compile Include="TestHeightmapAssetCompatibility.cs" />
@@ -83,6 +92,7 @@
     <Compile Include="TestShaderSourceFileProvider.cs" />
     <Compile Include="TestSkyboxAssetCompiler.cs" />
     <Compile Include="TestPrefabAsset.cs" />
+    <Compile Include="TestEntityHierarchyComponentOrder.cs" />
     <Compile Include="TestGraphicsCompositorUpgrader.cs" />
     <Compile Include="TestAssetUpgrade.cs" />
     <Compile Include="TestSystemFontProvider.cs" />
