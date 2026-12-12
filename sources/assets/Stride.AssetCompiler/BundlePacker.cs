@@ -403,7 +403,7 @@ namespace Stride.AssetCompiler
             return references;
         }
 
-        internal void CollectReferences(DatabaseFileProvider databaseFileProvider, Bundle bundle, HashSet<string> assets, string assetUrl, string referencedBy)
+        internal void CollectReferences(DatabaseFileProvider databaseFileProvider, Bundle bundle, HashSet<string> assets, string assetUrl, string? referencedBy)
         {
             // Already included?
             if (!assets.Add(assetUrl))
@@ -426,7 +426,7 @@ namespace Stride.AssetCompiler
             }
         }
 
-        internal void CollectBundle(DatabaseFileProvider databaseFileProvider, ResolvedBundle resolvedBundle, string assetUrl, string referencedBy)
+        internal void CollectBundle(DatabaseFileProvider databaseFileProvider, ResolvedBundle resolvedBundle, string assetUrl, string? referencedBy)
         {
             // Check if index map contains it already (that also means object id has been stored as well)
             if (resolvedBundle.DependencyIndexMap.ContainsKey(assetUrl) || resolvedBundle.IndexMap.ContainsKey(assetUrl))
@@ -452,7 +452,7 @@ namespace Stride.AssetCompiler
 
         // Content that compiled content references was not compiled: the build of an asset schedules the assets it
         // references only inside the types its compiler lists in GetRuntimeTypes.
-        private static InvalidOperationException ContentNotFound(string assetUrl, string referencedBy, string bundleName)
+        private static InvalidOperationException ContentNotFound(string assetUrl, string? referencedBy, string bundleName)
         {
             if (referencedBy is null)
                 return new InvalidOperationException($"Could not find asset {assetUrl} for bundle {bundleName}");
