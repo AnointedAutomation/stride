@@ -21,6 +21,7 @@ using Stride.Core.Assets.Editor;
 using Stride.Core.Assets.Editor.Components.Build;
 using Stride.Core.Assets.Editor.Components.TemplateDescriptions;
 using Stride.Core.Assets.Editor.Components.TemplateDescriptions.Views;
+using Stride.Core.Assets.Editor.Diagnostics;
 using Stride.Core.Assets.Editor.Services;
 using Stride.Core.Assets.Editor.Settings;
 using Stride.Core.Assets.Editor.ViewModel;
@@ -72,6 +73,10 @@ public static partial class Program
     private static bool offerSafeMode = true;
     private static Mutex instanceMutex;
     private static readonly string AppDllPath = typeof(Program).Assembly.Location;
+    // The log file of this session; null when it could not be opened, which is logged.
+    private static EditorFileLog fileLog;
+    // The subscription of the file log, kept once so that the same delegate removes it on shutdown.
+    private static Action<ILogMessage> fileLogHandler;
 
     // Startup checkpoints for the AutoTesting runner, which hosts us and collects the file; off otherwise.
     private static string? diagLogPath;
@@ -275,6 +280,21 @@ public static partial class Program
             EditorPath.EditorEnvironment = StrideGameStudio.EditorEnvironment;
             RuntimeHelpers.RunModuleConstructor(typeof(Asset).Module.ModuleHandle);
 
+            // Every session writes its Info-and-above log to a file in the logs folder of the user, and the files
+            // older than EditorFileLog.Retention are deleted there. No file log is worth a crash at startup.
+            try
+            {
+                fileLog = EditorFileLog.Open(EditorPath.LogsPath, DateTime.Now, Environment.ProcessId);
+                fileLogHandler = fileLog;
+                GlobalLogger.GlobalMessageLogged += fileLogHandler;
+            }
+            catch (Exception e)
+            {
+                fileLog = null;
+                fileLogHandler = null;
+                GlobalLogger.GetLogger("GameStudio").Error($"Could not open the editor log file in {EditorPath.LogsPath}.", e);
+            }
+
             //listen to logger for crash report
             GlobalLogger.GlobalMessageLogged += GlobalLoggerOnGlobalMessageLogged;
             // Keep warnings and errors for the Editor tab of the Output panel, which does not exist yet
@@ -324,6 +344,17 @@ public static partial class Program
                 DiagLog("calling app.Run");
                 app.Run();
                 DiagLog("app.Run returned");
+            }
+
+            if (fileLogHandler != null)
+            {
+                GlobalLogger.GlobalMessageLogged -= fileLogHandler;
+                fileLogHandler = null;
+            }
+            if (fileLog != null)
+            {
+                fileLog.Dispose();
+                fileLog = null;
             }
 
             renderDocManager?.RemoveHooks();

@@ -45,6 +45,11 @@ public static class EditorPath
         Path.GetTempPath(),
         ProductNameDirectory);
 
+    /// <summary>
+    /// Gets the folder of the log files of the editors (<see cref="Diagnostics.EditorFileLog"/>), next to the settings files.
+    /// </summary>
+    public static string LogsPath => Path.Combine(UserDataPath, "logs");
+
     public static string EditorConfigPath => Path.Combine(UserDataPath, "GameStudioSettings.conf");
 
     public static string InternalConfigPath => Path.Combine(UserDataPath, "GameStudioInternal.conf");
