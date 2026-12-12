@@ -54,15 +54,38 @@ public struct BlendStateDescription : IEquatable<BlendStateDescription>
     /// </summary>
     /// <param name="sourceBlend">The source blend.</param>
     /// <param name="destinationBlend">The destination blend.</param>
-    /// <remarks><inheritdoc cref="Default" path="/remarks"/></remarks>
+    /// <remarks>
+    ///   <inheritdoc cref="Default" path="/remarks"/>
+    ///   The alpha slots take the alpha form of a color factor.
+    /// </remarks>
     public BlendStateDescription(Blend sourceBlend, Blend destinationBlend) : this()
     {
         SetDefaultRenderTargetDescriptions();
         RenderTargets[0].BlendEnable = true;
         RenderTargets[0].ColorSourceBlend = sourceBlend;
         RenderTargets[0].ColorDestinationBlend = destinationBlend;
-        RenderTargets[0].AlphaSourceBlend = sourceBlend;
-        RenderTargets[0].AlphaDestinationBlend = destinationBlend;
+        RenderTargets[0].AlphaSourceBlend = ToAlphaBlend(sourceBlend);
+        RenderTargets[0].AlphaDestinationBlend = ToAlphaBlend(destinationBlend);
+    }
+
+    /// <summary>
+    ///   Gets the alpha form of a blend factor, for the alpha slots of a Render Target.
+    /// </summary>
+    /// <remarks>
+    ///   Direct3D does not accept color factors in the alpha slots, but their alpha component is the alpha factor.
+    /// </remarks>
+    private static Blend ToAlphaBlend(Blend blend)
+    {
+        return blend switch
+        {
+            Blend.SourceColor => Blend.SourceAlpha,
+            Blend.InverseSourceColor => Blend.InverseSourceAlpha,
+            Blend.DestinationColor => Blend.DestinationAlpha,
+            Blend.InverseDestinationColor => Blend.InverseDestinationAlpha,
+            Blend.SecondarySourceColor => Blend.SecondarySourceAlpha,
+            Blend.InverseSecondarySourceColor => Blend.InverseSecondarySourceAlpha,
+            _ => blend,
+        };
     }
 
     /// <summary>

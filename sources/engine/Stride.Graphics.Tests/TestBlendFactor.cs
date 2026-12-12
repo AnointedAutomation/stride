@@ -35,4 +35,34 @@ public class TestBlendFactor : GraphicTestGameBase
             Assert.Equal(255, pixel.A);
         });
     }
+
+    /// <summary>
+    /// Proves that multiply blending draws on every API: white over a gray target keeps the gray.
+    /// </summary>
+    [SkippableFact]
+    public void AMultiplyBlendDraws()
+    {
+        PerformTest(game =>
+        {
+            var context = game.GraphicsContext;
+            var commandList = context.CommandList;
+
+            using var white = Texture.New2D(game.GraphicsDevice, 1, 1, PixelFormat.R8G8B8A8_UNorm, [Color.White]);
+            using var target = Texture.New2D(game.GraphicsDevice, 4, 4, PixelFormat.R8G8B8A8_UNorm, TextureFlags.ShaderResource | TextureFlags.RenderTarget);
+
+            commandList.Clear(target, new Color(128, 128, 128, 255));
+            commandList.SetRenderTargetAndViewport(null, target);
+            // White times the target, plus none of the target
+            context.DrawTexture(white, new BlendStateDescription(Blend.DestinationColor, Blend.Zero));
+
+            Color[] pixels = target.GetData<Color>(commandList);
+            foreach (Color pixel in pixels)
+            {
+                Assert.InRange(pixel.R, 126, 130);
+                Assert.InRange(pixel.G, 126, 130);
+                Assert.InRange(pixel.B, 126, 130);
+                Assert.Equal(255, pixel.A);
+            }
+        });
+    }
 }
