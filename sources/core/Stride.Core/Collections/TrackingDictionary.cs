@@ -169,11 +169,8 @@ public class TrackingDictionary<TKey, TValue> : IDictionary<TKey, TValue>, IDict
     /// <inheritdoc/>
     public bool Remove(KeyValuePair<TKey, TValue> item)
     {
-        var collectionChanged = itemRemoved;
-        if (collectionChanged != null && innerDictionary.Contains(item))
-            return innerDictionary.Remove(item.Key);
-
-        return ((IDictionary<TKey, TValue>)innerDictionary).Remove(item);
+        // Delegate to Remove(key), so that the pair form raises CollectionChanged the same way.
+        return innerDictionary.Contains(item) && Remove(item.Key);
     }
 
     /// <inheritdoc/>
