@@ -35,6 +35,7 @@
     <Compile Include="AnimatedModelTests.cs" />
     <Compile Include="MorphTargetTests.cs" />
     <Compile Include="EventSystemTests.cs" />
+    <Compile Include="SpriteBoundingBoxTests.cs" />
     <Compile Include="SpriteProviderTests.cs" />
     <Compile Include="SpriteRenderer2DTests.cs" />
     <Compile Include="SpriteRenderer3DTests.cs" />
