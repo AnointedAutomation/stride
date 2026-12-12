@@ -94,6 +94,24 @@ namespace Stride.Engine.Tests
         }
 
         /// <summary>
+        /// Proves that moving the pivot moves the box but leaves the sort position on the entity position, so the draw order stays the same.
+        /// </summary>
+        [Fact]
+        public void PivotOffset_KeepsSortPosition()
+        {
+            var renderSprite = CreateRenderSprite(new Vector2(100, 50));
+            renderSprite.CalculateBoundingBox();
+            var sortPosition = renderSprite.SortPosition;
+
+            renderSprite.Sprite.Center = new Vector2(100, 100);
+            renderSprite.CalculateBoundingBox();
+
+            AssertVector(Vector3.Zero, sortPosition);
+            AssertVector(sortPosition, renderSprite.SortPosition);
+            Assert.NotEqual(Vector3.Zero, renderSprite.BoundingBox.Center);
+        }
+
+        /// <summary>
         /// Proves that the billboard box grows by the length of the pivot offset, since the quad turns toward the camera.
         /// </summary>
         [Fact]

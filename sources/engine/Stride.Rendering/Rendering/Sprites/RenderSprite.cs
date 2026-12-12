@@ -66,6 +66,11 @@ namespace Stride.Rendering.Sprites
         public bool PremultipliedAlpha;
         public Color4 Color;
 
+        /// <summary>
+        /// Gets the entity position, which the pivot offset does not move, so that the offset does not change the draw order.
+        /// </summary>
+        public override Vector3 SortPosition => WorldMatrix.TranslationVector;
+
         internal void CalculateBoundingBox()
         {
             // update the sprite bounding box
