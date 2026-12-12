@@ -47,6 +47,11 @@ namespace Stride.Graphics.Tests
 
         public bool SkyboxRotated { get; set; }
 
+        /// <summary>
+        /// Gets or sets the frame at which the test takes its screenshot.
+        /// </summary>
+        public int ScreenshotFrame { get; set; }
+
         public LightingTests()
         {
             GraphicsDeviceManager.PreferredGraphicsProfile = new[] { GraphicsProfile.Level_10_0 };
@@ -97,8 +102,7 @@ namespace Stride.Graphics.Tests
         {
             base.RegisterTests();
 
-            // Take screenshot first frame
-            FrameGameSystem.TakeScreenshot();
+            FrameGameSystem.TakeScreenshot(ScreenshotFrame);
         }
 
         [Fact]
@@ -210,25 +214,25 @@ namespace Stride.Graphics.Tests
                 SpotLightShadow = true,
                 TestName = testName,
                 SetupLighting = PlaceCubeFaceInLightPlane,
+                // The effects need a few frames to compile, so the screenshot waits for the frame the test reads back.
+                ScreenshotFrame = 3,
             };
 
             var blackPixels = -1;
+            var faceRectangle = default(Rectangle);
             game.Script.AddTask(async () =>
             {
-                game.ScreenShotAutomationEnabled = false;
-
                 // Let the effects compile and the shadow map render before reading the frame back.
                 for (var i = 0; i < 3; i++)
                     await game.Script.NextFrame();
 
-                blackPixels = CountBlackPixels(game);
-                game.Exit();
+                blackPixels = CountBlackPixelsOnCubeFace(game, out faceRectangle);
             });
 
             RunGameTest(game, testName);
 
             // The ambient light alone keeps the face visible, so a pure black pixel is the NaN of a division by w = 0.
-            Assert.Equal(0, blackPixels);
+            Assert.True(blackPixels == 0, $"{blackPixels} black pixel(s) on the cube face that lies in the light's plane ({faceRectangle})");
         }
 
         private static void PlaceCubeFaceInLightPlane(LightingTests game)
@@ -249,14 +253,57 @@ namespace Stride.Graphics.Tests
             shadow.BiasParameters.NormalOffsetScale = 0;
         }
 
-        private static int CountBlackPixels(LightingTests game)
+        /// <summary>
+        /// Counts the pure black pixels inside the screen rectangle covered by the front face of the cube, which lies
+        /// in the light's plane. Pixels outside that face may be black for a legitimate reason, so they are ignored.
+        /// </summary>
+        private static int CountBlackPixelsOnCubeFace(LightingTests game, out Rectangle faceRectangle)
         {
+            var scene = game.SceneSystem.SceneInstance;
+            var camera = scene.First(x => x.Name == "Camera").Get<CameraComponent>();
+            var cube = scene.First(x => x.Name == "Cube");
+
             using var image = game.GraphicsDevice.Presenter.BackBuffer.GetDataAsImage(game.GraphicsContext.CommandList);
-            var black = 0;
-            foreach (var pixel in image.PixelBuffer[0].GetPixels<Color>())
+            var width = image.Description.Width;
+            var height = image.Description.Height;
+
+            // Project the four corners of the front face of the unit cube, which the test places in the light's plane.
+            var transform = cube.Transform;
+            var halfExtent = transform.Scale * 0.5f;
+            var min = new Vector2(float.MaxValue);
+            var max = new Vector2(float.MinValue);
+            for (var corner = 0; corner < 4; corner++)
             {
-                if (pixel.R == 0 && pixel.G == 0 && pixel.B == 0)
-                    black++;
+                var world = transform.Position + new Vector3(
+                    (corner & 1) == 0 ? -halfExtent.X : halfExtent.X,
+                    (corner & 2) == 0 ? -halfExtent.Y : halfExtent.Y,
+                    halfExtent.Z);
+                var clip = Vector4.Transform(new Vector4(world, 1.0f), camera.ViewProjectionMatrix);
+                var screen = new Vector2(
+                    (clip.X / clip.W * 0.5f + 0.5f) * width,
+                    (0.5f - clip.Y / clip.W * 0.5f) * height);
+                min = Vector2.Min(min, screen);
+                max = Vector2.Max(max, screen);
+            }
+
+            // Stay one pixel inside the outline, where the face blends with the background.
+            var left = Math.Clamp((int)MathF.Ceiling(min.X) + 1, 0, width - 1);
+            var top = Math.Clamp((int)MathF.Ceiling(min.Y) + 1, 0, height - 1);
+            var right = Math.Clamp((int)MathF.Floor(max.X) - 1, 0, width - 1);
+            var bottom = Math.Clamp((int)MathF.Floor(max.Y) - 1, 0, height - 1);
+
+            faceRectangle = new Rectangle(left, top, right - left + 1, bottom - top + 1);
+
+            var pixels = image.PixelBuffer[0].GetPixels<Color>();
+            var black = 0;
+            for (var y = top; y <= bottom; y++)
+            {
+                for (var x = left; x <= right; x++)
+                {
+                    var pixel = pixels[y * width + x];
+                    if (pixel.R == 0 && pixel.G == 0 && pixel.B == 0)
+                        black++;
+                }
             }
             return black;
         }
