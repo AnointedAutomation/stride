@@ -52,9 +52,14 @@ public class TestPackageAssetCollection
         var assetItem = new AssetItem(location, new AssetObjectTest());
 
         if (allowed)
+        {
             package.Assets.Add(assetItem);
+            Assert.Same(assetItem, package.Assets.Find(location));
+        }
         else
+        {
             Assert.Throws<ArgumentException>(() => package.Assets.Add(assetItem));
+        }
     }
 
     /// <summary>
