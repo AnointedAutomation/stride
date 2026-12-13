@@ -48,6 +48,9 @@ public static class UPathArbitraries
 
 public class TestUPathProperties
 {
+    /// <summary>
+    /// Proves that normalizing an already normalized path changes nothing.
+    /// </summary>
     [Property(MaxTest = 200, Arbitrary = new[] { typeof(UPathArbitraries) })]
     public bool NormalizingTwiceEqualsNormalizingOnce(string p)
     {
@@ -56,6 +59,9 @@ public class TestUPathProperties
         return string.Equals(new UFile(once).FullPath, once, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Proves that a path and its upper-case form are equal and share a hash code.
+    /// </summary>
     [Property(MaxTest = 200, Arbitrary = new[] { typeof(UPathArbitraries) })]
     public bool EqualPathsHaveEqualHashCodes(string p)
     {
@@ -65,6 +71,9 @@ public class TestUPathProperties
         return path.GetHashCode() == upperCase.GetHashCode() && path.Equals(upperCase);
     }
 
+    /// <summary>
+    /// Proves that combining a directory with the path made relative to it gives the original file.
+    /// </summary>
     [Property(MaxTest = 200, Arbitrary = new[] { typeof(UPathArbitraries) })]
     public bool MakeRelativeThenCombineRoundTrips(string a, string f)
     {
@@ -75,6 +84,9 @@ public class TestUPathProperties
         return UPath.Combine(directory, relative) == file;
     }
 
+    /// <summary>
+    /// Proves that '.' segments do not change the normalized path.
+    /// </summary>
     [Property(MaxTest = 200, Arbitrary = new[] { typeof(UPathArbitraries) })]
     public bool DotSegmentsAreRemoved(string p)
     {
@@ -84,6 +96,9 @@ public class TestUPathProperties
         return string.Equals(new UFile(withDotSegments).FullPath, new UFile(p).FullPath, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Proves that appending a segment and '..' returns the original directory.
+    /// </summary>
     [Property(MaxTest = 200, Arbitrary = new[] { typeof(UPathArbitraries) })]
     public bool ParentSegmentCancelsTheSegmentBeforeIt(string p, PathSegment s)
     {

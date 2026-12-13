@@ -11,6 +11,9 @@ namespace Stride.Core.Design.Tests.IO;
 /// </summary>
 public class TestUDirectory
 {
+    /// <summary>
+    /// Proves that a UDirectory built from a path reports that path as its full path.
+    /// </summary>
     [Fact]
     public void Constructor_WithValidPath_CreatesUDirectory()
     {
@@ -19,6 +22,9 @@ public class TestUDirectory
         Assert.Equal("/path/to/directory", dir.FullPath);
     }
 
+    /// <summary>
+    /// Proves that a UDirectory built from null is a usable empty path.
+    /// </summary>
     [Fact]
     public void Constructor_WithNull_CreatesEmptyUDirectory()
     {
@@ -26,6 +32,9 @@ public class TestUDirectory
         Assert.NotNull(dir);
     }
 
+    /// <summary>
+    /// Proves that the Empty directory reports an empty full path.
+    /// </summary>
     [Fact]
     public void Empty_ReturnsEmptyDirectory()
     {
@@ -33,6 +42,9 @@ public class TestUDirectory
         Assert.Equal(string.Empty, UDirectory.Empty.FullPath);
     }
 
+    /// <summary>
+    /// Proves that the This directory reports the current directory as '.'.
+    /// </summary>
     [Fact]
     public void This_ReturnsCurrentDirectory()
     {
@@ -40,6 +52,9 @@ public class TestUDirectory
         Assert.Equal(".", UDirectory.This.FullPath);
     }
 
+    /// <summary>
+    /// Proves that GetDirectoryName returns the last component and an empty string for a root or a plain name.
+    /// </summary>
     [Theory]
     [InlineData("/path/to/directory", "directory")]
     [InlineData("/path/to/subdir", "subdir")]
@@ -52,6 +67,9 @@ public class TestUDirectory
         Assert.Equal(expected, dir.GetDirectoryName());
     }
 
+    /// <summary>
+    /// Proves that UDirectory.Combine joins a directory and a relative directory.
+    /// </summary>
     [Fact]
     public void Combine_WithTwoDirectories_ReturnsCorrectPath()
     {
@@ -62,6 +80,9 @@ public class TestUDirectory
         Assert.Equal("/path/to/subdirectory", result.FullPath);
     }
 
+    /// <summary>
+    /// Proves that MakeRelative returns the part of the directory path below the anchor.
+    /// </summary>
     [Fact]
     public void MakeRelative_WithAnchorDirectory_ReturnsRelativePath()
     {
@@ -72,6 +93,9 @@ public class TestUDirectory
         Assert.Equal("to/subdirectory", result.FullPath);
     }
 
+    /// <summary>
+    /// Proves that Contains needs a separator after the directory name and rejects a directory that equals the path.
+    /// </summary>
     [Theory]
     [InlineData("/path/to/directory", "/path/to/directory/file.txt", true)]
     [InlineData("/path/to", "/path/to/directory/file.txt", true)]
@@ -87,6 +111,9 @@ public class TestUDirectory
         Assert.Equal(expected, dir.Contains(path));
     }
 
+    /// <summary>
+    /// Proves that Contains rejects null instead of reporting it contained.
+    /// </summary>
     [Fact]
     public void Contains_WithNull_ThrowsArgumentNullException()
     {
@@ -94,6 +121,9 @@ public class TestUDirectory
         Assert.Throws<ArgumentNullException>(() => dir.Contains(null!));
     }
 
+    /// <summary>
+    /// Proves that a string becomes a UDirectory with the same full path.
+    /// </summary>
     [Fact]
     public void ImplicitConversion_FromString_CreatesUDirectory()
     {
@@ -102,6 +132,9 @@ public class TestUDirectory
         Assert.Equal("/path/to/directory", dir.FullPath);
     }
 
+    /// <summary>
+    /// Proves that an implicit conversion of null gives a null UDirectory, not an empty one.
+    /// </summary>
     [Fact]
     public void ImplicitConversion_FromNull_ReturnsNull()
     {
@@ -110,6 +143,9 @@ public class TestUDirectory
         Assert.Null(dir);
     }
 
+    /// <summary>
+    /// Proves that one or more trailing separators do not change the full path.
+    /// </summary>
     [Theory]
     [InlineData("/path/to/directory/", "/path/to/directory")]
     [InlineData("/path/to/directory//", "/path/to/directory")]
@@ -119,6 +155,9 @@ public class TestUDirectory
         Assert.Equal(expected, dir.FullPath);
     }
 
+    /// <summary>
+    /// Proves that a path with backslashes reports forward slashes only.
+    /// </summary>
     [Fact]
     public void UDirectory_WithWindowsPath_NormalizesCorrectly()
     {
@@ -127,6 +166,9 @@ public class TestUDirectory
         Assert.DoesNotContain("\\", dir.FullPath);
     }
 
+    /// <summary>
+    /// Proves that Contains accepts a subdirectory and rejects a sibling directory.
+    /// </summary>
     [Theory]
     [InlineData("/path/to", "/path/to/subdir", true)]
     [InlineData("/path/to", "/path/another", false)]
@@ -139,6 +181,9 @@ public class TestUDirectory
         Assert.Equal(expected, dir.Contains(contained));
     }
 
+    /// <summary>
+    /// Proves that GetFullDirectory on a directory returns that directory, not its parent.
+    /// </summary>
     [Fact]
     public void GetFullDirectory_OnUDirectory_ReturnsParent()
     {
@@ -148,6 +193,9 @@ public class TestUDirectory
         Assert.Equal("/path/to/directory", parent.FullPath); // GetFullDirectory returns the directory itself, not parent
     }
 
+    /// <summary>
+    /// Proves that GetDirectoryName returns the last component of a path with a drive or a mount point.
+    /// </summary>
     [Theory]
     [InlineData("C:/path/to/directory", "directory")]
     [InlineData("/mnt/data/folder", "folder")]
@@ -157,6 +205,9 @@ public class TestUDirectory
         Assert.Equal(expected, dir.GetDirectoryName());
     }
 
+    /// <summary>
+    /// Proves that Combine returns an absolute right side unchanged.
+    /// </summary>
     [Fact]
     public void Combine_WithAbsoluteRight_ReturnsRight()
     {
@@ -167,6 +218,9 @@ public class TestUDirectory
         Assert.Equal("/absolute/path", result.FullPath);
     }
 
+    /// <summary>
+    /// Proves that Combine joins a directory and a relative path.
+    /// </summary>
     [Fact]
     public void Combine_WithRelativeRight_CombinesPaths()
     {
@@ -177,6 +231,9 @@ public class TestUDirectory
         Assert.Equal("/path/to/relative/path", result.FullPath);
     }
 
+    /// <summary>
+    /// Proves that MakeRelative between one directory and itself returns '.'.
+    /// </summary>
     [Fact]
     public void MakeRelative_WithSameDirectory_ReturnsDot()
     {
@@ -187,6 +244,9 @@ public class TestUDirectory
         Assert.Equal(".", relative.FullPath);
     }
 
+    /// <summary>
+    /// Proves that MakeRelative to the parent returns the directory name.
+    /// </summary>
     [Fact]
     public void MakeRelative_WithParentDirectory_ReturnsDirectoryName()
     {
@@ -197,6 +257,9 @@ public class TestUDirectory
         Assert.Equal("c", relative.FullPath);
     }
 
+    /// <summary>
+    /// Proves that MakeRelative to the child returns '..'.
+    /// </summary>
     [Fact]
     public void MakeRelative_WithChildDirectory_ReturnsParentReference()
     {
@@ -207,6 +270,9 @@ public class TestUDirectory
         Assert.Equal("..", relative.FullPath);
     }
 
+    /// <summary>
+    /// Proves that Contains works for a directory with a drive and rejects a sibling whose name starts with the same letters.
+    /// </summary>
     [Fact]
     public void Contains_WithDrives_ChecksCorrectly()
     {
@@ -219,6 +285,9 @@ public class TestUDirectory
         Assert.False(dir.Contains(new UFile("C:/a/b/cx"))); // Must have separator after
     }
 
+    /// <summary>
+    /// Proves that GetDirectoryName handles a drive root, a trailing separator, a doubled separator and the root.
+    /// </summary>
     [Theory]
     [InlineData("C:/a/b/c", "c")]
     [InlineData("C:/a/b/", "b")]
@@ -231,6 +300,9 @@ public class TestUDirectory
         Assert.Equal(expected, new UDirectory(path).GetDirectoryName());
     }
 
+    /// <summary>
+    /// Proves that GetParent returns the parent directory, the root for the root and an empty path for a single name.
+    /// </summary>
     [Fact]
     public void GetParent_ReturnsParentDirectory()
     {
@@ -256,6 +328,9 @@ public class TestUDirectory
         }
     }
 
+    /// <summary>
+    /// Proves that IsAbsolute is true for a rooted path only.
+    /// </summary>
     [Fact]
     public void IsAbsolute_ChecksPathCorrectly()
     {
@@ -269,6 +344,9 @@ public class TestUDirectory
         }
     }
 
+    /// <summary>
+    /// Proves that two directories with the same normalized path are equal, including two empty ones.
+    /// </summary>
     [Fact]
     public void Equals_ComparesPathsCorrectly()
     {

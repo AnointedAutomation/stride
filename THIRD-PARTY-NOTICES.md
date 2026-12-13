@@ -71,6 +71,7 @@ Stride uses the following open-source products.
 * [NShader](http://nshader.codeplex.com/) (Ms-PL)
 * [NuGet](https://github.com/NuGet/NuGet.Client) (Apache License 2.0)
 * [xunit](https://xunit.github.io/) (Apache License 2.0)
+* [FsCheck](https://github.com/fscheck/FsCheck) (BSD 3-clause License) and [FSharp.Core](https://github.com/dotnet/fsharp) (MIT License)
 * [Oxyplot](https://github.com/oxyplot/oxyplot) (MIT License)
 * [SLNTools](https://slntools.codeplex.com) (MIT License)
 * [WPFToolKit](http://wpftoolkit.codeplex.com/) (Ms-PL)

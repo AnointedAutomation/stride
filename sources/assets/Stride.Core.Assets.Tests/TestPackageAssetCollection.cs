@@ -7,6 +7,9 @@ namespace Stride.Core.Assets.Tests;
 
 public class TestPackageAssetCollection
 {
+    /// <summary>
+    /// Proves that a new collection belongs to its package and starts empty.
+    /// </summary>
     [Fact]
     public void TestConstructor()
     {
@@ -18,6 +21,9 @@ public class TestPackageAssetCollection
         Assert.Empty(collection);
     }
 
+    /// <summary>
+    /// Proves that Add puts the item in the collection and reports it present.
+    /// </summary>
     [Fact]
     public void TestAdd()
     {
@@ -31,6 +37,9 @@ public class TestPackageAssetCollection
         Assert.Contains(assetItem, package.Assets);
     }
 
+    /// <summary>
+    /// Proves that a location that walks up with '..' is rejected and a plain relative location is accepted.
+    /// </summary>
     [Theory]
     [InlineData("../Test.sdtest", false)]
     [InlineData("../../Test.sdtest", false)]
@@ -48,6 +57,9 @@ public class TestPackageAssetCollection
             Assert.Throws<ArgumentException>(() => package.Assets.Add(assetItem));
     }
 
+    /// <summary>
+    /// Proves that Remove takes the item out and reports true.
+    /// </summary>
     [Fact]
     public void TestRemove()
     {
@@ -62,6 +74,9 @@ public class TestPackageAssetCollection
         Assert.Empty(package.Assets);
     }
 
+    /// <summary>
+    /// Proves that a lookup by id returns the added item.
+    /// </summary>
     [Fact]
     public void TestFindById()
     {
@@ -76,6 +91,9 @@ public class TestPackageAssetCollection
         Assert.Same(assetItem, found);
     }
 
+    /// <summary>
+    /// Proves that a lookup by location returns the added item.
+    /// </summary>
     [Fact]
     public void TestFindByLocation()
     {
@@ -91,6 +109,9 @@ public class TestPackageAssetCollection
         Assert.Same(assetItem, found);
     }
 
+    /// <summary>
+    /// Proves that a lookup of an absent location returns null.
+    /// </summary>
     [Fact]
     public void TestFindNotFound()
     {
@@ -101,6 +122,9 @@ public class TestPackageAssetCollection
         Assert.Null(found);
     }
 
+    /// <summary>
+    /// Proves that ContainsById finds an added id and rejects an id that was never added.
+    /// </summary>
     [Fact]
     public void TestContainsById()
     {
@@ -113,6 +137,9 @@ public class TestPackageAssetCollection
         Assert.False(package.Assets.ContainsById(AssetId.New()));
     }
 
+    /// <summary>
+    /// Proves that Clear empties a collection that holds two items.
+    /// </summary>
     [Fact]
     public void TestClear()
     {
@@ -127,6 +154,9 @@ public class TestPackageAssetCollection
         Assert.Empty(package.Assets);
     }
 
+    /// <summary>
+    /// Proves that Count follows Add and that the enumeration yields every added item.
+    /// </summary>
     [Fact]
     public void TestCount()
     {
@@ -149,6 +179,9 @@ public class TestPackageAssetCollection
         Assert.Contains(item2, items);
     }
 
+    /// <summary>
+    /// Proves that the dirty flag reads back the value that was set.
+    /// </summary>
     [Fact]
     public void TestIsDirty()
     {
@@ -160,6 +193,9 @@ public class TestPackageAssetCollection
         Assert.True(package.Assets.IsDirty);
     }
 
+    /// <summary>
+    /// Proves that Add rejects null and keeps the collection empty.
+    /// </summary>
     [Fact]
     public void TestAddNullThrows()
     {
@@ -169,6 +205,9 @@ public class TestPackageAssetCollection
         Assert.Empty(package.Assets);
     }
 
+    /// <summary>
+    /// Proves that a second item at the same location is rejected and not adopted by the package.
+    /// </summary>
     [Fact]
     public void TestAddDuplicateLocationThrows()
     {
@@ -184,6 +223,9 @@ public class TestPackageAssetCollection
         Assert.Null(second.Package);
     }
 
+    /// <summary>
+    /// Proves that a second item for an asset already in the collection is rejected.
+    /// </summary>
     [Fact]
     public void TestAddDuplicateIdThrows()
     {
@@ -195,6 +237,9 @@ public class TestPackageAssetCollection
         Assert.Single(package.Assets);
     }
 
+    /// <summary>
+    /// Proves that adding the same item twice leaves one item in the collection.
+    /// </summary>
     [Fact]
     public void TestAddSameInstanceTwiceIsIgnored()
     {
@@ -207,6 +252,9 @@ public class TestPackageAssetCollection
         Assert.Same(assetItem, Assert.Single(package.Assets));
     }
 
+    /// <summary>
+    /// Proves that Remove drops both lookups, unlocks the asset id and reports false the second time.
+    /// </summary>
     [Fact]
     public void TestRemoveClearsLookupsAndUnlocksId()
     {
@@ -224,6 +272,9 @@ public class TestPackageAssetCollection
         Assert.False(package.Assets.Remove(assetItem));
     }
 
+    /// <summary>
+    /// Proves that RemoveById removes the item and reports false the second time.
+    /// </summary>
     [Fact]
     public void TestRemoveById()
     {
@@ -238,6 +289,9 @@ public class TestPackageAssetCollection
         Assert.False(package.Assets.RemoveById(assetItem.Id));
     }
 
+    /// <summary>
+    /// Proves that Clear drops the id and location lookups and unlocks the asset id.
+    /// </summary>
     [Fact]
     public void TestClearUnregistersLookups()
     {
@@ -253,6 +307,9 @@ public class TestPackageAssetCollection
         Assert.False(assetItem.Asset.IsIdLocked);
     }
 
+    /// <summary>
+    /// Proves that each add, remove and clear raises the matching collection-changed action.
+    /// </summary>
     [Fact]
     public void TestCollectionChangedReportsAddRemoveAndReset()
     {
@@ -277,6 +334,9 @@ public class TestPackageAssetCollection
             actions);
     }
 
+    /// <summary>
+    /// Proves that a suspended collection sends one reset when it resumes.
+    /// </summary>
     [Fact]
     public void TestSuspendCollectionChangedHoldsNotifications()
     {

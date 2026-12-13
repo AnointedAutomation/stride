@@ -11,6 +11,9 @@ namespace Stride.Core.Design.Tests.IO;
 /// </summary>
 public class TestUFile
 {
+    /// <summary>
+    /// Proves that a UFile built from a path reports that path as its full path.
+    /// </summary>
     [Fact]
     public void Constructor_WithValidPath_CreatesUFile()
     {
@@ -19,6 +22,9 @@ public class TestUFile
         Assert.Equal("/path/to/file.txt", file.FullPath);
     }
 
+    /// <summary>
+    /// Proves that a UFile built from null is a usable empty path.
+    /// </summary>
     [Fact]
     public void Constructor_WithNull_CreatesEmptyUFile()
     {
@@ -26,6 +32,9 @@ public class TestUFile
         Assert.NotNull(file);
     }
 
+    /// <summary>
+    /// Proves that GetFileName returns the last component, leading dot included.
+    /// </summary>
     [Theory]
     [InlineData("/path/to/file.txt", "file.txt")]
     [InlineData("/file.txt", "file.txt")]
@@ -38,6 +47,9 @@ public class TestUFile
         Assert.Equal(expected, file.GetFileName());
     }
 
+    /// <summary>
+    /// Proves that GetFileNameWithoutExtension drops the last extension and leaves a dot file without a name.
+    /// </summary>
     [Theory]
     [InlineData("/path/to/file.txt", "file")]
     [InlineData("/file.txt", "file")]
@@ -50,6 +62,9 @@ public class TestUFile
         Assert.Equal(expected, file.GetFileNameWithoutExtension());
     }
 
+    /// <summary>
+    /// Proves that GetFileExtension returns the last extension, whole name for a dot file, and null for a name without one.
+    /// </summary>
     [Theory]
     [InlineData("/path/to/file.txt", ".txt")]
     [InlineData("/file.log", ".log")]
@@ -62,6 +77,9 @@ public class TestUFile
         Assert.Equal(expected, file.GetFileExtension());
     }
 
+    /// <summary>
+    /// Proves that GetDirectoryAndFileName returns the path as it is.
+    /// </summary>
     [Theory]
     [InlineData("/path/to/file.txt", "/path/to/file.txt")]
     [InlineData("/file.txt", "/file.txt")]
@@ -72,6 +90,9 @@ public class TestUFile
         Assert.Equal(expected, file.GetDirectoryAndFileName());
     }
 
+    /// <summary>
+    /// Proves that GetDirectoryAndFileNameWithoutExtension drops the extension from the path.
+    /// </summary>
     [Theory]
     [InlineData("/path/to/file.txt", "/path/to/file")]
     [InlineData("/file.txt", "/file")]
@@ -83,6 +104,9 @@ public class TestUFile
         Assert.Equal(expected, file.GetDirectoryAndFileNameWithoutExtension());
     }
 
+    /// <summary>
+    /// Proves that GetFullPathWithoutExtension drops the extension, and returns a path without one unchanged.
+    /// </summary>
     [Theory]
     [InlineData("/path/to/file.txt", "/path/to/file")]
     [InlineData("/file.txt", "/file")]
@@ -94,6 +118,9 @@ public class TestUFile
         Assert.Equal(expected, file.GetFullPathWithoutExtension());
     }
 
+    /// <summary>
+    /// Proves that UFile.Combine joins a directory and a file name.
+    /// </summary>
     [Fact]
     public void Combine_WithDirectoryAndFile_ReturnsCorrectPath()
     {
@@ -104,6 +131,9 @@ public class TestUFile
         Assert.Equal("/path/to/file.txt", result.FullPath);
     }
 
+    /// <summary>
+    /// Proves that MakeRelative returns the part of the file path below the anchor.
+    /// </summary>
     [Fact]
     public void MakeRelative_WithAnchorDirectory_ReturnsRelativePath()
     {
@@ -114,6 +144,9 @@ public class TestUFile
         Assert.Equal("to/file.txt", result.FullPath);
     }
 
+    /// <summary>
+    /// Proves that UFile.IsValid accepts a file path and rejects a path that ends with a separator.
+    /// </summary>
     [Theory]
     [InlineData("/path/to/file.txt", true)]
     [InlineData("/file.txt", true)]
@@ -126,12 +159,18 @@ public class TestUFile
         Assert.Equal(expected, UFile.IsValid(path));
     }
 
+    /// <summary>
+    /// Proves that UFile.IsValid rejects null instead of reporting it valid.
+    /// </summary>
     [Fact]
     public void IsValid_WithNull_ThrowsArgumentNullException()
     {
         Assert.Throws<ArgumentNullException>(() => UFile.IsValid(null!));
     }
 
+    /// <summary>
+    /// Proves that a string becomes a UFile with the same full path.
+    /// </summary>
     [Fact]
     public void ImplicitConversion_FromString_CreatesUFile()
     {
@@ -140,6 +179,9 @@ public class TestUFile
         Assert.Equal("/path/to/file.txt", file.FullPath);
     }
 
+    /// <summary>
+    /// Proves that an implicit conversion of null gives a null UFile, not an empty one.
+    /// </summary>
     [Fact]
     public void ImplicitConversion_FromNull_ReturnsNull()
     {
@@ -148,6 +190,9 @@ public class TestUFile
         Assert.Null(file);
     }
 
+    /// <summary>
+    /// Proves that GetFullDirectory reports the same directory for two files in it and different directories for files apart.
+    /// </summary>
     [Theory]
     [InlineData("/path/to/file.txt", "/path/to/other.txt", true)]
     [InlineData("/path/to/file.txt", "/path/to/file.txt", true)]
@@ -167,6 +212,9 @@ public class TestUFile
         }
     }
 
+    /// <summary>
+    /// Proves that GetFileName returns the last component of a path with a drive or a mount point.
+    /// </summary>
     [Theory]
     [InlineData("C:/path/to/file.txt", "file.txt")]
     [InlineData("C:/file.txt", "file.txt")]
@@ -177,6 +225,9 @@ public class TestUFile
         Assert.Equal(expected, file.GetFileName());
     }
 
+    /// <summary>
+    /// Proves that GetFileExtension returns the extension after the last dot.
+    /// </summary>
     [Theory]
     [InlineData("/path/to/file.tar.gz", ".gz")]
     [InlineData("/path/to/archive.tar.bz2", ".bz2")]
@@ -186,6 +237,9 @@ public class TestUFile
         Assert.Equal(expected, file.GetFileExtension());
     }
 
+    /// <summary>
+    /// Proves that a path with backslashes reports forward slashes only.
+    /// </summary>
     [Fact]
     public void UFile_WithWindowsPath_NormalizesCorrectly()
     {
@@ -194,6 +248,9 @@ public class TestUFile
         Assert.DoesNotContain("\\", file.FullPath);
     }
 
+    /// <summary>
+    /// Proves that GetFullDirectory returns the directory of a file, the root at the top and an empty path for a plain name.
+    /// </summary>
     [Fact]
     public void GetDirectory_ReturnsDirectoryPortionOnly()
     {
@@ -207,6 +264,9 @@ public class TestUFile
         Assert.Equal(string.Empty, file.GetFullDirectory().FullPath);
     }
 
+    /// <summary>
+    /// Proves that a path with '.' and '..' segments reports its normalized directory, name and extension.
+    /// </summary>
     [Fact]
     public void Normalization_WithComplexPath_NormalizesCorrectly()
     {
@@ -228,6 +288,9 @@ public class TestUFile
         Assert.Equal("../../c.txt", file.FullPath);
     }
 
+    /// <summary>
+    /// Proves that equality compares normalized paths, including the extension.
+    /// </summary>
     [Fact]
     public void Equals_ComparesPathsCorrectly()
     {
@@ -246,6 +309,9 @@ public class TestUFile
         Assert.Equal(file1.GetDirectoryAndFileNameWithoutExtension(), file2.GetDirectoryAndFileNameWithoutExtension());
     }
 
+    /// <summary>
+    /// Proves that IsAbsolute is true for a rooted path only.
+    /// </summary>
     [Fact]
     public void IsAbsolute_ChecksPathCorrectly()
     {
@@ -259,6 +325,9 @@ public class TestUFile
         }
     }
 
+    /// <summary>
+    /// Proves that MakeRelative counts the levels up from the anchor and down to the file.
+    /// </summary>
     [Fact]
     public void MakeRelative_WithComplexPaths_ReturnsCorrectRelativePath()
     {
@@ -300,6 +369,9 @@ public class TestUFile
         Assert.Equal("../../../e/f/g/test.txt", relative.FullPath);
     }
 
+    /// <summary>
+    /// Proves that MakeRelative resolves a path under the anchor drive and keeps a path under another drive absolute.
+    /// </summary>
     [Fact]
     public void MakeRelative_WithDrives_HandlesCorrectly()
     {
@@ -335,6 +407,9 @@ public class TestUFile
         }
     }
 
+    /// <summary>
+    /// Proves that both separators in one path normalize to the forward slash.
+    /// </summary>
     [Fact]
     public void MixedSlashes_NormalizesToForwardSlash()
     {
@@ -343,6 +418,9 @@ public class TestUFile
         Assert.Equal(file1.ToString(), file2.ToString());
     }
 
+    /// <summary>
+    /// Proves that Combine resolves a '..' segment against the left path.
+    /// </summary>
     [Fact]
     public void Combine_WithRelativePath_CombinesCorrectly()
     {

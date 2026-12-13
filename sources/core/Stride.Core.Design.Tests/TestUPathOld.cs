@@ -9,6 +9,9 @@ namespace Stride.Core.Design.Tests;
 // TODO: Tests in this class should be migrated to the new testUPath class where we do one test method per UFile method/property
 public class TestUPathOld
 {
+    /// <summary>
+    /// Proves that Normalize returns the normalized text and the spans of the drive, the directory and the last name.
+    /// </summary>
     [Fact]
     public void TestNormalize()
     {
@@ -340,6 +343,9 @@ public class TestUPathOld
         }
     }
 
+    /// <summary>
+    /// Proves that the file name helpers handle a dot file and a name with many dots.
+    /// </summary>
     [Fact]
     public void TestFileExtension()
     {
@@ -355,6 +361,9 @@ public class TestUPathOld
     }
 
 #pragma warning disable CS0618 // Verify legacy GetDirectory behavior.
+    /// <summary>
+    /// Proves that the obsolete GetDirectory returns the directory of a directory path and of a file path.
+    /// </summary>
     [Fact]
     public void TestIsDirectoryOnly()
     {
@@ -366,6 +375,9 @@ public class TestUPathOld
         Assert.Equal("test.txt", filePath.GetFileName());
     }
 
+    /// <summary>
+    /// Proves that a directory path reports itself as its directory and as its full path.
+    /// </summary>
     [Fact]
     public void TestWithSimpleDirectory()
     {
@@ -382,6 +394,9 @@ public class TestUPathOld
         }
     }
 
+    /// <summary>
+    /// Proves that a path without an extension keeps its name and reports no extension.
+    /// </summary>
     [Fact]
     public void TestWithSimplePath()
     {
@@ -393,6 +408,9 @@ public class TestUPathOld
         Assert.Equal("/a/b/c", assetPath.FullPath);
     }
 
+    /// <summary>
+    /// Proves that a path with an extension splits into its directory, its name and its extension.
+    /// </summary>
     [Fact]
     public void TestWithSimplePathWithExtension()
     {
@@ -404,6 +422,9 @@ public class TestUPathOld
         Assert.Equal("/a/b/c.txt", assetPath.FullPath);
     }
 
+    /// <summary>
+    /// Proves that the path helpers read the normalized form of a path with '.' and '..' segments.
+    /// </summary>
     [Fact]
     public void TestWithNormalization()
     {
@@ -426,6 +447,9 @@ public class TestUPathOld
     }
 #pragma warning restore CS0618
 
+    /// <summary>
+    /// Proves that equality compares normalized paths, extension included.
+    /// </summary>
     [Fact]
     public void TestEquals()
     {
@@ -444,6 +468,9 @@ public class TestUPathOld
         Assert.Equal(assetPath1.GetDirectoryAndFileNameWithoutExtension(), assetPath2.GetDirectoryAndFileNameWithoutExtension());
     }
 
+    /// <summary>
+    /// Proves that Combine resolves a '..' segment against the left path.
+    /// </summary>
     [Fact]
     public void TestCombine()
     {
@@ -451,6 +478,9 @@ public class TestUPathOld
         Assert.Equal("/a/b/d/e.txt", path.ToString());
     }
 
+    /// <summary>
+    /// Proves that both separators normalize to the forward slash.
+    /// </summary>
     [Fact]
     public void TestMixedSlash()
     {
@@ -459,6 +489,9 @@ public class TestUPathOld
         Assert.Equal(assetPath1.ToString(), assetPath2.ToString());
     }
 
+    /// <summary>
+    /// Proves that MakeRelative walks up from the anchor to the target and keeps a relative target as it is.
+    /// </summary>
     [Fact]
     public void TestMakeRelative()
     {
@@ -517,6 +550,9 @@ public class TestUPathOld
         Assert.Equal("../../../test.txt", newAssetPath2.FullPath);
     }
 
+    /// <summary>
+    /// Proves that MakeRelative resolves a path under the same drive and keeps a path under another drive absolute.
+    /// </summary>
     [Fact]
     public void TestMakeRelativeWithDrive()
     {
@@ -573,6 +609,9 @@ public class TestUPathOld
         }
     }
 
+    /// <summary>
+    /// Proves that Contains accepts a path below the directory and rejects a sibling whose name starts with the same letters.
+    /// </summary>
     [Fact]
     public void TestContains()
     {
@@ -585,6 +624,9 @@ public class TestUPathOld
         Assert.False(dir1.Contains(new UFile("C:/a/b/cx")));
     }
 
+    /// <summary>
+    /// Proves that GetDirectoryName returns the last component for a path with a drive, a root or a doubled separator.
+    /// </summary>
     [Fact]
     public void TestGetDirectoryName()
     {

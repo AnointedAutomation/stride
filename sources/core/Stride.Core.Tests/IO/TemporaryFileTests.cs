@@ -10,6 +10,9 @@ namespace Stride.Core.Tests.IO;
 
 public class TemporaryFileTests
 {
+    /// <summary>
+    /// Proves that each new temporary file gets its own path.
+    /// </summary>
     [Fact]
     public void Constructor_CreatesUniqueTemporaryFile()
     {
@@ -21,6 +24,9 @@ public class TemporaryFileTests
         Assert.NotEqual(tempFile1.Path, tempFile2.Path);
     }
 
+    /// <summary>
+    /// Proves that a temporary file always reports a non-empty path.
+    /// </summary>
     [Fact]
     public void Path_ReturnsValidPath()
     {
@@ -29,6 +35,9 @@ public class TemporaryFileTests
         Assert.False(string.IsNullOrEmpty(tempFile.Path));
     }
 
+    /// <summary>
+    /// Proves that disposing the temporary file deletes the file it created.
+    /// </summary>
     [Fact]
     public void Dispose_DeletesTemporaryFile()
     {
@@ -50,6 +59,9 @@ public class TemporaryFileTests
         Assert.False(VirtualFileSystem.FileExists(path));
     }
 
+    /// <summary>
+    /// Proves that a second Dispose on the same temporary file does nothing.
+    /// </summary>
     [Fact]
     public void Dispose_CalledMultipleTimes_DoesNotThrow()
     {
@@ -59,6 +71,9 @@ public class TemporaryFileTests
         tempFile.Dispose(); // Should not throw
     }
 
+    /// <summary>
+    /// Proves that the finalizer path, which disposes with false, keeps the file.
+    /// </summary>
     [Fact]
     public void DisposeWithDisposingFalse_KeepsTheFile()
     {
@@ -88,6 +103,9 @@ public class TemporaryFileTests
         }
     }
 
+    /// <summary>
+    /// Proves that TemporaryFile declares a finalizer, so an undisposed file is still deleted.
+    /// </summary>
     [Fact]
     public void TemporaryFile_DeclaresAFinalizer()
     {
@@ -96,6 +114,9 @@ public class TemporaryFileTests
         Assert.Equal(typeof(TemporaryFile), finalizer.DeclaringType);
     }
 
+    /// <summary>
+    /// Proves that Dispose calls the overridable Dispose once with true.
+    /// </summary>
     [Fact]
     public void Dispose_InvokesDisposeWithDisposingTrueOnce()
     {
