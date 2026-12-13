@@ -232,7 +232,7 @@ public class TestUPath
         Assert.True(UPath.IsNullOrEmpty(new UDirectory(null)));
         Assert.True(UPath.IsNullOrEmpty(new UDirectory("")));
         Assert.True(UPath.IsNullOrEmpty(new UDirectory(" ")));
-        Assert.True(UPath.IsNullOrEmpty(null!));
+        Assert.True(UPath.IsNullOrEmpty(null));
         Assert.False(UPath.IsNullOrEmpty(new UFile("a")));
         Assert.False(UPath.IsNullOrEmpty(new UDirectory("a")));
         Assert.False(UPath.IsNullOrEmpty(new UDirectory("C:/")));
@@ -563,7 +563,7 @@ public class TestUPath
         Assert.False(UPath.HasDirectoryChars("a"));
         Assert.False(UPath.HasDirectoryChars("a.txt"));
         Assert.False(UPath.HasDirectoryChars(string.Empty));
-        Assert.False(UPath.HasDirectoryChars(null!));
+        Assert.False(UPath.HasDirectoryChars(null));
     }
 
     /// <summary>
@@ -762,6 +762,7 @@ public class TestUPath
         // A file path inherits the validity of a UPath.
         Assert.False(UFile.IsValid("a\0b"));
 
+        // Null is not a path: the test proves that the guard rejects it.
         Assert.Throws<ArgumentNullException>(() => UFile.IsValid(null!));
 
         if (OperatingSystem.IsWindows())
@@ -791,6 +792,7 @@ public class TestUPath
         Assert.False(directory.Contains(new UFile("/a/b")));
         Assert.False(directory.Contains(new UFile("a/b/c.txt")));
 
+        // Null is not a path: the test proves that the guard rejects it.
         Assert.Throws<ArgumentNullException>(() => directory.Contains(null!));
     }
 

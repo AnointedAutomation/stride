@@ -127,7 +127,7 @@ public abstract class UPath : IEquatable<UPath>, IComparable
     /// </summary>
     /// <param name="path">The path to test</param>
     /// <returns><c>true</c> if the value parameter is null or empty, otherwise <c>false</c>.</returns>
-    public static bool IsNullOrEmpty(UPath path)
+    public static bool IsNullOrEmpty(UPath? path)
     {
         return string.IsNullOrEmpty(path?.FullPath);
     }
@@ -441,7 +441,7 @@ public abstract class UPath : IEquatable<UPath>, IComparable
     /// </summary>
     /// <param name="path">The path.</param>
     /// <returns><c>true</c> if the specified path contains some directory characeters '\' or '/'; otherwise, <c>false</c>.</returns>
-    public static bool HasDirectoryChars(string path)
+    public static bool HasDirectoryChars(string? path)
     {
         return path != null && (path.Contains(DirectorySeparatorChar) || path.Contains(DirectorySeparatorCharAlt));
     }
