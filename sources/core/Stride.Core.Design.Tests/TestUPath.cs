@@ -594,7 +594,8 @@ public class TestUPath
 
         if (OperatingSystem.IsWindows())
         {
-            Assert.Equal("E:/a/b.txt", new UFile("E:/a/b.txt").GetDirectoryAndFileName());
+            // GetDirectoryAndFileName excludes the drive by contract (see GetDirectoryAndFileNameWithoutExtension docs), so the drive is dropped even on Windows.
+            Assert.Equal("/a/b.txt", new UFile("E:/a/b.txt").GetDirectoryAndFileName());
         }
     }
 
