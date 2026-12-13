@@ -1,6 +1,7 @@
-// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
+// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
+using System;
 using FsCheck;
 using FsCheck.Xunit;
 using Stride.Core.IO;
@@ -52,7 +53,7 @@ public class TestUPathProperties
     {
         var once = new UFile(p).FullPath;
 
-        return new UFile(once).FullPath == once;
+        return string.Equals(new UFile(once).FullPath, once, StringComparison.Ordinal);
     }
 
     [Property(MaxTest = 200, Arbitrary = new[] { typeof(UPathArbitraries) })]
@@ -80,12 +81,12 @@ public class TestUPathProperties
         var segments = p.Substring(1).Split('/');
         var withDotSegments = "/" + string.Join("/./", segments);
 
-        return new UFile(withDotSegments).FullPath == new UFile(p).FullPath;
+        return string.Equals(new UFile(withDotSegments).FullPath, new UFile(p).FullPath, StringComparison.Ordinal);
     }
 
     [Property(MaxTest = 200, Arbitrary = new[] { typeof(UPathArbitraries) })]
     public bool ParentSegmentCancelsTheSegmentBeforeIt(string p, PathSegment s)
     {
-        return new UDirectory(p + "/" + s.Value + "/..").FullPath == new UDirectory(p).FullPath;
+        return string.Equals(new UDirectory(p + "/" + s.Value + "/..").FullPath, new UDirectory(p).FullPath, StringComparison.Ordinal);
     }
 }
