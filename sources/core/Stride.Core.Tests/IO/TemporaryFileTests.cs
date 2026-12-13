@@ -104,7 +104,7 @@ public class TemporaryFileTests
     }
 
     /// <summary>
-    /// Proves that TemporaryFile declares a finalizer, so an undisposed file is still deleted.
+    /// Proves that TemporaryFile declares a finalizer, and that the finalizer path does not delete the file.
     /// </summary>
     [Fact]
     public void TemporaryFile_DeclaresAFinalizer()
