@@ -24,7 +24,6 @@
 // THE SOFTWARE.
 
 using System;
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -92,9 +91,7 @@ public sealed unsafe partial class GraphicsOutput
 
         var d3d11 = D3D11.GetApi(window: null);
 
-        // NOTE: Assume the same underlying integer type
-        Debug.Assert(sizeof(GraphicsProfile) == sizeof(D3DFeatureLevel));
-        var featureLevels = targetProfiles.As<GraphicsProfile, D3DFeatureLevel>();
+        var featureLevels = targetProfiles.ToFeatureLevel().AsSpan();
 
         IDXGIAdapter* nativeAdapter = (IDXGIAdapter*) Adapter.NativeAdapter.Handle;
         ID3D11Device* deviceTemp = null;
