@@ -9,6 +9,9 @@ namespace Stride.Core.Tests.IO;
 
 public class TemporaryFileTests
 {
+    /// <summary>
+    /// Proves that two temporary files get different paths.
+    /// </summary>
     [Fact]
     public void Constructor_CreatesUniqueTemporaryFile()
     {
@@ -20,6 +23,9 @@ public class TemporaryFileTests
         Assert.NotEqual(tempFile1.Path, tempFile2.Path);
     }
 
+    /// <summary>
+    /// Proves that a temporary file reports a non-empty path.
+    /// </summary>
     [Fact]
     public void Path_ReturnsValidPath()
     {
@@ -28,6 +34,9 @@ public class TemporaryFileTests
         Assert.False(string.IsNullOrEmpty(tempFile.Path));
     }
 
+    /// <summary>
+    /// Proves that disposing a temporary file deletes the file it created.
+    /// </summary>
     [Fact]
     public void Dispose_DeletesTemporaryFile()
     {
@@ -49,6 +58,9 @@ public class TemporaryFileTests
         Assert.False(VirtualFileSystem.FileExists(path));
     }
 
+    /// <summary>
+    /// Proves that a second Dispose on a temporary file does nothing.
+    /// </summary>
     [Fact]
     public void Dispose_CalledMultipleTimes_DoesNotThrow()
     {
@@ -58,6 +70,9 @@ public class TemporaryFileTests
         tempFile.Dispose(); // Should not throw
     }
 
+    /// <summary>
+    /// Proves that the finalizer path, which disposes with false, keeps the file and passes false to the override.
+    /// </summary>
     [Fact]
     public void DisposeWithDisposingFalse_KeepsTheFile()
     {
@@ -85,6 +100,9 @@ public class TemporaryFileTests
         }
     }
 
+    /// <summary>
+    /// Proves that Dispose calls the overridable Dispose once with true.
+    /// </summary>
     [Fact]
     public void Dispose_InvokesDisposeWithDisposingTrueOnce()
     {
