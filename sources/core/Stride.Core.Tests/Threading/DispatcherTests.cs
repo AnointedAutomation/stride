@@ -132,7 +132,7 @@ public class DispatcherTests
         }));
 
         Assert.True(task.Wait(TimeSpan.FromSeconds(30)), "ForBatched did not return within 30 seconds");
-        gcThread.Join();
+        Assert.True(gcThread.Join(TimeSpan.FromSeconds(30)), "The GC thread did not finish within 30 seconds");
 
         Assert.All(hits, hit => Assert.Equal(1, hit));
     }
