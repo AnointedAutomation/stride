@@ -111,7 +111,8 @@ public class DispatcherTests
         const int items = 64;
         var hits = new int[items];
 
-        // A GC must be able to suspend the thread waiting in ForBatched, which it can once that loop yields to the OS
+        // A GC must be able to suspend the thread waiting in ForBatched, which it can once that loop yields to the OS.
+        // Background, and joined only after ForBatched returns, so a hung GC cannot mask the timeout assert below.
         var gcThread = new Thread(() =>
         {
             for (int i = 0; i < 20; i++)
@@ -119,24 +120,19 @@ public class DispatcherTests
                 GC.Collect();
                 Thread.Sleep(1);
             }
-        });
+        })
+        { IsBackground = true };
         gcThread.Start();
 
-        try
+        var task = Task.Run(() => Dispatcher.ForBatched(items, hits, static (hits, from, toExclusive) =>
         {
-            var task = Task.Run(() => Dispatcher.ForBatched(items, hits, static (hits, from, toExclusive) =>
-            {
-                Thread.Sleep(1);
-                for (int i = from; i < toExclusive; i++)
-                    Interlocked.Increment(ref hits[i]);
-            }));
+            Thread.Sleep(1);
+            for (int i = from; i < toExclusive; i++)
+                Interlocked.Increment(ref hits[i]);
+        }));
 
-            Assert.True(task.Wait(TimeSpan.FromSeconds(30)), "ForBatched did not return within 30 seconds");
-        }
-        finally
-        {
-            gcThread.Join();
-        }
+        Assert.True(task.Wait(TimeSpan.FromSeconds(30)), "ForBatched did not return within 30 seconds");
+        gcThread.Join();
 
         Assert.All(hits, hit => Assert.Equal(1, hit));
     }
