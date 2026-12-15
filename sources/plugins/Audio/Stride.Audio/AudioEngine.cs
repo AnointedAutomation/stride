@@ -22,12 +22,11 @@ namespace Stride.Audio
 
         private readonly AudioDevice audioDevice;
 
+        private static readonly bool nativeLayerInitialized;
+
         static AudioEngine()
         {
-            if (!AudioLayer.Init())
-            {
-                throw new Exception("Failed to initialize the audio native layer.");
-            }
+            nativeLayerInitialized = AudioLayer.Init();
         }
 
         /// <summary>
@@ -69,6 +68,15 @@ namespace Stride.Audio
         /// </summary>
         internal virtual void InitializeAudioEngine(AudioLayer.DeviceFlags flags)
         {
+            if (!nativeLayerInitialized)
+            {
+                // No audio library on this machine (e.g. libopenal.so.1 on Linux): same state as a failed device open.
+                Logger.Warning("Failed to initialize the audio native layer. Audio is disabled.");
+                State = AudioEngineState.Invalidated;
+                DefaultListener = new AudioListener(this);
+                return;
+            }
+
             AudioDevice = AudioLayer.Create(audioDevice.Name == "default" ? null : audioDevice.Name, flags);
             if (AudioDevice.Ptr == IntPtr.Zero)
             {
