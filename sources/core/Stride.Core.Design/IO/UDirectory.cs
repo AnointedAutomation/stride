@@ -46,10 +46,11 @@ public sealed class UDirectory : UPath
     {
         var index = FullPath.IndexOfReverse(DirectorySeparatorChar);
         var name = index >= 0 ? FullPath[(index + 1)..] : FullPath;
-        // "." and ".." point to another directory, and a path that is only a drive ("C:") names no directory.
-        // ':' rather than Path.VolumeSeparatorChar: that is '/' outside Windows, where "C:/" normalizes to "C:".
+        // "." and ".." point to another directory. A lone drive ("C:") names no directory either; ':' is matched
+        // directly because Path.VolumeSeparatorChar is '/' outside Windows, where "C:/" normalizes to "C:".
+        var isDriveOnly = index < 0 && name.Length == 2 && name[1] == ':' && char.IsAsciiLetter(name[0]);
         var isCurrentOrParent = string.Equals(name, ".", StringComparison.Ordinal) || string.Equals(name, "..", StringComparison.Ordinal);
-        return isCurrentOrParent || name.EndsWith(':') ? string.Empty : name;
+        return isCurrentOrParent || isDriveOnly ? string.Empty : name;
     }
 
     /// <summary>
