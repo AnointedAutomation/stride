@@ -51,6 +51,7 @@ public class TestUDirectory
     [InlineData("folder", "folder")] // Relative path with a single component still has a name
     [InlineData("/", "")]
     [InlineData("C:/", "")] // A drive root names no directory
+    [InlineData("C:", "")] // A lone drive names no directory
     [InlineData("C:/folder", "folder")] // A directory on a drive is named by its last component
     public void GetDirectoryName_ReturnsCorrectName(string path, string expected)
     {
@@ -79,6 +80,20 @@ public class TestUDirectory
     public void GetDirectoryName_OnCurrentOrParentReference_ReturnsEmpty(string path)
     {
         Assert.Equal(string.Empty, new UDirectory(path).GetDirectoryName());
+    }
+
+    /// <summary>
+    /// Proves that a directory name ending in ':' is still a name where ':' is valid in a file name,
+    /// so only a lone drive ("C:") is treated as naming no directory.
+    /// </summary>
+    [SkippableFact]
+    public void GetDirectoryName_OnNameEndingWithColon_ReturnsTheName()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "':' is the volume separator on Windows, so such a name cannot be written there");
+        Assert.Equal("folder:", new UDirectory("folder:").GetDirectoryName());
+        Assert.Equal("C:", new UDirectory("/C:").GetDirectoryName());
+        Assert.Equal("folder:", new UDirectory("/folder:").GetDirectoryName());
+        Assert.Equal("1:", new UDirectory("1:").GetDirectoryName());
     }
 
     [Fact]
