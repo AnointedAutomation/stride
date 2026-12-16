@@ -3,8 +3,7 @@ name: "Dep: Build & Deploy FFmpeg"
 # Builds FFmpeg twice per platform:
 #   1. ffmpeg-libs-<rid>: LGPL shared libav* libraries shipped with the game runtime via
 #      deps/FFmpeg/dotnet/<rid>/. MUST match the FFmpeg.AutoGen NuGet major version.
-#   2. ffmpeg-cli-<rid>: GPL static ffmpeg executable with libx264 + platform HW encoders
-#      (except Linux, which has no VA-API: see the Linux job).
+#   2. ffmpeg-cli-<rid>: GPL static ffmpeg executable with libx264 + platform HW encoders.
 #      Used by the editor's asset compiler via ToolLocator.LocateTool("ffmpeg").
 #      The GPL CLI does not contaminate the LGPL libs: they are produced from independent
 #      configure/build invocations against separate prefixes.
@@ -131,9 +130,6 @@ jobs:
 
   # ====================================================================
   # Linux x64
-  # No VA-API / libdrm: libva is only available as a shared library, so enabling it makes the
-  # shipped CLI and libs fail to load on machines without it. Stride does not use VA-API
-  # (the asset compilers use libx264 and the PCM encoder), so both builds stay self-contained.
   # ====================================================================
   linux-x64:
     name: Build FFmpeg (Linux x64)
@@ -144,7 +140,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            nasm pkg-config diffutils
+            nasm pkg-config diffutils \
+            libva-dev libdrm-dev
 
       - uses: actions/checkout@v7
         with: { path: stride-src, sparse-checkout: .github/scripts }
@@ -173,7 +170,6 @@ jobs:
           ../ffmpeg-src/configure --prefix="$PWD/../ffmpeg-libs-install" \
             --enable-shared --disable-static \
             --disable-programs --disable-doc --disable-stripping \
-            --disable-vaapi --disable-libdrm \
             --disable-network --disable-everything --disable-xlib --disable-libxcb --disable-libxcb-shm --disable-libxcb-shape --disable-libxcb-xfixes --disable-iconv \
             --enable-small --enable-pic \
             --enable-decoder=${COMMON_DECODERS} \
@@ -187,12 +183,12 @@ jobs:
           make -j"$(nproc)"
           make install
 
-      - name: Configure & build CLI (GPL static, libx264)
+      - name: Configure & build CLI (GPL static, libx264 + VA-API)
         working-directory: ffmpeg-src
         run: |
           PKG_CONFIG_PATH="$PWD/../x264-install/lib/pkgconfig" ./configure --prefix="$PWD/../ffmpeg-cli-install" \
             --enable-static --disable-shared \
-            --enable-gpl --enable-libx264 --disable-vaapi --disable-libdrm \
+            --enable-gpl --enable-libx264 --enable-vaapi \
             --disable-doc --disable-debug \
             --disable-network --disable-everything --disable-xlib --disable-libxcb --disable-libxcb-shm --disable-libxcb-shape --disable-libxcb-xfixes --disable-iconv \
             --enable-small --enable-pic \
@@ -204,8 +200,8 @@ jobs:
             --enable-parser=${COMMON_PARSERS} \
             --enable-bsf=${COMMON_BSFS} \
             --enable-protocol=file,pipe,subfile \
-            --enable-filter=scale,format,fps,crop,setdar,setsar,transpose,vflip,hflip,aformat,aresample \
-            --enable-encoder=libx264,aac,pcm_f32le,pcm_s16le,pcm_s24le \
+            --enable-filter=scale,format,fps,crop,setdar,setsar,transpose,vflip,hflip,aformat,aresample,hwupload,hwdownload,hwmap \
+            --enable-encoder=libx264,h264_vaapi,hevc_vaapi,aac,pcm_f32le,pcm_s16le,pcm_s24le \
             --enable-muxer=mp4,mov,matroska,webm,wav,ogg,null,pcm_f32le,rawvideo
           make -j"$(nproc)"
           make install
