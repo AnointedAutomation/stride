@@ -61,20 +61,35 @@ public class Channel<T>
             return waitingMicroThread;
         }
 
-        var receiver = receivers.Dequeue();
+        ChannelMicroThreadAwaiter<T> receiver = receivers.Dequeue();
         receiver.Result = data;
+        // Complete the receiver before it runs, so its continuation sees the value.
+        receiver.IsCompleted = true;
+
+        MicroThread? current = MicroThread.Current;
+        ChannelMicroThreadAwaiter<T> senderAwaiter = ChannelMicroThreadAwaiter<T>.New(current!);
+        senderAwaiter.Result = data;
+
         if (Preference == ChannelPreference.PreferSender)
         {
             receiver.MicroThread.ScheduleContinuation(ScheduleMode.Last, receiver.Continuation);
+            senderAwaiter.IsCompleted = true;
         }
         else if (Preference == ChannelPreference.PreferReceiver)
         {
             receiver.MicroThread.ScheduleContinuation(ScheduleMode.First, receiver.Continuation);
-            throw new NotImplementedException();
-            //await Scheduler.Yield();
+            if (current == null)
+            {
+                // Nothing to yield outside a micro thread: the caller continues at once.
+                senderAwaiter.IsCompleted = true;
+            }
+            else
+            {
+                senderAwaiter.YieldOnAwait = true;
+            }
         }
-        receiver.IsCompleted = true;
-        return receiver;
+
+        return senderAwaiter;
     }
 
     /// <summary>
@@ -92,18 +107,33 @@ public class Channel<T>
             return waitingMicroThread;
         }
 
-        var sender = senders.Dequeue();
+        ChannelMicroThreadAwaiter<T> sender = senders.Dequeue();
+        // Complete the sender before it runs, so its continuation sees the send.
+        sender.IsCompleted = true;
+
+        MicroThread? current = MicroThread.Current;
+        ChannelMicroThreadAwaiter<T> receiverAwaiter = ChannelMicroThreadAwaiter<T>.New(current!);
+        receiverAwaiter.Result = sender.Result;
+
         if (Preference == ChannelPreference.PreferReceiver)
         {
             sender.MicroThread.ScheduleContinuation(ScheduleMode.Last, sender.Continuation);
+            receiverAwaiter.IsCompleted = true;
         }
         else if (Preference == ChannelPreference.PreferSender)
         {
             sender.MicroThread.ScheduleContinuation(ScheduleMode.First, sender.Continuation);
-            throw new NotImplementedException();
-            //await Scheduler.Yield();
+            if (current == null)
+            {
+                // Nothing to yield outside a micro thread: the caller continues at once.
+                receiverAwaiter.IsCompleted = true;
+            }
+            else
+            {
+                receiverAwaiter.YieldOnAwait = true;
+            }
         }
-        sender.IsCompleted = true;
-        return sender;
+
+        return receiverAwaiter;
     }
 }
