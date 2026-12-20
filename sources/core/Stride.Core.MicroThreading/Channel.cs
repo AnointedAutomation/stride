@@ -63,7 +63,11 @@ public class Channel<T>
 
         ChannelMicroThreadAwaiter<T> receiver = receivers.Dequeue();
         // Receive queues a receiver only inside a micro thread, so this one can be resumed.
-        MicroThread receiverMicroThread = receiver.MicroThread ?? throw new InvalidOperationException("A waiting receiver has no micro thread.");
+        MicroThread? receiverMicroThread = receiver.MicroThread;
+        if (receiverMicroThread == null)
+        {
+            throw new InvalidOperationException("A waiting receiver has no micro thread.");
+        }
         receiver.Result = data;
         // Complete the receiver before it runs, so its continuation sees the value.
         receiver.IsCompleted = true;
