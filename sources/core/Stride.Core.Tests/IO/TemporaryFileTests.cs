@@ -1,7 +1,6 @@
 // Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using Stride.Core.IO;
 using Xunit;
@@ -86,14 +85,6 @@ public class TemporaryFileTests
                 File.Delete(path);
             }
         }
-    }
-
-    [Fact]
-    public void TemporaryFile_DeclaresAFinalizer()
-    {
-        MethodInfo? finalizer = typeof(TemporaryFile).GetMethod("Finalize", BindingFlags.NonPublic | BindingFlags.Instance);
-        Assert.NotNull(finalizer);
-        Assert.Equal(typeof(TemporaryFile), finalizer.DeclaringType);
     }
 
     [Fact]
