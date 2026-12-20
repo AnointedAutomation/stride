@@ -12,7 +12,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\tests\Stride.XunitRunner\Stride.XunitRunner.csproj" />
     <ProjectReference Include="..\Stride.Core.Design\Stride.Core.Design.csproj" />
-    <PackageReference Include="Xunit.SkippableFact" />
     <PackageReference Include="FsCheck.Xunit" />
   </ItemGroup>
   <Import Project="$(StrideRoot)sources/sdk/Stride.Build.Sdk.Tests/Sdk/Sdk.targets" />

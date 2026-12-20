@@ -246,14 +246,17 @@ public class TestUFile
         Assert.Equal(file1.GetDirectoryAndFileNameWithoutExtension(), file2.GetDirectoryAndFileNameWithoutExtension());
     }
 
-    [SkippableFact]
+    [Fact]
     public void IsAbsolute_ChecksPathCorrectly()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "Drive letter paths require Windows");
         Assert.False(new UFile("test.txt").IsAbsolute);
         Assert.True(new UFile("/test.txt").IsAbsolute);
-        Assert.True(new UFile("C:/test.txt").IsAbsolute);
         Assert.False(new UFile("../test.txt").IsAbsolute);
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.True(new UFile("C:/test.txt").IsAbsolute);
+        }
     }
 
     [Fact]
@@ -297,31 +300,39 @@ public class TestUFile
         Assert.Equal("../../../e/f/g/test.txt", relative.FullPath);
     }
 
-    [SkippableFact]
+    [Fact]
     public void MakeRelative_WithDrives_HandlesCorrectly()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "Drive letter paths require Windows");
-        var anchor = new UDirectory("C:/a/b/c");
+        var anchor = new UDirectory("/a/b/c");
 
-        // Test direct relative
-        var file = new UFile("C:/a/b/c/test.txt");
-        var relative = file.MakeRelative(anchor);
-        Assert.Equal("test.txt", relative.FullPath);
+        Assert.Equal("test.txt", new UFile("/a/b/c/test.txt").MakeRelative(anchor).FullPath);
+        Assert.Equal("../test.txt", new UFile("/a/b/test.txt").MakeRelative(anchor).FullPath);
+        Assert.Equal("../../../e/f/g/test.txt", new UFile("/e/f/g/test.txt").MakeRelative(anchor).FullPath);
 
-        // Test relative 1
-        file = new UFile("C:/a/b/test.txt");
-        relative = file.MakeRelative(anchor);
-        Assert.Equal("../test.txt", relative.FullPath);
+        if (OperatingSystem.IsWindows())
+        {
+            anchor = new UDirectory("C:/a/b/c");
 
-        // Test different drive - should return absolute path
-        file = new UFile("E:/e/f/g/test.txt");
-        relative = file.MakeRelative(anchor);
-        Assert.Equal("E:/e/f/g/test.txt", relative.FullPath);
+            // Test direct relative
+            var file = new UFile("C:/a/b/c/test.txt");
+            var relative = file.MakeRelative(anchor);
+            Assert.Equal("test.txt", relative.FullPath);
 
-        // Test different drive single file
-        file = new UFile("E:/test.txt");
-        relative = file.MakeRelative(anchor);
-        Assert.Equal("E:/test.txt", relative.FullPath);
+            // Test relative 1
+            file = new UFile("C:/a/b/test.txt");
+            relative = file.MakeRelative(anchor);
+            Assert.Equal("../test.txt", relative.FullPath);
+
+            // Test different drive - should return absolute path
+            file = new UFile("E:/e/f/g/test.txt");
+            relative = file.MakeRelative(anchor);
+            Assert.Equal("E:/e/f/g/test.txt", relative.FullPath);
+
+            // Test different drive single file
+            file = new UFile("E:/test.txt");
+            relative = file.MakeRelative(anchor);
+            Assert.Equal("E:/test.txt", relative.FullPath);
+        }
     }
 
     [Fact]
