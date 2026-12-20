@@ -47,7 +47,8 @@ public class ChannelMicroThreadAwaiter<T> : ICriticalNotifyCompletion
 
     public void OnCompleted(Action continuation)
     {
-        if (YieldOnAwait && MicroThread is { } microThread)
+        MicroThread? microThread = MicroThread;
+        if (YieldOnAwait && microThread != null)
         {
             microThread.ScheduleContinuation(ScheduleMode.Last, continuation);
             return;
@@ -58,7 +59,8 @@ public class ChannelMicroThreadAwaiter<T> : ICriticalNotifyCompletion
 
     public void UnsafeOnCompleted(Action continuation)
     {
-        if (YieldOnAwait && MicroThread is { } microThread)
+        MicroThread? microThread = MicroThread;
+        if (YieldOnAwait && microThread != null)
         {
             microThread.ScheduleContinuation(ScheduleMode.Last, continuation);
             return;
