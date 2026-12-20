@@ -142,6 +142,54 @@ public class TestChannel
     }
 
     /// <summary>
+    /// Proves that a receive from a sender queued outside a micro thread delivers the value with the default preference, and that the receiver continues at once.
+    /// </summary>
+    [Fact]
+    public void Receive_PreferReceiverFromSenderOutsideMicroThread_DeliversValue()
+    {
+        Scheduler scheduler = new Scheduler();
+        Channel<int> channel = new Channel<int>();
+        List<string> log = new List<string>();
+
+        channel.Send(7);
+        Assert.Equal(1, channel.Balance);
+
+        scheduler.Add(async () =>
+        {
+            int value = await channel.Receive();
+            log.Add($"received:{value}");
+        });
+        scheduler.Run();
+
+        Assert.Equal(new[] { "received:7" }, log);
+        Assert.Equal(0, channel.Balance);
+    }
+
+    /// <summary>
+    /// Proves that a receive from a sender queued outside a micro thread delivers the value with <see cref="ChannelPreference.PreferSender"/>, and that the receiver continues at once.
+    /// </summary>
+    [Fact]
+    public void Receive_PreferSenderFromSenderOutsideMicroThread_DeliversValue()
+    {
+        Scheduler scheduler = new Scheduler();
+        Channel<int> channel = new Channel<int> { Preference = ChannelPreference.PreferSender };
+        List<string> log = new List<string>();
+
+        channel.Send(7);
+        Assert.Equal(1, channel.Balance);
+
+        scheduler.Add(async () =>
+        {
+            int value = await channel.Receive();
+            log.Add($"received:{value}");
+        });
+        scheduler.Run();
+
+        Assert.Equal(new[] { "received:7" }, log);
+        Assert.Equal(0, channel.Balance);
+    }
+
+    /// <summary>
     /// Proves that with the default preference every value of a series of sends and receives arrives, in order.
     /// </summary>
     [Fact]

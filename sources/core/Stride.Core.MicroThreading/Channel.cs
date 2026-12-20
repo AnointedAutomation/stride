@@ -62,6 +62,8 @@ public class Channel<T>
         }
 
         ChannelMicroThreadAwaiter<T> receiver = receivers.Dequeue();
+        // Receive queues a receiver only inside a micro thread, so this one can be resumed.
+        MicroThread receiverMicroThread = receiver.MicroThread ?? throw new InvalidOperationException("A waiting receiver has no micro thread.");
         receiver.Result = data;
         // Complete the receiver before it runs, so its continuation sees the value.
         receiver.IsCompleted = true;
@@ -72,12 +74,12 @@ public class Channel<T>
 
         if (Preference == ChannelPreference.PreferSender)
         {
-            receiver.MicroThread?.ScheduleContinuation(ScheduleMode.Last, receiver.Continuation);
+            receiverMicroThread.ScheduleContinuation(ScheduleMode.Last, receiver.Continuation);
             senderAwaiter.IsCompleted = true;
         }
         else if (Preference == ChannelPreference.PreferReceiver)
         {
-            receiver.MicroThread?.ScheduleContinuation(ScheduleMode.First, receiver.Continuation);
+            receiverMicroThread.ScheduleContinuation(ScheduleMode.First, receiver.Continuation);
             if (current == null)
             {
                 // Nothing to yield outside a micro thread: the caller continues at once.
@@ -117,20 +119,33 @@ public class Channel<T>
 
         if (Preference == ChannelPreference.PreferReceiver)
         {
-            sender.MicroThread?.ScheduleContinuation(ScheduleMode.Last, sender.Continuation);
+            MicroThread? senderMicroThread = sender.MicroThread;
+            if (senderMicroThread != null)
+            {
+                senderMicroThread.ScheduleContinuation(ScheduleMode.Last, sender.Continuation);
+            }
             receiverAwaiter.IsCompleted = true;
         }
         else if (Preference == ChannelPreference.PreferSender)
         {
-            sender.MicroThread?.ScheduleContinuation(ScheduleMode.First, sender.Continuation);
-            if (current == null)
+            MicroThread? senderMicroThread = sender.MicroThread;
+            if (senderMicroThread == null)
             {
-                // Nothing to yield outside a micro thread: the caller continues at once.
+                // A sender queued outside a micro thread has nothing to resume, so the receiver continues at once.
                 receiverAwaiter.IsCompleted = true;
             }
             else
             {
-                receiverAwaiter.YieldOnAwait = true;
+                senderMicroThread.ScheduleContinuation(ScheduleMode.First, sender.Continuation);
+                if (current == null)
+                {
+                    // Nothing to yield outside a micro thread: the caller continues at once.
+                    receiverAwaiter.IsCompleted = true;
+                }
+                else
+                {
+                    receiverAwaiter.YieldOnAwait = true;
+                }
             }
         }
 
