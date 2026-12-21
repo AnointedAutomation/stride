@@ -1,6 +1,7 @@
 // Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
+using System.Runtime.CompilerServices;
 using Stride.Core.IO;
 using Xunit;
 
@@ -58,13 +59,85 @@ public class TemporaryFileTests
     }
 
     [Fact]
-    public void Finalizer_DeletesFile()
+    public void Finalizer_InvokesDisposeWithDisposingFalse()
     {
-        // NOTE: This test is inherently non-deterministic because finalizers
-        // are not guaranteed to run immediately or at all. Removing this test
-        // as it's testing implementation details of GC which we cannot rely on.
-        // The important behavior (file cleanup on Dispose) is already tested.
+        var calls = new List<bool>();
+        var paths = new List<string>();
 
-        // Skip this test - finalizer behavior is not deterministic
+        try
+        {
+            CreateAndAbandon(calls, paths);
+
+            for (var i = 0; i < 10 && !WasCalled(calls); i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+
+            // The finalizer path runs with disposing: false, so it does not delete the file.
+            Assert.Equal(new[] { false }, calls);
+        }
+        finally
+        {
+            foreach (var path in paths)
+            {
+                VirtualFileSystem.FileDelete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Dispose_InvokesDisposeWithDisposingTrueAndSuppressesFinalizer()
+    {
+        var calls = new List<bool>();
+
+        CreateAndDispose(calls);
+
+        // A disposed instance must not reach its finalizer, so the only call is the explicit one.
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+
+        Assert.Equal(new[] { true }, calls);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void CreateAndDispose(List<bool> calls)
+    {
+        using var tempFile = new ObservedTemporaryFile(calls);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void CreateAndAbandon(List<bool> calls, List<string> paths)
+    {
+        var tempFile = new ObservedTemporaryFile(calls);
+        paths.Add(tempFile.Path);
+    }
+
+    private static bool WasCalled(List<bool> calls)
+    {
+        lock (calls)
+        {
+            return calls.Count > 0;
+        }
+    }
+
+    private sealed class ObservedTemporaryFile : TemporaryFile
+    {
+        private readonly List<bool> calls;
+
+        public ObservedTemporaryFile(List<bool> calls)
+        {
+            this.calls = calls;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            lock (calls)
+            {
+                calls.Add(disposing);
+            }
+
+            base.Dispose(disposing);
+        }
     }
 }
