@@ -46,7 +46,7 @@ namespace Stride.UI.Tests.Regression
             imageElement.Color = color;
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunImageTest()
         {
             RunGameTest(new ImageTest());

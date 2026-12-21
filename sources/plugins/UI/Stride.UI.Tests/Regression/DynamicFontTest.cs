@@ -135,7 +135,7 @@ namespace Stride.UI.Tests.Regression
             UIComponent.Resolution = new Vector3(GraphicsDevice.Presenter.BackBuffer.Width, GraphicsDevice.Presenter.BackBuffer.Height / 2f, 500);
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunDynamicFontTest()
         {
             RunGameTest(new DynamicFontTest());

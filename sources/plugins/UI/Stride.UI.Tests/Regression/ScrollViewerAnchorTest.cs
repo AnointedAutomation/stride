@@ -202,7 +202,7 @@ namespace Stride.UI.Tests.Regression
             scrollViewer.Content = element;
         }
         
-        [Fact]
+        [SkippableFact]
         public void RunScrollViewerAnchorTests()
         {
             RunGameTest(new ScrollViewerAnchorTest());

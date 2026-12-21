@@ -224,7 +224,7 @@ namespace Stride.UI.Tests.Regression
             toggle.Visibility = Visibility.Visible;
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunComplexLayoutTest()
         {
             RunGameTest(new ComplexLayoutTest());

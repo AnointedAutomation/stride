@@ -204,7 +204,7 @@ This is the last line.",
             UIComponent.Resolution = new Vector3(GraphicsDevice.Presenter.BackBuffer.Width * 2, GraphicsDevice.Presenter.BackBuffer.Height * 2, 500);
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunTextBlockTest()
         {
             RunGameTest(new TextBlockTest());

@@ -199,7 +199,7 @@ namespace Stride.UI.Tests.Regression
         }
 
 
-        [Fact]
+        [SkippableFact]
         public void RunStackPanelTest()
         {
             RunGameTest(new StackPanelTest());

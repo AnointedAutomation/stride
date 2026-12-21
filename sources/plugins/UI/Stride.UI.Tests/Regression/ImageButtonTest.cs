@@ -49,7 +49,7 @@ namespace Stride.UI.Tests.Regression
             button.RaiseTouchDownEvent(new TouchEventArgs());
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunImageButtonTest()
         {
             RunGameTest(new ImageButtonTest());

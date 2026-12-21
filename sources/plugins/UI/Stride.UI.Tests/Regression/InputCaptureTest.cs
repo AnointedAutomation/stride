@@ -421,7 +421,7 @@ namespace Stride.UI.Tests.Regression
             Assert.True(Input.IsKeyPressed(Keys.A));
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(Scenario.ClickOnButton)]
         [InlineData(Scenario.ClickOutsideUI)]
         [InlineData(Scenario.HoverDuringGameDrag)]

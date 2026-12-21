@@ -176,7 +176,7 @@ namespace Stride.UI.Tests.Regression
             UI.Update(new GameTime());
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunLeaveEnterTest()
         {
             RunGameTest(new LeaveEnterTest());
