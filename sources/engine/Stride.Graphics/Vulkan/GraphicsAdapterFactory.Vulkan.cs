@@ -20,6 +20,23 @@ namespace Stride.Graphics
         private static GraphicsAdapterFactoryInstance defaultInstance;
         private static GraphicsAdapterFactoryInstance debugInstance;
 
+        private static void DisposeDefaultInstance()
+        {
+            if (defaultInstance != null)
+            {
+                defaultInstance.Dispose();
+                defaultInstance = null;
+            }
+        }
+
+        /// <summary>
+        /// Thrown when no physical device with Vulkan support is found.
+        /// </summary>
+        private sealed class NoVulkanGpuException : Exception
+        {
+            public NoVulkanGpuException() : base("Vulkan: Failed to find GPUs with Vulkan support") { }
+        }
+
         /// <summary>
         /// Initializes all adapters with the specified factory.
         /// </summary>
@@ -45,7 +62,7 @@ namespace Stride.Graphics
                 defaultInstance.NativeInstanceApi.vkEnumeratePhysicalDevices(defaultInstance.NativeInstance, &physicalDevicesCount, null).CheckResult();
 
                 if (physicalDevicesCount == 0)
-                    throw new Exception("Vulkan: Failed to find GPUs with Vulkan support");
+                    throw new NoVulkanGpuException();
 
                 Span<VkPhysicalDevice> nativePhysicalDevices = stackalloc VkPhysicalDevice[(int)physicalDevicesCount];
                 defaultInstance.NativeInstanceApi.vkEnumeratePhysicalDevices(defaultInstance.NativeInstance, nativePhysicalDevices).CheckResult();
@@ -90,30 +107,27 @@ namespace Stride.Graphics
 
                 staticCollector.Add(new AnonymousDisposable(Cleanup));
             }
+            catch (VkException ex) when (ex.Result == VkResult.ErrorIncompatibleDriver || ex.Result == VkResult.ErrorInitializationFailed)
+            {
+                // Loader or ICD not found: no Vulkan adapters on this machine.
+                DisposeDefaultInstance();
+                GlobalLogger.GetLogger(nameof(GraphicsAdapterFactory)).Warning("Vulkan adapter enumeration unavailable", ex);
+                adapters = Array.Empty<GraphicsAdapter>();
+                defaultAdapter = null;
+            }
+            catch (NoVulkanGpuException ex)
+            {
+                // No physical device with Vulkan support.
+                DisposeDefaultInstance();
+                GlobalLogger.GetLogger(nameof(GraphicsAdapterFactory)).Warning("Vulkan adapter enumeration unavailable", ex);
+                adapters = Array.Empty<GraphicsAdapter>();
+                defaultAdapter = null;
+            }
             catch (Exception ex)
             {
                 // Dispose defaultInstance if it was created to prevent resource leaks
-                if (defaultInstance != null)
-                {
-                    defaultInstance.Dispose();
-                    defaultInstance = null;
-                }
-
-                // Only report no adapters for expected cases:
-                // - Loader/ICD not found (ErrorIncompatibleDriver, ErrorInitializationFailed)
-                // - No physical devices found
-                // For unexpected errors, rethrow so the caller sees the real issue
-                if (!(ex is InvalidOperationException &&
-                      (ex.Message.Contains("ErrorIncompatibleDriver") ||
-                       ex.Message.Contains("ErrorInitializationFailed"))) &&
-                    !ex.Message.Contains("Failed to find GPUs with Vulkan support"))
-                {
-                    throw;
-                }
-
-                GlobalLogger.GetLogger(nameof(GraphicsAdapterFactory)).Warning($"Vulkan adapter enumeration unavailable: ", ex);
-                adapters = Array.Empty<GraphicsAdapter>();
-                defaultAdapter = null;
+                DisposeDefaultInstance();
+                throw;
             }
         }
 
