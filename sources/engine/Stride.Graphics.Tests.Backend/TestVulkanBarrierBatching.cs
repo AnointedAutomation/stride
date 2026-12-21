@@ -16,6 +16,7 @@ public class TestVulkanBarrierBatching : BackendTestGameBase
     [SkippableFact]
     public void TransitionsBeforeACommandAreOneBarrierCommand()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             Skip.IfNot(GraphicsDevice.Platform == GraphicsPlatform.Vulkan, "Counts Vulkan barrier commands.");
@@ -59,6 +60,7 @@ public class TestVulkanBarrierBatching : BackendTestGameBase
     [SkippableFact]
     public void CopyWithinOneBufferKeepsTheReadAndTheWrite()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             Skip.IfNot(GraphicsDevice.Platform == GraphicsPlatform.Vulkan, "Merges Vulkan barriers.");

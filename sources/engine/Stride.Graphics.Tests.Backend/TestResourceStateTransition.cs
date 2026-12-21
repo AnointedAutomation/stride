@@ -18,6 +18,7 @@ public class TestResourceStateTransition : BackendTestGameBase
     [SkippableFact]
     public void AStateMovesTheTextureToItsLayout()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             Skip.IfNot(GraphicsDevice.Platform is GraphicsPlatform.Direct3D12 or GraphicsPlatform.Vulkan, "Layouts are tracked on Direct3D 12 and Vulkan.");
@@ -49,6 +50,7 @@ public class TestResourceStateTransition : BackendTestGameBase
     [SkippableFact]
     public void TheUnorderedAccessStateUnbindsTheShaderResourceViewsAndAReadStateTheUnorderedAccessViews()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             Skip.IfNot(GraphicsDevice.Platform == GraphicsPlatform.Direct3D11, "Unbinding on transitions is Direct3D 11 only.");

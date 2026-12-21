@@ -23,6 +23,7 @@ public class TestVulkanPipelineBind : BackendTestGameBase
     [SkippableFact]
     public void PipelineIsBoundOncePerChange()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             Skip.IfNot(GraphicsDevice.Platform == GraphicsPlatform.Vulkan, "vkCmdBindPipeline is Vulkan-only.");
