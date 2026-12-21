@@ -22,7 +22,23 @@ namespace Stride.Graphics
         /// <summary>
         ///   Initializes the <see cref="GraphicsAdapterFactory"/>. On Desktop and WinRT, this is done statically.
         /// </summary>
-        public static void Initialize(Action? enumerateOverride = null)
+        public static void Initialize()
+        {
+            lock (StaticLock)
+            {
+                if (!isInitialized)
+                {
+                    InitializeInternal();
+                    isInitialized = true;
+                }
+            }
+        }
+
+        /// <summary>
+        ///   Initializes the <see cref="GraphicsAdapterFactory"/>, optionally overriding adapter enumeration.
+        ///   Internal: used by tests to exercise the no-GPU and error paths without a real Vulkan ICD.
+        /// </summary>
+        internal static void Initialize(Action? enumerateOverride)
         {
             lock (StaticLock)
             {
