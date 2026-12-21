@@ -2,24 +2,65 @@
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
 #if STRIDE_GRAPHICS_API_VULKAN
-using Xunit;
+using System;
+using System.Collections.Generic;
+using Vortice.Vulkan;
+using Stride.Core.Diagnostics;
 using Stride.Graphics;
+using Xunit;
 
 namespace Stride.Graphics.Tests;
 
 /// <summary>
 /// Adapter enumeration on a machine without a usable Vulkan ICD or GPU must report no adapters
-/// and a null default adapter instead of throwing.
+/// and a null default adapter instead of throwing, and unexpected errors must propagate.
 /// </summary>
 public class TestVulkanAdapterEnumeration
 {
     [Fact]
     public void NoVulkanReportsNoAdaptersWithoutThrowing()
     {
-        var adapters = GraphicsAdapterFactory.Adapters;
-        if (adapters.IsEmpty)
+        var logged = new List<ILogMessage>();
+        Action<ILogMessage> onLogged = message => logged.Add(message);
+        GlobalLogger.GlobalMessageLogged += onLogged;
+        try
         {
+            GraphicsAdapterFactory.Dispose();
+            GraphicsAdapterFactory.VulkanEnumerateOverride = () => throw new VkException(VkResult.ErrorIncompatibleDriver, "test");
+
+            GraphicsAdapterFactory.Initialize();
+
+            Assert.Empty(GraphicsAdapterFactory.Adapters.ToArray());
             Assert.Null(GraphicsAdapterFactory.DefaultAdapter);
+            Assert.Contains(logged, message => message.Type == LogMessageType.Warning && message.Module == nameof(GraphicsAdapterFactory));
+        }
+        finally
+        {
+            GraphicsAdapterFactory.VulkanEnumerateOverride = null;
+            GlobalLogger.GlobalMessageLogged -= onLogged;
+            GraphicsAdapterFactory.Dispose();
+        }
+    }
+
+    [Fact]
+    public void UnexpectedErrorIsLoggedAndRethrown()
+    {
+        var logged = new List<ILogMessage>();
+        Action<ILogMessage> onLogged = message => logged.Add(message);
+        GlobalLogger.GlobalMessageLogged += onLogged;
+        try
+        {
+            GraphicsAdapterFactory.Dispose();
+            GraphicsAdapterFactory.VulkanEnumerateOverride = () => throw new InvalidOperationException("boom");
+
+            Assert.Throws<InvalidOperationException>(() => GraphicsAdapterFactory.Initialize());
+            Assert.Contains(logged, message => message.Type == LogMessageType.Error && message.Module == nameof(GraphicsAdapterFactory));
+        }
+        finally
+        {
+            GraphicsAdapterFactory.VulkanEnumerateOverride = null;
+            GlobalLogger.GlobalMessageLogged -= onLogged;
+            GraphicsAdapterFactory.Dispose();
         }
     }
 }

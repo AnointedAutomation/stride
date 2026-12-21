@@ -38,21 +38,35 @@ namespace Stride.Graphics
         }
 
         /// <summary>
+        /// Test seam: when set, replaces the real Vulkan enumeration so the no-GPU and error paths
+        /// can be exercised without a Vulkan device.
+        /// </summary>
+        internal static Action? VulkanEnumerateOverride;
+
+        /// <summary>
         /// Initializes all adapters with the specified factory.
         /// </summary>
-        internal static unsafe void InitializeInternal()
+        internal static unsafe void InitializeInternal(Action? enumerateOverride = null)
         {
-            // On macOS, load the same library as SDL. On iOS, MoltenVK is statically linked into the
-            // app binary: dlopen the executable itself, which exports vkGetInstanceProcAddr
-            // (see Stride.Core.NativeLibraries.targets).
-            string vkLibraryName = Platform.Type switch
-            {
-                PlatformType.macOS => BundledMoltenVK.LibraryPath,
-                PlatformType.iOS => Environment.ProcessPath,
-                _ => null,
-            };
             try
             {
+                var enumerate = enumerateOverride ?? VulkanEnumerateOverride;
+                if (enumerate is not null)
+                {
+                    enumerate();
+                    return;
+                }
+
+                // On macOS, load the same library as SDL. On iOS, MoltenVK is statically linked into the
+                // app binary: dlopen the executable itself, which exports vkGetInstanceProcAddr
+                // (see Stride.Core.NativeLibraries.targets).
+                string vkLibraryName = Platform.Type switch
+                {
+                    PlatformType.macOS => BundledMoltenVK.LibraryPath,
+                    PlatformType.iOS => Environment.ProcessPath,
+                    _ => null,
+                };
+
                 var result = vkInitialize(vkLibraryName);
                 result.CheckResult();
 
