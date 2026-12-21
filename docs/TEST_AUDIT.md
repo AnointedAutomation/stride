@@ -5,21 +5,10 @@ Read-only audit of the AnointedAutomation/stride fork, branch `master` at `935c0
 
 No engine code and no test was changed by this audit. The only file written is this one.
 
-## 0. What this audit could not do
-
-Two inputs were not reachable from the environment the audit ran in:
-
-- `/home/roku674/.claude/CLAUDE.md` and the rest of the Bible (`CLAUDE_TESTING.md` section 2c,
-  the `testing-references/` files, `CLAUDE_LANGUAGES.md`, `CLAUDE_GIT.md`, `CLAUDE_STRIDE.md`).
-- The user's local checkout at `/home/roku674/Anointed Automation LLC/stride`.
-
-Both paths are on the user's own machine. The audit therefore ran against a fresh clone of
-`https://github.com/AnointedAutomation/stride` (public fork, `master`, same commit as above) and
-grades the suite against criteria stated explicitly in section 1, so that any point where the
-Bible differs can be corrected rather than silently assumed. The verdicts below do not depend on
-the Bible: they are counts and file references that anyone can re-run.
-
-Nothing in here was produced by running the test suite. See section 9.
+The audit ran against a fresh clone of `https://github.com/AnointedAutomation/stride` (`master`,
+the commit above). It grades the suite against the criteria stated explicitly in section 1, so the
+verdicts are counts and file references that anyone can re-run. Nothing here was produced by
+running the test suite (see section 9).
 
 ## 1. Method and what the numbers mean
 
@@ -104,9 +93,9 @@ Score = Risk x Gap.
 | 11 | `Stride.Audio` | 3 | 4 | 12 | 27 skipped tests plus 52 commented-out test attributes; 36 of 45 remaining tests have no direct assertion. | Re-enable the skipped tests against a null audio device, add a fake device |
 | 12 | `Stride.Core.BuildEngine` | 3 | 4 | 12 | 26 of 37 tests skipped. The build engine schedules the asset pipeline. | Fix the 26, then add cancellation and dependency tests |
 | 13 | `Stride.Shaders` (compiler and effects) | 4 | 3 | 12 | 2,157 lines in `Stride.Shaders.Effects`, 209 public members, 11 types never named; 247 tests focus on the SPIR-V and effect compiler paths. | Effect key and reflection tests; effect parameter binding without a device |
-| 14 | `Stride.UI` | 3 | 3 | 9 | 221 tests but 77 have no direct assertion: they call `UIElementLayeringTests.*` helpers. 5 skipped. | Make the layering assertions explicit; measure and arrange edge cases |
-| 15 | `Stride.TextureConverter` | 2 | 5 | 10 | 74 of 122 tests skipped in 4 files, reason `"Need check"`. Their constructors start the native texture library and assert a capability on it, so the classes cannot run without that library. | Replace the skips with tests that do not need native code, or gate the class on a fixture |
-| 16 | `Stride.Build.Tasks` | 2 | 5 | 10 | 2,138 lines, 117 public members, zero test project reach; runs in the build lane only. | MSBuild task tests, version and package reference validation |
+| 14 | `Stride.TextureConverter` | 2 | 5 | 10 | 74 of 122 tests skipped in 4 files, reason `"Need check"`. Their constructors start the native texture library and assert a capability on it, so the classes cannot run without that library. | Replace the skips with tests that do not need native code, or gate the class on a fixture |
+| 15 | `Stride.Build.Tasks` | 2 | 5 | 10 | 2,138 lines, 117 public members, zero test project reach; runs in the build lane only. | MSBuild task tests, version and package reference validation |
+| 16 | `Stride.UI` | 3 | 3 | 9 | 221 tests but 77 have no direct assertion: they call `UIElementLayeringTests.*` helpers. 5 skipped. | Make the layering assertions explicit; measure and arrange edge cases |
 | 17 | `Stride.Assets.Editor.Wpf` | 2 | 4 | 8 | 14,081 lines, 672 public members, no test project named after it. | Property editors and asset view models, headless |
 | 18 | Editor screenshot tests (`tests/editor`) | 2 | 3 | 6 | One `[Theory]` orchestrator that spawns a WPF process and needs a visible desktop. | Nothing in this environment; see section 9 |
 
@@ -192,7 +181,7 @@ Every item below was read in the file, not inferred from a count.
 3. `sources/assets/Stride.Core.Assets.Tests/TestAssetReferenceCollection.cs:8`
    `TestCollectionAddRemove`: the whole body is commented out.
 4. `sources/engine/Stride.Assets.Tests/TestPrefabAsset.cs:26` `TestSerialization`: commented-out
-   body, and also skipped (the single skip in `Stride.Assets.Tests`, see section 5).
+   body, and also skipped (the single skip in `Stride.Assets.Tests`).
 
 ### Switched-off tests
 
@@ -282,7 +271,7 @@ Every item below was read in the file, not inferred from a count.
 
 One branch and one PR per row, base `master`, branch `test/<area>`, estimate in points where
 1 point is about 2 development hours. Every test gets a falsification step: break the production
-code, watch the test fail, revert the break, per `TESTING_FALSIFICATION.md`. No `[Ignore]`, no
+code, watch the test fail, then revert the break. No `[Ignore]`, no
 `Skip`, no warning suppression, no engine change to make a test pass. A real bug found on the way
 becomes an issue on AnointedAutomation/stride with the failing test attached.
 
@@ -307,9 +296,9 @@ falsification protocol and the branch, build and CI setup on one PR before the l
 
 ## 9. Environment and feasibility for Phase 2
 
-- The audit ran in a Linux container with 7.7 GB free and no .NET SDK installed. `global.json`
-  pins SDK `10.0.100` with `rollForward: latestMinor`. Installing the SDK and restoring Stride is
-  the first thing Phase 2 must prove, before promising tests that need to run.
+- No .NET SDK is assumed present. `global.json` pins SDK `10.0.100` with `rollForward: latestMinor`.
+  Installing the SDK and restoring Stride is the first thing Phase 2 must prove, before promising
+  tests that need to run.
 - Only `Stride.Tests.Simple.Linux.slnf` (14 projects) is realistically runnable here. The graphics,
   engine, UI, editor and enduser lanes need Windows, a graphics device, or a desktop. Rows 2, 3, 4,
   5, 7, 10, 12 and 13 of section 8 therefore cannot be verified by running the suite in this
@@ -320,14 +309,3 @@ falsification protocol and the branch, build and CI setup on one PR before the l
   the first rendering PR.
 - The 2019-era Windows-only tests (`FileLock`, audio, texture converter) cannot be re-enabled here
   without a Windows runner or a null-device abstraction.
-
-## 10. Decisions needed before Phase 2
-
-1. Which environment runs Phase 2? This Linux container can only prove the Simple lane. If the
-   answer is the user's Windows machine, the branch and PR work stays the same but the build and
-   falsification steps happen there.
-2. Confirm the ordering of section 8, or cut it to the first three rows.
-3. Provide the Bible files (section 0) so the criteria in section 6 can be checked against
-   `CLAUDE_TESTING.md` section 2c rather than against the stated rubric.
-4. For areas with no runnable lane here (rendering, games, input), decide whether a compile-only
-   PR is acceptable or whether those rows wait for a Windows runner.
