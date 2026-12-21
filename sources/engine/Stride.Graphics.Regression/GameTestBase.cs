@@ -629,16 +629,7 @@ namespace Stride.Graphics.Regression
 
             try
             {
-                GameTester.RunGameTest(game);
-            }
-            catch (Exception ex) when (ex.Message != null && (
-                ex.Message.Contains("skipped", StringComparison.OrdinalIgnoreCase) ||
-                ex.Message.Contains("No compatible screen mode", StringComparison.Ordinal) ||
-                ex.Message.Contains("Cannot allocate SDL Window", StringComparison.Ordinal)))
-            {
-                // Environment without a usable display/GPU or unsupported profile: report a real skip rather than a pass.
-                TestGameLogger.Warning("Skipping game test due to environment or profile limitation", ex);
-                throw new SkipException(ex.Message);
+                RunOrSkip(() => GameTester.RunGameTest(game));
             }
             finally
             {
@@ -683,6 +674,30 @@ namespace Stride.Graphics.Regression
                     Assert.Fail("No gold reference yet for these images:" + Environment.NewLine
                         + missingImages + Environment.NewLine + GoldHelp(game.GetType(), suggestPromote: true));
                 }
+            }
+        }
+
+        /// <summary>
+        ///   Runs a game test action and converts an environment or profile limitation into a skip instead of a pass.
+        /// </summary>
+        /// <remarks>
+        ///   A thrown error whose message reports a skip, an unsupported screen mode or a missing SDL window
+        ///   is logged and rethrown as <see cref="SkipException"/>.
+        /// </remarks>
+        public static void RunOrSkip(Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex) when (ex.Message != null && (
+                ex.Message.Contains("skipped", StringComparison.OrdinalIgnoreCase) ||
+                ex.Message.Contains("No compatible screen mode", StringComparison.Ordinal) ||
+                ex.Message.Contains("Cannot allocate SDL Window", StringComparison.Ordinal)))
+            {
+                // Environment without a usable display/GPU or unsupported profile: report a real skip rather than a pass.
+                TestGameLogger.Warning("Skipping game test due to environment or profile limitation", ex);
+                throw new SkipException(ex.Message);
             }
         }
 

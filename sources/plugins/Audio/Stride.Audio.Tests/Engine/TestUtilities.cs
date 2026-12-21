@@ -5,7 +5,6 @@ using System;
 using Stride.Engine;
 using Stride.Games;
 using Stride.Graphics.Regression;
-using Xunit;
 
 namespace Stride.Audio.Tests.Engine
 {
@@ -41,19 +40,7 @@ namespace Stride.Audio.Tests.Engine
                 var context = hasNoDisplay
                     ? GameContextFactory.NewGameContext(AppContextType.Headless)
                     : null;
-                try
-                {
-                    game.Run(context);
-                }
-                catch (Exception ex) when (ex.Message != null && (
-                    ex.Message.Contains("skipped", StringComparison.OrdinalIgnoreCase) ||
-                    ex.Message.Contains("No compatible screen mode", StringComparison.Ordinal) ||
-                    ex.Message.Contains("Cannot allocate SDL Window", StringComparison.Ordinal)))
-                {
-                    // Environment without a usable display/GPU or unsupported profile: report a real skip rather than a pass.
-                    GameTestBase.TestGameLogger.Warning("Skipping game test due to environment or profile limitation", ex);
-                    throw new SkipException(ex.Message);
-                }
+                GameTestBase.RunOrSkip(() => game.Run(context));
             }
         }
 
