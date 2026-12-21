@@ -10,10 +10,15 @@ namespace Stride.Graphics.Tests
     public class TestGraphicsAdapterUid : GraphicTestGameBase
     {
         // The last adapter is one the device would not take by default, when there are several
-        private readonly GraphicsAdapter requiredAdapter;
+        private readonly GraphicsAdapter? requiredAdapter;
 
         public TestGraphicsAdapterUid()
         {
+            if (GraphicsAdapterFactory.Adapters.Length == 0)
+            {
+                requiredAdapter = null;
+                return;
+            }
             requiredAdapter = GraphicsAdapterFactory.Adapters[^1];
             GraphicsDeviceManager.RequiredAdapterUid = requiredAdapter.AdapterUid.ToString();
         }
@@ -36,10 +41,11 @@ namespace Stride.Graphics.Tests
         [SkippableFact]
         public void RequiredAdapterUidPicksThatAdapter()
         {
+            Skip.If(requiredAdapter is null, "No graphics adapter available.");
             PerformTest(game =>
             {
                 var adapter = game.GraphicsDevice.Adapter;
-                Assert.True(adapter == requiredAdapter, $"Required {requiredAdapter.Description}, got {adapter.Description}");
+                Assert.True(adapter == requiredAdapter, $"Required {requiredAdapter!.Description}, got {adapter.Description}");
             });
         }
     }
