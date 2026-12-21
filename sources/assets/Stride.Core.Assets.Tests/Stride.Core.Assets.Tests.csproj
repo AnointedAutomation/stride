@@ -27,6 +27,8 @@
     <Compile Include="..\Stride.AssetCompiler\ResolvedBundle.cs" Link="Shared\ResolvedBundle.cs" />
     <!-- The pack step of the asset compiler, which is a program: compile it here, as Stride.Core.Tasks does -->
     <Compile Include="..\Stride.AssetCompiler\Tasks\PackAssets.cs" Link="Shared\PackAssets.cs" />
+    <!-- The asset compiler's Lavapipe gating -->
+    <Compile Include="..\Stride.AssetCompiler\LavapipeConfiguration.cs" Link="Shared\LavapipeConfiguration.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\engine\Stride.Assets\Stride.Assets.csproj" />
