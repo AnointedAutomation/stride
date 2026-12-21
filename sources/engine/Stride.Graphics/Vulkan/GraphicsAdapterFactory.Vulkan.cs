@@ -127,6 +127,7 @@ namespace Stride.Graphics
             {
                 // Dispose defaultInstance if it was created to prevent resource leaks
                 DisposeDefaultInstance();
+                GlobalLogger.GetLogger(nameof(GraphicsAdapterFactory)).Error("Vulkan adapter enumeration failed", ex);
                 throw;
             }
         }
