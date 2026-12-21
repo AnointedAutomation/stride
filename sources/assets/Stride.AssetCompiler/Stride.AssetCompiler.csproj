@@ -21,6 +21,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Mono.Options" />
+    <!-- Software Vulkan (Lavapipe) for asset compilation on GPU-less machines; keep the managed DLL only. -->
+    <PackageReference Include="Stride.Dependencies.Lavapipe" ExcludeAssets="native" PrivateAssets="native" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\shared\SharedAssemblyInfo.cs">
