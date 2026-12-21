@@ -23,6 +23,7 @@ public class TestDeviceLoss : GraphicTestGameBase
     [SkippableFact]
     public void LossSurfacesAsException()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         var exception = Assert.Throws<GraphicsDeviceException>(() => RunGameTest(new TestDeviceLoss()));
         Assert.Equal(GraphicsDeviceStatus.Reset, exception.Status);
     }

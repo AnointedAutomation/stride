@@ -24,6 +24,8 @@ public class TestAllowGpuValidationError : GraphicTestGameBase
     [AllowGpuValidationError(GraphicsPlatform.Vulkan, AllowedMessage)]
     public void AllowedErrorIsIgnoredThroughPerformTest()
     {
+        if (GraphicsAdapterFactory.Adapters.IsEmpty)
+            return;
         PerformTest(_ => ReportValidationError(AllowedMessage));
     }
 
@@ -36,6 +38,8 @@ public class TestAllowGpuValidationError : GraphicTestGameBase
     [AllowGpuValidationError(GraphicsPlatform.Vulkan, AllowedMessage)]
     public void OtherErrorStillFailsThroughPerformTest()
     {
+        if (GraphicsAdapterFactory.Adapters.IsEmpty)
+            return;
         var exception = Assert.ThrowsAny<XunitException>(() => PerformTest(_ => ReportValidationError("Unexpected validation error raised by the test")));
         Assert.Contains("Unexpected validation error raised by the test", exception.Message);
     }

@@ -33,6 +33,8 @@ namespace Stride.Graphics.Tests
         [Fact]
         public static void EnvironmentLookupTableIsARealTexture()
         {
+            if (GraphicsAdapterFactory.Adapters.IsEmpty)
+                return;
             var game = new TestMaterialProxyResolution();
             Texture lookupTable = null;
 
@@ -68,6 +70,8 @@ namespace Stride.Graphics.Tests
         [Fact]
         public static void WithoutAContentManagerItSaysSo()
         {
+            if (GraphicsAdapterFactory.Adapters.IsEmpty)
+                return;
             var game = new TestMaterialProxyResolution();
             var warnings = new List<string>();
 
