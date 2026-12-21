@@ -9,10 +9,9 @@ namespace Stride.Core.Design.Tests;
 
 public class TestUPath
 {
-    [SkippableFact]
+    [Fact]
     public void TestUFileConstructor()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "Drive letter paths require Windows");
         _ = new UFile(null);
         _ = new UFile("");
         { const string s = "a"; _ = new UFile(s); _ = new UFile(s.Replace('/', '\\')); }
@@ -29,24 +28,28 @@ public class TestUPath
         { const string s = "/a/b.txt"; _ = new UFile(s); _ = new UFile(s.Replace('/', '\\')); }
         { const string s = "/a/b/c/d.txt"; _ = new UFile(s); _ = new UFile(s.Replace('/', '\\')); }
         { const string s = "/a/b/c/.txt"; _ = new UFile(s); _ = new UFile(s.Replace('/', '\\')); }
-        { const string s = "E:/a.txt"; _ = new UFile(s); _ = new UFile(s.Replace('/', '\\')); }
-        { const string s = "E:/a/b"; _ = new UFile(s); _ = new UFile(s.Replace('/', '\\')); }
-        { const string s = "E:/a/b.txt"; _ = new UFile(s); _ = new UFile(s.Replace('/', '\\')); }
-        { const string s = "E:/a/b/c/d.txt"; _ = new UFile(s); _ = new UFile(s.Replace('/', '\\')); }
-        { const string s = "E:/a/b/c/.txt"; _ = new UFile(s); _ = new UFile(s.Replace('/', '\\')); }
-        Assert.Throws<ArgumentException>(() => new UFile("a\""));
-        Assert.Throws<ArgumentException>(() => new UFile("*.txt"));
         Assert.Throws<ArgumentException>(() => new UFile("/a/"));
         Assert.Throws<ArgumentException>(() => new UFile("/"));
-        Assert.Throws<ArgumentException>(() => new UFile("E:/"));
-        Assert.Throws<ArgumentException>(() => new UFile("E:"));
-        Assert.Throws<ArgumentException>(() => new UFile("E:e"));
+
+        if (OperatingSystem.IsWindows())
+        {
+            { const string s = "E:/a.txt"; _ = new UFile(s); _ = new UFile(s.Replace('/', '\\')); }
+            { const string s = "E:/a/b"; _ = new UFile(s); _ = new UFile(s.Replace('/', '\\')); }
+            { const string s = "E:/a/b.txt"; _ = new UFile(s); _ = new UFile(s.Replace('/', '\\')); }
+            { const string s = "E:/a/b/c/d.txt"; _ = new UFile(s); _ = new UFile(s.Replace('/', '\\')); }
+            { const string s = "E:/a/b/c/.txt"; _ = new UFile(s); _ = new UFile(s.Replace('/', '\\')); }
+            // ':' is a drive separator and '"' and '*' are invalid file name characters on Windows only.
+            Assert.Throws<ArgumentException>(() => new UFile("a\""));
+            Assert.Throws<ArgumentException>(() => new UFile("*.txt"));
+            Assert.Throws<ArgumentException>(() => new UFile("E:/"));
+            Assert.Throws<ArgumentException>(() => new UFile("E:"));
+            Assert.Throws<ArgumentException>(() => new UFile("E:e"));
+        }
     }
 
-    [SkippableFact]
+    [Fact]
     public void TestUDirectoryConstructor()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "Drive letter paths require Windows");
         _ = new UDirectory(null);
         _ = new UDirectory("");
         { const string s = "a"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
@@ -66,32 +69,40 @@ public class TestUPath
         { const string s = "/a/b.txt"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
         { const string s = "/a/b/c/d.txt"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
         { const string s = "/a/b/c/.txt"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
-        { const string s = "E:/a.txt"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
-        { const string s = "E:/a.txt/"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
-        { const string s = "E:/a/b"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
-        { const string s = "E:/a/b.txt"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
-        { const string s = "E:/a/b/c/d.txt"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
-        { const string s = "E:/a/b/c/.txt"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
         { const string s = "/"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
-        { const string s = "E:/"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
-        { const string s = "E:"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
         { const string s = "/a/"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
-        Assert.Throws<ArgumentException>(() => new UDirectory("*.txt"));
-        Assert.Throws<ArgumentException>(() => new UDirectory("E:e"));
+
+        if (OperatingSystem.IsWindows())
+        {
+            { const string s = "E:/a.txt"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
+            { const string s = "E:/a.txt/"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
+            { const string s = "E:/a/b"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
+            { const string s = "E:/a/b.txt"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
+            { const string s = "E:/a/b/c/d.txt"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
+            { const string s = "E:/a/b/c/.txt"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
+            { const string s = "E:/"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
+            { const string s = "E:"; _ = new UDirectory(s); _ = new UDirectory(s.Replace('/', '\\')); }
+            // ':' is a drive separator and '"' and '*' are invalid file name characters on Windows only.
+            Assert.Throws<ArgumentException>(() => new UDirectory("*.txt"));
+            Assert.Throws<ArgumentException>(() => new UDirectory("E:e"));
+        }
     }
 
-    [SkippableFact]
+    [Fact]
     public void TestUPathFullPath()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "Drive letter paths require Windows");
         Assert.Equal("a", new UDirectory("a").FullPath);
         Assert.Equal("/a", new UDirectory("/a").FullPath);
         Assert.Equal("a/b", new UDirectory("a/b").FullPath);
         Assert.Equal("/b/c", new UDirectory("/b/c").FullPath);
         Assert.Equal("ab/c", new UDirectory("ab/c").FullPath);
         Assert.Equal("/ab/c", new UDirectory("/ab/c").FullPath);
-        Assert.Equal("c:/", new UDirectory("c:/").FullPath);
-        Assert.Equal("c:/a", new UDirectory("c:/a").FullPath);
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal("c:/", new UDirectory("c:/").FullPath);
+            Assert.Equal("c:/a", new UDirectory("c:/a").FullPath);
+        }
 
         // TODO (include tests with parent and self paths .. and .)
     }
@@ -131,21 +142,24 @@ public class TestUPath
         Assert.False(new UFile("a").HasDirectory);
     }
 
-    [SkippableFact]
+    [Fact]
     public void TestUPathIsRelativeAndIsAbsolute()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "Drive letter paths require Windows");
         var assert = new Action<UPath, bool>((x, isAbsolute) =>
         {
             Assert.Equal(isAbsolute, x.IsAbsolute);
             Assert.Equal(!isAbsolute, x.IsRelative);
         });
         assert(new UFile("/a/b/c.txt"), true);
-        assert(new UFile("E:/a/b/c.txt"), true);
         assert(new UDirectory("/c.txt"), true);
         assert(new UDirectory("/"), true);
         assert(new UFile("a/b/c.txt"), false);
         assert(new UFile("../c.txt"), false);
+
+        if (OperatingSystem.IsWindows())
+        {
+            assert(new UFile("E:/a/b/c.txt"), true);
+        }
     }
 
     [Fact]
@@ -213,11 +227,10 @@ public class TestUPath
         }
     }
 
-    [SkippableFact]
+    [Fact]
     [Obsolete("Test GetFullDirectory instead")]
     public void TestUPathGetDirectory()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "Drive letter paths require Windows");
         Assert.Equal("/", new UDirectory("/").GetDirectory());
         Assert.Equal("a", new UDirectory("a").GetDirectory());
         Assert.Equal("/a", new UDirectory("/a").GetDirectory());
@@ -226,30 +239,24 @@ public class TestUPath
         Assert.Equal("ab/c", new UDirectory("ab/c").GetDirectory());
         Assert.Equal("/ab/c", new UDirectory("/ab/c").GetDirectory());
         Assert.Equal("/a/b/c", new UDirectory("/a/b/c").GetDirectory());
-        Assert.Equal("/", new UDirectory("c:").GetDirectory());
-        Assert.Equal("/", new UDirectory("c:/").GetDirectory());
-        Assert.Equal("/a", new UDirectory("c:/a").GetDirectory());
-        Assert.Equal("/a/b", new UDirectory("c:/a/b").GetDirectory());
         Assert.Equal("/", new UFile("/a.txt").GetDirectory());
-        Assert.Equal("/", new UFile("c:/a.txt").GetDirectory());
         // TODO
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal("/", new UDirectory("c:").GetDirectory());
+            Assert.Equal("/", new UDirectory("c:/").GetDirectory());
+            Assert.Equal("/a", new UDirectory("c:/a").GetDirectory());
+            Assert.Equal("/a/b", new UDirectory("c:/a/b").GetDirectory());
+            Assert.Equal("/", new UFile("c:/a.txt").GetDirectory());
+        }
     }
 
-    [SkippableFact]
+    [Fact]
     public void TestUPathGetParent()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "Drive letter paths require Windows");
         // First directories
-        var dir = new UDirectory("c:/");
-        Assert.Equal("c:/", dir.GetParent().FullPath);
-
-        dir = new UDirectory("c:/a");
-        Assert.Equal("c:/", dir.GetParent().FullPath);
-
-        dir = new UDirectory("c:/a/b");
-        Assert.Equal("c:/a", dir.GetParent().FullPath);
-
-        dir = new UDirectory("/");
+        var dir = new UDirectory("/");
         Assert.Equal("/", dir.GetParent().FullPath);
 
         dir = new UDirectory("/a");
@@ -265,13 +272,7 @@ public class TestUPath
         Assert.Equal("a", dir.GetParent().FullPath);
 
         // Now with files.
-        var file = new UFile("c:/a.txt");
-        Assert.Equal("c:/", file.GetParent().FullPath);
-
-        file = new UFile("c:/a/b.txt");
-        Assert.Equal("c:/a", file.GetParent().FullPath);
-
-        file = new UFile("/a.txt");
+        var file = new UFile("/a.txt");
         Assert.Equal("/", file.GetParent().FullPath);
 
         file = new UFile("/a/b.txt");
@@ -282,29 +283,36 @@ public class TestUPath
 
         file = new UFile("a/b.txt");
         Assert.Equal("a", file.GetParent().FullPath);
+
+        if (OperatingSystem.IsWindows())
+        {
+            dir = new UDirectory("c:/");
+            Assert.Equal("c:/", dir.GetParent().FullPath);
+
+            dir = new UDirectory("c:/a");
+            Assert.Equal("c:/", dir.GetParent().FullPath);
+
+            dir = new UDirectory("c:/a/b");
+            Assert.Equal("c:/a", dir.GetParent().FullPath);
+
+            var driveFile = new UFile("c:/a.txt");
+            Assert.Equal("c:/", driveFile.GetParent().FullPath);
+
+            driveFile = new UFile("c:/a/b.txt");
+            Assert.Equal("c:/a", driveFile.GetParent().FullPath);
+        }
     }
 
-    [SkippableFact]
+    [Fact]
     public void TestUPathGetFullDirectory()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "Drive letter paths require Windows");
         Assert.Equal(new UDirectory("/a"), new UFile("/a/b.txt").GetFullDirectory());
         Assert.Equal(new UDirectory("/a/b"), new UFile("/a/b/c.txt").GetFullDirectory());
         Assert.Equal(new UDirectory("/a/b"), new UFile("/a/b/c").GetFullDirectory());
         Assert.Equal(new UDirectory("/"), new UFile("/a.txt").GetFullDirectory());
-        Assert.Equal(new UDirectory("E:/"), new UFile("E:/a.txt").GetFullDirectory());
-        Assert.Equal(new UDirectory("E:/a"), new UFile("E:/a/b.txt").GetFullDirectory());
-        Assert.Equal(new UDirectory("E:/a/b"), new UFile("E:/a/b/c.txt").GetFullDirectory());
-        Assert.Equal(new UDirectory("E:/a/b"), new UFile("E:/a/b/c").GetFullDirectory());
         Assert.Equal(new UDirectory("/a/b/c"), new UDirectory("/a/b/c").GetFullDirectory());
-        Assert.Equal(new UDirectory("E:/a/b/c"), new UDirectory("E:/a/b/c").GetFullDirectory());
         Assert.Equal(new UDirectory("/a"), new UDirectory("/a").GetFullDirectory());
-        Assert.Equal(new UDirectory("E:/a"), new UDirectory("E:/a").GetFullDirectory());
         Assert.Equal(new UDirectory("/"), new UDirectory("/").GetFullDirectory());
-        Assert.Equal(new UDirectory("E:/"), new UDirectory("E:/").GetFullDirectory());
-        Assert.Equal(new UDirectory("E:/"), new UDirectory("E:").GetFullDirectory());
-        Assert.Equal(new UDirectory("E:"), new UDirectory("E:/").GetFullDirectory());
-        Assert.Equal(new UDirectory("E:"), new UDirectory("E:").GetFullDirectory());
         Assert.Equal(new UDirectory(null), new UFile("a.txt").GetFullDirectory());
         Assert.Equal(new UDirectory(null), new UFile("").GetFullDirectory());
 
@@ -314,9 +322,24 @@ public class TestUPath
         Assert.Equal("/b/c", new UDirectory("/b/c").GetFullDirectory().FullPath);
         Assert.Equal("ab/c", new UDirectory("ab/c").GetFullDirectory().FullPath);
         Assert.Equal("/ab/c", new UDirectory("/ab/c").GetFullDirectory().FullPath);
-        Assert.Equal("E:/", new UDirectory("E:/").GetFullDirectory().FullPath);
-        Assert.Equal("E:/", new UDirectory("E:").GetFullDirectory().FullPath);
-        Assert.Equal("E:/a", new UDirectory("E:/a").GetFullDirectory().FullPath);
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal(new UDirectory("E:/"), new UFile("E:/a.txt").GetFullDirectory());
+            Assert.Equal(new UDirectory("E:/a"), new UFile("E:/a/b.txt").GetFullDirectory());
+            Assert.Equal(new UDirectory("E:/a/b"), new UFile("E:/a/b/c.txt").GetFullDirectory());
+            Assert.Equal(new UDirectory("E:/a/b"), new UFile("E:/a/b/c").GetFullDirectory());
+            Assert.Equal(new UDirectory("E:/a/b/c"), new UDirectory("E:/a/b/c").GetFullDirectory());
+            Assert.Equal(new UDirectory("E:/a"), new UDirectory("E:/a").GetFullDirectory());
+            Assert.Equal(new UDirectory("E:/"), new UDirectory("E:/").GetFullDirectory());
+            Assert.Equal(new UDirectory("E:/"), new UDirectory("E:").GetFullDirectory());
+            Assert.Equal(new UDirectory("E:"), new UDirectory("E:/").GetFullDirectory());
+            Assert.Equal(new UDirectory("E:"), new UDirectory("E:").GetFullDirectory());
+
+            Assert.Equal("E:/", new UDirectory("E:/").GetFullDirectory().FullPath);
+            Assert.Equal("E:/", new UDirectory("E:").GetFullDirectory().FullPath);
+            Assert.Equal("E:/a", new UDirectory("E:/a").GetFullDirectory().FullPath);
+        }
     }
 
     [Fact]
@@ -414,24 +437,27 @@ public class TestUPath
         Assert.Equal(string.Empty, new UDirectory(null).ToOSPath());
     }
 
-    [SkippableFact]
+    [Fact]
     public void TestUPathCombine()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "Drive letter paths require Windows");
         // TODO: not enough test!
         Assert.Equal(new UFile("e.txt"), UPath.Combine(".", new UFile("e.txt")));
         Assert.Equal(new UFile("/a/b/d/e.txt"), UPath.Combine("/a/b/c", new UFile("../d/e.txt")));
         Assert.Equal(new UFile("/d/e.txt"), UPath.Combine("/a/b/c", new UFile("../../../d/e.txt")));
         Assert.Equal(new UFile("/d/e.txt"), UPath.Combine("/a/b/c", new UFile("../../../../../../d/e.txt")));
-        Assert.Equal(new UFile("C:/a/d/e.txt"), UPath.Combine("C:/a/b/c", new UFile("../../d/e.txt")));
-        Assert.Equal(new UFile("C:/d/e.txt"), UPath.Combine("C:/a/b/c", new UFile("../../../d/e.txt")));
-        Assert.Equal(new UFile("C:/d/e.txt"), UPath.Combine("C:/a/b/c", new UFile("../../../../../../d/e.txt")));
-        Assert.Equal(new UFile("C:/a.txt"), UPath.Combine("C:/", new UFile("a.txt")));
-        Assert.Equal(new UFile("C:/a/b.txt"), UPath.Combine("C:/a", new UFile("b.txt")));
-        Assert.Equal(new UFile("C:/a.txt"), UPath.Combine("C:/", new UFile("./a.txt")));
-        Assert.Equal(new UFile("C:/a/b.txt"), UPath.Combine("C:/a", new UFile("./b.txt")));
-        Assert.Equal(new UFile("C:/a.txt"), UPath.Combine("C:/", new UFile("././a.txt")));
-        Assert.Equal(new UFile("C:/a/b.txt"), UPath.Combine("C:/a", new UFile("././b.txt")));
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal(new UFile("C:/a/d/e.txt"), UPath.Combine("C:/a/b/c", new UFile("../../d/e.txt")));
+            Assert.Equal(new UFile("C:/d/e.txt"), UPath.Combine("C:/a/b/c", new UFile("../../../d/e.txt")));
+            Assert.Equal(new UFile("C:/d/e.txt"), UPath.Combine("C:/a/b/c", new UFile("../../../../../../d/e.txt")));
+            Assert.Equal(new UFile("C:/a.txt"), UPath.Combine("C:/", new UFile("a.txt")));
+            Assert.Equal(new UFile("C:/a/b.txt"), UPath.Combine("C:/a", new UFile("b.txt")));
+            Assert.Equal(new UFile("C:/a.txt"), UPath.Combine("C:/", new UFile("./a.txt")));
+            Assert.Equal(new UFile("C:/a/b.txt"), UPath.Combine("C:/a", new UFile("./b.txt")));
+            Assert.Equal(new UFile("C:/a.txt"), UPath.Combine("C:/", new UFile("././a.txt")));
+            Assert.Equal(new UFile("C:/a/b.txt"), UPath.Combine("C:/a", new UFile("././b.txt")));
+        }
     }
 
     [Fact]
@@ -498,10 +524,9 @@ public class TestUPath
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public void TestUPathNormalize()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "Drive letter paths require Windows");
         // TODO - maybe we should turn this method private? Or keep a single overload public?
         Assert.Equal("test.txt", new UDirectory("test.txt").FullPath);
         Assert.Equal("a", new UDirectory("a").FullPath);
@@ -541,19 +566,22 @@ public class TestUPath
         // Test rooted path
         Assert.Equal("/a/b", new UDirectory("/a/b").FullPath);
 
-        // Test drive
-        Assert.Equal("C:/a/b/c", new UDirectory("C:/a/b/c").FullPath);
-        Assert.Equal("C:/", new UDirectory("C:/..").FullPath);
-        Assert.Equal("C:/", new UDirectory("C:/../").FullPath);
-        Assert.Equal("C:/", new UDirectory("C:/../..").FullPath);
-        Assert.Equal("C:/", new UDirectory("C:/../../").FullPath);
-
         Assert.Equal("/", new UDirectory("/..").FullPath);
         Assert.Equal("..", new UDirectory("..").FullPath);
-        Assert.Equal("E:/", new UDirectory("E:/..").FullPath);
         Assert.Equal("..", new UDirectory("..").FullPath);
         Assert.Equal("/a", new UDirectory("/a/").FullPath);
         Assert.Equal("../../c.txt", new UFile("a/../../../c.txt").FullPath);
+
+        if (OperatingSystem.IsWindows())
+        {
+            // Test drive
+            Assert.Equal("C:/a/b/c", new UDirectory("C:/a/b/c").FullPath);
+            Assert.Equal("C:/", new UDirectory("C:/..").FullPath);
+            Assert.Equal("C:/", new UDirectory("C:/../").FullPath);
+            Assert.Equal("C:/", new UDirectory("C:/../..").FullPath);
+            Assert.Equal("C:/", new UDirectory("C:/../../").FullPath);
+            Assert.Equal("E:/", new UDirectory("E:/..").FullPath);
+        }
     }
 
     [Fact]
