@@ -12,7 +12,7 @@ namespace Stride.Input.Tests;
 /// </summary>
 public class TestCapturePhase
 {
-    [Fact]
+    [SkippableFact]
     public void CaptureInTheCapturePhaseHidesThisFramesMouseInput()
     {
         using var headless = new HeadlessInput();
@@ -28,7 +28,7 @@ public class TestCapturePhase
         Assert.Empty(headless.Input.PointerEvents);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ReadingEventListsBeforeEventsAreRoutedDoesNotHideThemAfterwards()
     {
         using var headless = new HeadlessInput();
@@ -42,7 +42,7 @@ public class TestCapturePhase
         Assert.NotEmpty(headless.Input.PointerEvents);
     }
 
-    [Fact]
+    [SkippableFact]
     public void CaptureAfterTheCapturePhaseMasksEventListsOnNextRead()
     {
         using var headless = new HeadlessInput();
@@ -56,7 +56,7 @@ public class TestCapturePhase
         Assert.Empty(headless.Input.Events.OfType<KeyEvent>());
     }
 
-    [Fact]
+    [SkippableFact]
     public void GesturesSeeUncapturedPointers()
     {
         using var headless = new HeadlessInput();
@@ -68,7 +68,7 @@ public class TestCapturePhase
         Assert.NotEmpty(headless.Input.GestureEvents);
     }
 
-    [Fact]
+    [SkippableFact]
     public void GesturesDoNotSeeCapturedPointers()
     {
         using var headless = new HeadlessInput();
@@ -81,7 +81,7 @@ public class TestCapturePhase
         Assert.Empty(headless.Input.GestureEvents);
     }
 
-    [Fact]
+    [SkippableFact]
     public void CapturePhaseAddsNoAllocationPerFrame()
     {
         // Compare against the same frame without a capture owner, so only what capture adds is measured. It may cost
@@ -94,7 +94,7 @@ public class TestCapturePhase
             $"Capturing added allocations. Without capture: {withoutCapture}. With capture: {withCapture}.");
     }
 
-    [Fact]
+    [SkippableFact]
     public void ReadingMaskedStateDoesNotAllocate()
     {
         using var headless = new HeadlessInput();

@@ -10,10 +10,10 @@ namespace Stride.Input.Tests;
 /// </summary>
 public class TestInputSettings
 {
-    [Fact]
+    [SkippableFact]
     public void MaskingIsOnByDefault() => Assert.True(new InputSettings().MaskCapturedInput);
 
-    [Fact]
+    [SkippableFact]
     public void SettingsTurnMaskingOff()
     {
         using var headless = new HeadlessInput();
@@ -23,7 +23,7 @@ public class TestInputSettings
         Assert.False(headless.Input.MaskCapturedInput);
     }
 
-    [Fact]
+    [SkippableFact]
     public void MissingSettingsKeepMaskingOn()
     {
         using var headless = new HeadlessInput();

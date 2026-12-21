@@ -98,7 +98,7 @@ namespace Stride.Navigation.Tests
             Exit();
         }
 
-        [Fact]
+        [SkippableFact]
         public static void StaticTest1()
         {
             RunGameTest(new StaticTest());

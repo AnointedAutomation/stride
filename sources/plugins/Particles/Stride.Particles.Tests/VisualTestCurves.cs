@@ -12,7 +12,7 @@ namespace Stride.Particles.Tests
             IndividualTestVersion = 1;  //  Changed the default rotation for paritcles using curve rotation
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunVisualTests()
         {
             RunGameTest(new VisualTestCurves());

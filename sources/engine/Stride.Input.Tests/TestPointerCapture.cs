@@ -12,7 +12,7 @@ namespace Stride.Input.Tests;
 /// </summary>
 public class TestPointerCapture
 {
-    [Fact]
+    [SkippableFact]
     public void CapturedMouseHasNoButtonsOrDeltaButKeepsItsPosition()
     {
         using var headless = new HeadlessInput();
@@ -28,7 +28,7 @@ public class TestPointerCapture
         Assert.Equal(new Vector2(0.3f), headless.Mouse.Position);
     }
 
-    [Fact]
+    [SkippableFact]
     public void CapturedMouseHidesItsPointer()
     {
         using var headless = new HeadlessInput();
@@ -40,7 +40,7 @@ public class TestPointerCapture
         Assert.Empty(headless.Mouse.DownPointers);
     }
 
-    [Fact]
+    [SkippableFact]
     public void CapturingOnePointerLeavesTheOtherVisible()
     {
         using var headless = new HeadlessInput();

@@ -19,7 +19,7 @@ namespace Stride.Particles.Tests
         /// <param name="policy">Stack or Ring allocation policy</param>
         [InlineData(ParticlePool.ListPolicy.Stack)]
         [InlineData(ParticlePool.ListPolicy.Ring)]
-        [Theory]
+        [SkippableTheory]
         public unsafe void PoolCapacity(ParticlePool.ListPolicy policy)
         {
             const int maxParticles = 10;
@@ -135,7 +135,7 @@ namespace Stride.Particles.Tests
         /// <param name="policy">Stack or Ring allocation policy</param>
         [InlineData(ParticlePool.ListPolicy.Stack)]
         [InlineData(ParticlePool.ListPolicy.Ring)]
-        [Theory]
+        [SkippableTheory]
         public unsafe void PoolFields(ParticlePool.ListPolicy policy)
         {
             const int maxParticles = 10;
@@ -386,7 +386,7 @@ namespace Stride.Particles.Tests
         /// <summary>
         /// Test the <see cref="ParticleEmitter"/> update for 10 seconds
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void EmitterUpdate()
         {
             var emitter = new ParticleEmitter();
@@ -448,7 +448,7 @@ namespace Stride.Particles.Tests
         }
 
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(ParticlePool.ListPolicy.Stack)]
         [InlineData(ParticlePool.ListPolicy.Ring)]
         public unsafe void ParticleGetSet(ParticlePool.ListPolicy policy)

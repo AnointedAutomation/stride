@@ -60,8 +60,7 @@ namespace Stride.Engine.Tests
         [SkippableFact]
         public void EnableDisable()
         {
-            if (GraphicsAdapterFactory.Adapters.IsEmpty)
-                return;
+            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
             graphicsCompositor.Cameras.Add(new SceneCameraSlot());
 
             var camera = AddCamera(true, graphicsCompositor.Cameras[0].ToSlotId());
@@ -94,8 +93,7 @@ namespace Stride.Engine.Tests
         [SkippableFact]
         public void MoveSlot()
         {
-            if (GraphicsAdapterFactory.Adapters.IsEmpty)
-                return;
+            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
             graphicsCompositor.Cameras.Add(new SceneCameraSlot());
             graphicsCompositor.Cameras.Add(new SceneCameraSlot());
 
@@ -123,8 +121,7 @@ namespace Stride.Engine.Tests
         [SkippableFact]
         public void MissingSlot()
         {
-            if (GraphicsAdapterFactory.Adapters.IsEmpty)
-                return;
+            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
             var sceneCameraSlot = new SceneCameraSlot();
 
             var camera = AddCamera(true, sceneCameraSlot.ToSlotId());
@@ -157,8 +154,7 @@ namespace Stride.Engine.Tests
         [SkippableFact]
         public void MultipleCameraEnabledSameSlot()
         {
-            if (GraphicsAdapterFactory.Adapters.IsEmpty)
-                return;
+            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
             graphicsCompositor.Cameras.Add(new SceneCameraSlot());
 
             Assert.Throws<InvalidOperationException>(() =>
@@ -175,8 +171,7 @@ namespace Stride.Engine.Tests
         [SkippableFact]
         public void MultipleCameraOneEnabledSameSlot()
         {
-            if (GraphicsAdapterFactory.Adapters.IsEmpty)
-                return;
+            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
             graphicsCompositor.Cameras.Add(new SceneCameraSlot());
 
             var camera1 = AddCamera(true, graphicsCompositor.Cameras[0].ToSlotId());
@@ -190,8 +185,7 @@ namespace Stride.Engine.Tests
         [SkippableFact]
         public void ChangeGraphicsCompositor()
         {
-            if (GraphicsAdapterFactory.Adapters.IsEmpty)
-                return;
+            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
             graphicsCompositor.Cameras.Add(new SceneCameraSlot());
 
             var camera = AddCamera(true, graphicsCompositor.Cameras[0].ToSlotId());

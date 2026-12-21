@@ -120,8 +120,7 @@ public class TestPipelineCache : GraphicTestGameBase
     [SkippableFact]
     public void TheManagerKeepsTheFileBetweenRuns()
     {
-        if (GraphicsAdapterFactory.Adapters.IsEmpty)
-            return;
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         Skip.IfNot(GraphicsDevice.Platform == GraphicsPlatform.Vulkan, "No pipeline cache is exposed");
 
         var file = GraphicsDeviceManager.GetPipelineCacheFile(GraphicsAdapterFactory.DefaultAdapter);

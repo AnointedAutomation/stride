@@ -69,8 +69,7 @@ namespace Stride.Graphics.Tests
         [SkippableFact]
         public static void WithoutAContentManagerItSaysSo()
         {
-            if (GraphicsAdapterFactory.Adapters.IsEmpty)
-                return;
+            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
             var game = new TestMaterialProxyResolution();
             var warnings = new List<string>();
 

@@ -377,7 +377,7 @@ namespace Stride.Input.Tests
             FrameGameSystem.Update(TestVirtualButtonFind);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void RunInputTest()
         {
             RunGameTest(new TestInput());

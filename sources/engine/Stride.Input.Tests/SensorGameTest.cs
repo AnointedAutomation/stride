@@ -323,7 +323,7 @@ namespace Stride.Input.Tests
             batch.End();
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunSensorTest()
         {
             RunGameTest(new SensorGameTest());

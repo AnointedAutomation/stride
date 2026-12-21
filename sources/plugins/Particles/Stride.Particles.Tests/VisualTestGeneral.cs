@@ -12,7 +12,7 @@ namespace Stride.Particles.Tests
             IndividualTestVersion = 1;  //  Changes in particle spawning
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunVisualTests()
         {
             RunGameTest(new VisualTestGeneral());

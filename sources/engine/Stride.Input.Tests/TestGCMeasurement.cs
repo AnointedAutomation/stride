@@ -12,7 +12,7 @@ public class TestGCMeasurement
 {
     private object kept;
 
-    [Fact]
+    [SkippableFact]
     public void OneOffAllocationInTheMeasuredIterationsIsNotReported()
     {
         const int warmupIterations = 4;
@@ -27,7 +27,7 @@ public class TestGCMeasurement
         Assert.True(measurement.AllocatedBytes == 0, $"Measured {measurement}.");
     }
 
-    [Fact]
+    [SkippableFact]
     public void AllocationInEveryIterationIsReported()
     {
         var measurement = GCMeasure.Run(() => kept = new byte[256]);

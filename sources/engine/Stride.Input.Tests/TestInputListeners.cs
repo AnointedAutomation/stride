@@ -12,7 +12,7 @@ namespace Stride.Input.Tests;
 /// </summary>
 public class TestInputListeners
 {
-    [Fact]
+    [SkippableFact]
     public void ListenersAreInvokedInRegistrationOrder()
     {
         using var headless = new HeadlessInput();
@@ -32,7 +32,7 @@ public class TestInputListeners
         Assert.Equal(["A:Space", "C:Space", "B:Space"], received);
     }
 
-    [Fact]
+    [SkippableFact]
     public void AddingTheSameListenerTwiceDeliversEachEventOnce()
     {
         using var headless = new HeadlessInput();
@@ -47,7 +47,7 @@ public class TestInputListeners
         Assert.Equal(["A:Space"], received);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ListenerRemovedDuringDispatchStillReceivesTheCurrentEventButNotTheNext()
     {
         using var headless = new HeadlessInput();
@@ -65,7 +65,7 @@ public class TestInputListeners
         Assert.Equal(["A:D1", "B:D1", "A:D2"], received);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ListenerAddedDuringDispatchReceivesTheNextEventButNotTheCurrent()
     {
         using var headless = new HeadlessInput();

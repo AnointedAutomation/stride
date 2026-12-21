@@ -37,8 +37,7 @@ public class TestAllowGpuValidationError : GraphicTestGameBase
     [AllowGpuValidationError(GraphicsPlatform.Vulkan, AllowedMessage)]
     public void OtherErrorStillFailsThroughPerformTest()
     {
-        if (GraphicsAdapterFactory.Adapters.IsEmpty)
-            return;
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         var exception = Assert.ThrowsAny<XunitException>(() => PerformTest(_ => ReportValidationError("Unexpected validation error raised by the test")));
         Assert.Contains("Unexpected validation error raised by the test", exception.Message);
     }

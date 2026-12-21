@@ -8,7 +8,7 @@ namespace Stride.Particles.Tests
 {
     public class SimpleTest
     {
-        [Fact]
+        [SkippableFact]
         public void OnePlusOne()
         {
             var i = 1;
@@ -17,7 +17,7 @@ namespace Stride.Particles.Tests
             Assert.Equal(2, i);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestEmitter()
         {
             var dummySystem = new ParticleSystem();

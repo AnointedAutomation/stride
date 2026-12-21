@@ -43,7 +43,7 @@ namespace Stride.Physics.Tests
             return false;
         }
 
-        [Fact]
+        [SkippableFact]
         public void SkinnedTest1()
         {
             var game = new SkinnedTest();

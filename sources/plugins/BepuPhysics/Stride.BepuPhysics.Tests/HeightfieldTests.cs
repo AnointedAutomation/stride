@@ -17,7 +17,7 @@ namespace Stride.BepuPhysics.Tests
 {
     public class HeightfieldTests : GameTestBase
     {
-        [Fact]
+        [SkippableFact]
         public static void RaycastHeightfieldTest()
         {
             var game = new GameTest();
@@ -89,7 +89,7 @@ namespace Stride.BepuPhysics.Tests
             RunGameTest(game);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void SweepHeightfieldTest()
         {
             var game = new GameTest();
@@ -173,7 +173,7 @@ namespace Stride.BepuPhysics.Tests
             RunGameTest(game);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void OverlapHeightfieldTest()
         {
             var game = new GameTest();
@@ -230,7 +230,7 @@ namespace Stride.BepuPhysics.Tests
             RunGameTest(game);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void SnapToHeightfieldTest()
         {
             var game = new GameTest();
@@ -260,7 +260,7 @@ namespace Stride.BepuPhysics.Tests
             RunGameTest(game);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void SnapToRotatedHeightfieldTest()
         {
             var game = new GameTest();

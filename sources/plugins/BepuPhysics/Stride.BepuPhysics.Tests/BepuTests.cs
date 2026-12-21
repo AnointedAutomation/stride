@@ -28,7 +28,7 @@ namespace Stride.BepuPhysics.Tests
 {
     public class BepuTests : GameTestBase
     {
-        [Fact]
+        [SkippableFact]
         public static void MatrixTest()
         {
             // Some initial expectation as to how the layers are laid out in memory
@@ -85,7 +85,7 @@ namespace Stride.BepuPhysics.Tests
             Assert.Equal(new CollisionMatrix(), collisions);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void ConstraintsTest()
         {
             var game = new GameTest();
@@ -133,7 +133,7 @@ namespace Stride.BepuPhysics.Tests
             RunGameTest(game);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void ThreadContextTest()
         {
             var game = new GameTest();
@@ -183,7 +183,7 @@ namespace Stride.BepuPhysics.Tests
             RunGameTest(game);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void ConstraintsForceTest()
         {
             var game = new GameTest();
@@ -220,7 +220,7 @@ namespace Stride.BepuPhysics.Tests
             RunGameTest(game);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void OnContactRemovalTest()
         {
             var game = new GameTest();
@@ -261,7 +261,7 @@ namespace Stride.BepuPhysics.Tests
             RunGameTest(game);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void OnContactRollTest()
         {
             var game = new GameTest();
@@ -299,7 +299,7 @@ namespace Stride.BepuPhysics.Tests
             RunGameTest(game);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void OnTriggerRemovalTest()
         {
             var game = new GameTest();
@@ -335,7 +335,7 @@ namespace Stride.BepuPhysics.Tests
             RunGameTest(game);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void StaticTriggerMoveTest()
         {
             var game = new GameTest();
@@ -380,7 +380,7 @@ namespace Stride.BepuPhysics.Tests
             RunGameTest(game);
         }
 
-        [Fact]
+        [SkippableFact]
         public void ContactImpulseTest()
         {
             var game = new GameTest();
@@ -436,7 +436,7 @@ namespace Stride.BepuPhysics.Tests
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public static void OnTriggerTest()
         {
             var game = new GameTest();
@@ -469,7 +469,7 @@ namespace Stride.BepuPhysics.Tests
             RunGameTest(game);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void OnRaycastRemovalTest()
         {
             var game = new GameTest();
@@ -509,7 +509,7 @@ namespace Stride.BepuPhysics.Tests
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public static void OnSimulationUpdateRemovalTest()
         {
             var game = new GameTest();
@@ -597,7 +597,7 @@ namespace Stride.BepuPhysics.Tests
             RunGameTest(game);
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(true, 2, 2, 3, 5, 5)]
         [InlineData(false, 2, 4, 5, 7, 9)]
         public static void PostponedTicksTest(
@@ -624,7 +624,7 @@ namespace Stride.BepuPhysics.Tests
             Assert.Equal(expectedTicksE, ticks);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void FractionalTicksPastMaxTest()
         {
             using var simulation = new BepuSimulation
@@ -644,7 +644,7 @@ namespace Stride.BepuPhysics.Tests
             Assert.Equal(3, ticks);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void NoTicksTest()
         {
             var maximumTimespanUnderFixedTimeStep = TimeSpan.FromSeconds(0.5f);
@@ -682,7 +682,7 @@ namespace Stride.BepuPhysics.Tests
             Assert.Equal(3, ticks); ticks = 0;
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(0f, 1f, 0f, 0.2f)]
         [InlineData(1f, 1f, 0f, 2.5f)]
         [InlineData(0f, 0f, 1f, 4f)] // Past pi, the shortest arc goes the other way
@@ -750,7 +750,7 @@ namespace Stride.BepuPhysics.Tests
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public static void DebugRenderDrawsWithoutValidationErrors()
         {
             var game = new GameTest();

@@ -9,7 +9,7 @@ namespace Stride.Particles.Tests
     {
         public VisualTestInitializers() : base("VisualTestInitializers") { }      
 
-        [Fact]
+        [SkippableFact]
         public void RunVisualTests()
         {
             RunGameTest(new VisualTestInitializers());

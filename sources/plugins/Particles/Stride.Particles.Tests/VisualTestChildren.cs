@@ -13,7 +13,7 @@ namespace Stride.Particles.Tests
             IndividualTestVersion += 4;  //  Changed to avoid collisions with 1.10
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunVisualTests()
         {
             RunGameTest(new VisualTestChildren());

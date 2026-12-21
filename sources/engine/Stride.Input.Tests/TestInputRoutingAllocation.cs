@@ -24,7 +24,7 @@ public class TestInputRoutingAllocation
     private const int MouseMovesPerBatch = 8;
     private const int Listeners = 4;
 
-    [Fact]
+    [SkippableFact]
     public void RoutingInputEventsDoesNotAllocate()
     {
         using var headless = new HeadlessInput();
