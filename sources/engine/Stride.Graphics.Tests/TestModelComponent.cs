@@ -15,7 +15,7 @@ namespace Stride.Graphics.Tests
 {
     public class TestModelComponent : GraphicTestGameBase
     {
-        [Fact]
+        [SkippableFact]
         public static void TestMutateModel()
         {
             var game = new TestModelComponent();

@@ -53,7 +53,7 @@ namespace Stride.Graphics.Tests
         }
 
 
-        [Fact]
+        [SkippableFact]
         public void RunTestStaticSpriteFont()
         {
             RunGameTest(new TestStaticSpriteFont());

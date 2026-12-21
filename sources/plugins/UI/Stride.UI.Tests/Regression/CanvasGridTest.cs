@@ -122,7 +122,7 @@ namespace Stride.UI.Tests.Regression
             grid.Children.Add(button);
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunCanvasGridTest()
         {
             RunGameTest(new CanvasGridTest());

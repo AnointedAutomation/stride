@@ -90,6 +90,7 @@ public class TestResourceDebugNames : BackendTestGameBase
     [AllowGpuValidationError(GraphicsPlatform.Vulkan, ImageLayoutError)]
     public void NameGivenAfterCreationReachesTheValidationLayer()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         RunGameTest(CreateGame(device =>
         {
             using var texture = Texture.New2D(device, 4, 4, PixelFormat.R8G8B8A8_UNorm);
@@ -106,6 +107,7 @@ public class TestResourceDebugNames : BackendTestGameBase
     [AllowGpuValidationError(GraphicsPlatform.Vulkan, ImageLayoutError)]
     public void NameGivenAtCreationReachesTheValidationLayer()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         RunGameTest(CreateGame(device =>
         {
             using var texture = Texture.New(device, TextureDescription.New2D(4, 4, PixelFormat.R8G8B8A8_UNorm));
@@ -121,6 +123,7 @@ public class TestResourceDebugNames : BackendTestGameBase
     [AllowGpuValidationError(GraphicsPlatform.Vulkan, TexelBufferUsageError)]
     public void NameOfAStagingTextureReachesTheValidationLayer()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         RunGameTest(CreateGame(device =>
         {
             using var texture = Texture.New2D(device, 4, 4, PixelFormat.R8G8B8A8_UNorm, TextureFlags.None, usage: GraphicsResourceUsage.Staging);

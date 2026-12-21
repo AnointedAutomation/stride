@@ -83,7 +83,7 @@ namespace Stride.UI.Tests.Regression
             textBlock.TextSize = 24;
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunContentDecoratorTest()
         {
             RunGameTest(new ContentDecoratorTest());

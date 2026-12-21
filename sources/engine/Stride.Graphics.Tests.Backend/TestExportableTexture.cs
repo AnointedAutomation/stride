@@ -40,6 +40,7 @@ public class TestExportableTexture : BackendTestGameBase
     [SkippableFact]
     public void AnotherBackendCannotExport()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             Skip.If(GraphicsDevice.Platform == GraphicsPlatform.Vulkan, "Vulkan exports textures.");
@@ -53,6 +54,7 @@ public class TestExportableTexture : BackendTestGameBase
     [SkippableFact]
     public void TheImporterReadsEveryFrameInOrder()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             var device = game.GraphicsDevice;

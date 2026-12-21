@@ -12,13 +12,13 @@ namespace Stride.Particles.Tests
 
         private VisualTestSoftEdge(GraphicsProfile profile) : base("VisualTestSoftEdge", profile) { }
 
-        [Fact]
+        [SkippableFact]
         public void RunVisualTests10()
         {
             RunGameTest(new VisualTestSoftEdge(GraphicsProfile.Level_10_0));
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunVisualTests11()
         {
             RunGameTest(new VisualTestSoftEdge(GraphicsProfile.Level_11_0));

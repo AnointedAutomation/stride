@@ -73,7 +73,7 @@ public class TestCubeStorageView : GraphicTestGameBase
         }
     }
 
-    [Fact]
+    [SkippableFact]
     public void ComputeShaderCanWriteAllFacesOfCubeTexture()
     {
         RunGameTest(new TestCubeStorageView());

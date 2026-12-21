@@ -22,12 +22,21 @@ public class DirectionalShadowCascadeFitTests : IDisposable
     private const int AtlasSize = 2048;
     private const int ShadowSize = 1024;
 
-    private readonly GraphicsDevice graphicsDevice = GraphicsDevice.New(DeviceCreationFlags.Debug);
+    private readonly GraphicsDevice graphicsDevice;
     private readonly RenderContext context;
     private readonly Texture atlasTexture;
 
     public DirectionalShadowCascadeFitTests()
     {
+        if (GraphicsAdapterFactory.Adapters.IsEmpty)
+        {
+            graphicsDevice = null;
+            context = null;
+            atlasTexture = null;
+            return;
+        }
+
+        graphicsDevice = GraphicsDevice.New(DeviceCreationFlags.Debug);
         var services = new ServiceRegistry();
         services.AddService<IGraphicsDeviceService>(new GraphicsDeviceServiceLocal(graphicsDevice));
         services.AddService(new EffectSystem(services));
@@ -39,17 +48,18 @@ public class DirectionalShadowCascadeFitTests : IDisposable
 
     public void Dispose()
     {
-        atlasTexture.Dispose();
-        graphicsDevice.Dispose();
+        atlasTexture?.Dispose();
+        graphicsDevice?.Dispose();
     }
 
-    [Theory]
+    [SkippableTheory]
     [InlineData(LightShadowMapStabilizationMode.None, false)]
     [InlineData(LightShadowMapStabilizationMode.ViewSnapping, false)]
     [InlineData(LightShadowMapStabilizationMode.ProjectionSnapping, false)]
     [InlineData(LightShadowMapStabilizationMode.ProjectionSnapping, true)]
     public void ReversedDepthProjectionGivesTheSameCascades(LightShadowMapStabilizationMode stabilization, bool automaticDepthRange)
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         var view = Matrix.LookAtRH(new Vector3(3, 4, 5), new Vector3(-2, 0.5f, -10), Vector3.UnitY);
         var projection = Matrix.PerspectiveFovRH(MathUtil.DegreesToRadians(60), 16.0f / 9.0f, Near, Far);
 

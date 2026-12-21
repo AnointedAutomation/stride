@@ -44,7 +44,7 @@ namespace Stride.Physics.Tests
             return false;
         }
         
-        [Fact]
+        [SkippableFact]
         public void CharacterTest1()
         {
             var game = new CharacterTest();
@@ -136,7 +136,7 @@ namespace Stride.Physics.Tests
             RunGameTest(game);
         }
 
-        [Fact]
+        [SkippableFact]
         public void CharacterWithCompoundShapeIsNotSimulated()
         {
             var game = new CharacterTest();
@@ -190,7 +190,7 @@ namespace Stride.Physics.Tests
             RunGameTest(game);
         }
 
-        [Fact]
+        [SkippableFact]
         public void CharacterIsRemovedWhenComposedShapeIsNotConvex()
         {
             var game = new CharacterTest();

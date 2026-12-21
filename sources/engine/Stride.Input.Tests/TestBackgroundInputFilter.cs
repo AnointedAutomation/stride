@@ -10,21 +10,21 @@ namespace Stride.Input.Tests
     /// </summary>
     public class TestBackgroundInputFilter
     {
-        [Fact]
+        [SkippableFact]
         public void ButtonsCanOnlyBeReleased()
         {
             Assert.True(BackgroundInputFilter.AcceptsButton(isDown: false));
             Assert.False(BackgroundInputFilter.AcceptsButton(isDown: true));
         }
 
-        [Fact]
+        [SkippableFact]
         public void DirectionsCanOnlyReturnToNeutral()
         {
             Assert.True(BackgroundInputFilter.AcceptsDirection(Direction.None));
             Assert.False(BackgroundInputFilter.AcceptsDirection(Direction.Up));
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(0.0f, 0.8f, 0.3f, true)]
         [InlineData(0.0f, -0.8f, -0.3f, true)]
         [InlineData(0.0f, 0.8f, 0.0f, true)]
@@ -39,7 +39,7 @@ namespace Stride.Input.Tests
             Assert.Equal(accepted, BackgroundInputFilter.AcceptsAxis(rest, current, value));
         }
 
-        [Fact]
+        [SkippableFact]
         public void RestIsTheFirstValue()
         {
             var rest = new AxisRest();
@@ -50,7 +50,7 @@ namespace Stride.Input.Tests
             Assert.Equal(0.1f, rest.Value);
         }
 
-        [Fact]
+        [SkippableFact]
         public void RestIsTakenAgainWhenTheFirstValueIsAtAnEndAndTheNextIsCentred()
         {
             var rest = new AxisRest();
@@ -60,7 +60,7 @@ namespace Stride.Input.Tests
             Assert.Equal(0.05f, rest.Value);
         }
 
-        [Fact]
+        [SkippableFact]
         public void RestStaysAtAnEndOnceTheAxisHasMovedElsewhere()
         {
             var rest = new AxisRest();

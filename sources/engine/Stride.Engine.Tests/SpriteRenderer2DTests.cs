@@ -145,7 +145,7 @@ namespace Stride.Engine.Tests
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public void SpriteRender2DRun()
         {
             RunGameTest(new SpriteRenderer2DTests());

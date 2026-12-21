@@ -124,7 +124,7 @@ namespace Stride.UI.Tests.Regression
             border.LocalMatrix = Matrix.RotationYawPitchRoll(-0.2f, -0.3f, 0.4f);
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunBorderTest()
         {
             RunGameTest(new BorderTest());

@@ -65,7 +65,7 @@ public class TestUnorderedAccessOnlyTexture : GraphicTestGameBase
         }
     }
 
-    [Fact]
+    [SkippableFact]
     public void ComputeShaderCanWriteToUnorderedAccessOnlyTexture()
     {
         RunGameTest(new TestUnorderedAccessOnlyTexture());

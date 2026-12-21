@@ -8,7 +8,7 @@ namespace Stride.Graphics.Tests
 {
     public class TestRenderOutputDescription
     {
-        [Fact]
+        [SkippableFact]
         public void SpanShorterThanEightSetsItsTargets()
         {
             var output = new RenderOutputDescription([PixelFormat.R32G32B32A32_Float, PixelFormat.R16G16B16A16_Float]);
@@ -19,7 +19,7 @@ namespace Stride.Graphics.Tests
             Assert.Equal(PixelFormat.None, output.RenderTargetFormat2);
         }
 
-        [Fact]
+        [SkippableFact]
         public void EmptySpanHasNoTargets()
         {
             var output = new RenderOutputDescription([], PixelFormat.D32_Float);
@@ -28,7 +28,7 @@ namespace Stride.Graphics.Tests
             Assert.Equal(PixelFormat.D32_Float, output.DepthStencilFormat);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TrailingNoneIsNotCounted()
         {
             var output = new RenderOutputDescription([PixelFormat.R8G8B8A8_UNorm, PixelFormat.None, PixelFormat.R16_Float, PixelFormat.None]);
@@ -36,7 +36,7 @@ namespace Stride.Graphics.Tests
             Assert.Equal(3, output.RenderTargetCount);
         }
 
-        [Fact]
+        [SkippableFact]
         public void SpanLongerThanMaximumThrows()
         {
             var formats = new PixelFormat[RenderOutputDescription.MaximumRenderTargetCount + 1];

@@ -9,7 +9,7 @@ namespace Stride.Input.Tests
 {
     public class TestDirection
     {
-        [Fact]
+        [SkippableFact]
         public void RunDirectionTests()
         {
             Vector2 inputA = new Vector2(1.0f, 0.0f);
@@ -50,7 +50,7 @@ namespace Stride.Input.Tests
             Assert.Equal(4000, c.GetTicks(8000));
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestDPadConversion()
         {
             Assert.Equal(Direction.Right, GameControllerUtils.ButtonsToDirection(GamePadButton.PadRight));

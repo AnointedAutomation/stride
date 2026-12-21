@@ -14,7 +14,7 @@ namespace Stride.Audio.Tests.Engine
         /// <summary>
         /// Test loading and playing resulting <see cref="SoundEffect"/> 
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void TestSoundEffectLoading()
         {
             TestUtilities.ExecuteScriptInUpdateLoop(TestSoundEffectLoadingImpl, TestUtilities.ExitGameAfterSleep(1000));
@@ -34,7 +34,7 @@ namespace Stride.Audio.Tests.Engine
         /// <summary>
         /// Test loading and playing resulting <see cref="SoundMusic"/>
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void TestSoundMusicLoading()
         {
             TestUtilities.ExecuteScriptInUpdateLoop(TestSoundMusicLoadingImpl, TestUtilities.ExitGameAfterSleep(2000));

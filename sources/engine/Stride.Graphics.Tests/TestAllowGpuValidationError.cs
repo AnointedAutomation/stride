@@ -18,24 +18,26 @@ public class TestAllowGpuValidationError : GraphicTestGameBase
     /// <summary>
     /// [AllowGpuValidationError] on a test method is honored when the test runs through PerformTest.
     /// </summary>
-    [Fact]
+    [SkippableFact]
     [AllowGpuValidationError(GraphicsPlatform.Direct3D11, AllowedMessage)]
     [AllowGpuValidationError(GraphicsPlatform.Direct3D12, AllowedMessage)]
     [AllowGpuValidationError(GraphicsPlatform.Vulkan, AllowedMessage)]
     public void AllowedErrorIsIgnoredThroughPerformTest()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(_ => ReportValidationError(AllowedMessage));
     }
 
     /// <summary>
     /// An error the test method does not allow still fails it.
     /// </summary>
-    [Fact]
+    [SkippableFact]
     [AllowGpuValidationError(GraphicsPlatform.Direct3D11, AllowedMessage)]
     [AllowGpuValidationError(GraphicsPlatform.Direct3D12, AllowedMessage)]
     [AllowGpuValidationError(GraphicsPlatform.Vulkan, AllowedMessage)]
     public void OtherErrorStillFailsThroughPerformTest()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         var exception = Assert.ThrowsAny<XunitException>(() => PerformTest(_ => ReportValidationError("Unexpected validation error raised by the test")));
         Assert.Contains("Unexpected validation error raised by the test", exception.Message);
     }

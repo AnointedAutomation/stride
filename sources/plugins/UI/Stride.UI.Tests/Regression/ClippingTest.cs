@@ -253,7 +253,7 @@ namespace Stride.UI.Tests.Regression
             element3.ClipToBounds = true;
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunClippingTest()
         {
             RunGameTest(new ClippingTest());

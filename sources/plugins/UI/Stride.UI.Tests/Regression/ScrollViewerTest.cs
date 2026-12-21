@@ -231,7 +231,7 @@ namespace Stride.UI.Tests.Regression
             scrollViewer.ScrollTo(new Vector3(300, 300, 300));
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunScrollViewerTest()
         {
             RunGameTest(new ScrollViewerTest());

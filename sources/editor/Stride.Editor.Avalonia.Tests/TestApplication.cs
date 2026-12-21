@@ -4,6 +4,7 @@
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Media;
 using Avalonia.Themes.Fluent;
 using Stride.Editor.Avalonia.Tests;
 
@@ -23,9 +24,12 @@ public sealed class TestApplication : Application
 {
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<TestApplication>()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             // Skia (CPU) draws for real, so the bitmaps the converters create hold pixels the tests can read back
             .UseSkia()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+            // The tests open windows, which need a font even on hosts without system fonts
+            .WithInterFont()
+            .With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" });
 
     public override void Initialize()
     {

@@ -19,6 +19,7 @@ public class DisplayDiscoveryTest : GameTestBase
     public void AdapterDiscoveryBeforeWindowDoesNotInitializeSdl()
     {
         Skip.If(SdlDisplayProvider.IsVideoInitialized, "SDL video was already initialized by another window test.");
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No Vulkan adapters available to enumerate.");
         Assert.Null(SdlDisplayProvider.Displays);
         Assert.Empty(SdlDisplayProvider.Enumerate());
         Assert.False(GraphicsAdapterFactory.Adapters.IsEmpty);
@@ -34,6 +35,8 @@ public class DisplayDiscoveryTest : GameTestBase
         // AppKit needs the main thread; mobile SDL needs its platform application host.
         Skip.If(Platform.Type != PlatformType.Windows && Platform.Type != PlatformType.Linux,
             "Desktop SDL window creation is supported by this test host only on Windows and Linux.");
+
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available to create an SDL window.");
 
         PerformTest(game =>
         {

@@ -50,7 +50,7 @@ namespace Stride.Graphics
         /// <summary>
         ///   Initializes all the <see cref="GraphicsAdapter"/>s.
         /// </summary>
-        internal static void InitializeInternal()
+        internal static void InitializeInternal(Action? enumerateOverride = null)
         {
             staticCollector.Dispose();
 

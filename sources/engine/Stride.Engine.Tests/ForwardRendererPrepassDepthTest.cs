@@ -81,6 +81,7 @@ public class ForwardRendererPrepassDepthTest : EngineTestBase
 
     private void AssertDepthIsClearValue()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         RunGameTest(this);
 
         Assert.NotNull(depth);
@@ -89,10 +90,10 @@ public class ForwardRendererPrepassDepthTest : EngineTestBase
         Assert.Equal(ClearDepth, depth.Max(), 1e-4f);
     }
 
-    [Fact]
+    [SkippableFact]
     public void LightProbesKeepClearDepth() => AssertDepthIsClearValue();
 
-    [Fact]
+    [SkippableFact]
     public void NoLightProbesKeepClearDepth()
     {
         lightProbes = false;

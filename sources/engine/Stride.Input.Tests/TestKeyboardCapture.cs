@@ -10,7 +10,7 @@ namespace Stride.Input.Tests;
 /// </summary>
 public class TestKeyboardCapture
 {
-    [Fact]
+    [SkippableFact]
     public void CapturedKeyboardReportsNothingDown()
     {
         using var headless = new HeadlessInput();
@@ -23,7 +23,7 @@ public class TestKeyboardCapture
         Assert.False(headless.Input.IsKeyDown(Keys.W));
     }
 
-    [Fact]
+    [SkippableFact]
     public void CaptureBeginShowsHeldKeysReleasedThenNothing()
     {
         using var headless = new HeadlessInput();
@@ -37,7 +37,7 @@ public class TestKeyboardCapture
         Assert.False(headless.Input.IsKeyReleased(Keys.W));
     }
 
-    [Fact]
+    [SkippableFact]
     public void KeyPressedInTheFrameACapturePhaseCaptureBeginsIsNeverSeen()
     {
         using var headless = new HeadlessInput();
@@ -51,7 +51,7 @@ public class TestKeyboardCapture
         Assert.False(headless.Input.IsKeyReleased(Keys.W));
     }
 
-    [Fact]
+    [SkippableFact]
     public void ReleaseInTheCapturePhaseKeepsAPressFromThatFrame()
     {
         using var headless = new HeadlessInput();
@@ -67,7 +67,7 @@ public class TestKeyboardCapture
         Assert.True(headless.Input.IsKeyDown(Keys.W));
     }
 
-    [Fact]
+    [SkippableFact]
     public void KeyRepeatAfterCaptureEndsIsNotANewPress()
     {
         using var headless = new HeadlessInput();
@@ -84,7 +84,7 @@ public class TestKeyboardCapture
         Assert.False(headless.Input.IsKeyPressed(Keys.W));
     }
 
-    [Fact]
+    [SkippableFact]
     public void KeyHeldWhenCaptureEndsNeedsANewPress()
     {
         using var headless = new HeadlessInput();
@@ -107,7 +107,7 @@ public class TestKeyboardCapture
         Assert.True(headless.Input.IsKeyDown(Keys.W));
     }
 
-    [Fact]
+    [SkippableFact]
     public void KeyPressedDuringACaptureIsNotSeenReleasedWhenTheCaptureEndsInTheFrameOfItsRelease()
     {
         using var headless = new HeadlessInput();
@@ -124,7 +124,7 @@ public class TestKeyboardCapture
         Assert.DoesNotContain(Keys.W, headless.Keyboard.ReleasedKeys);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ReleaseByAScriptKeepsBothEdgesOfATapFromThatFrame()
     {
         using var headless = new HeadlessInput();
@@ -141,7 +141,7 @@ public class TestKeyboardCapture
         Assert.True(headless.Input.IsKeyReleased(Keys.W));
     }
 
-    [Fact]
+    [SkippableFact]
     public void ReleaseByAScriptHidesBothEdgesOfAKeyThatWentUpThenDownInThatFrame()
     {
         using var headless = new HeadlessInput();
@@ -161,7 +161,7 @@ public class TestKeyboardCapture
         Assert.DoesNotContain(Keys.W, headless.Keyboard.ReleasedKeys);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ReleaseInTheCapturePhaseKeepsATapFromThatFrame()
     {
         using var headless = new HeadlessInput();

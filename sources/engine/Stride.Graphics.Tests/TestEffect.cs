@@ -53,7 +53,7 @@ namespace Stride.Graphics
         }
 
 
-        [Fact]
+        [SkippableFact]
         public void TestSimpleEffect()
         {
             EffectBytecode effectBytecode;
@@ -89,7 +89,7 @@ namespace Stride.Graphics
             effect.Apply();
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestToGlslEffect()
         {
             isTestGlsl = true;
@@ -134,7 +134,7 @@ namespace Stride.Graphics
             effect.Apply();
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestToGlslESEffect()
         {
             isTestGlslES = true;

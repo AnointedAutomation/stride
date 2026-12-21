@@ -319,7 +319,7 @@ namespace Stride.Input.Tests
                 Exit();
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunAdvancedInputTest()
         {
             RunGameTest(new AdvancedInputTest());

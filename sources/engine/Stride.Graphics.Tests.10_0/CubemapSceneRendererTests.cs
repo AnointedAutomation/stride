@@ -102,7 +102,7 @@ public class CubemapSceneRendererTests : EmissiveBoxCaptureTestBase
             second > 0.0f ? 0.8f : 0.3f);
     }
 
-    [Fact]
+    [SkippableFact]
     public void FacesHoldTheirOwnDirection()
     {
         var game = new CubemapSceneRendererTests();

@@ -44,7 +44,7 @@ namespace Stride.Audio.Tests
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunPauseGame()
         {
             RunGameTest(new PauseResumeTest());

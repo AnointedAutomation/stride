@@ -11,19 +11,19 @@ namespace Stride.Engine.Tests
     {
         private static readonly GraphicsProfile[] Preferred = [Level_11_1, Level_11_0, Level_10_1, Level_10_0, Level_9_3, Level_9_2, Level_9_1];
 
-        [Fact]
+        [SkippableFact]
         public void ProjectProfileIsTheLowestLevelTried()
         {
             Assert.Equal([Level_11_1, Level_11_0, Level_10_1, Level_10_0], Game.PreferredProfilesFrom(Preferred, Level_10_0));
         }
 
-        [Fact]
+        [SkippableFact]
         public void LowestProjectProfileKeepsEveryLevel()
         {
             Assert.Equal(Preferred, Game.PreferredProfilesFrom(Preferred, Level_9_1));
         }
 
-        [Fact]
+        [SkippableFact]
         public void ProjectProfileAboveEveryPreferredLevelIsTriedAlone()
         {
             Assert.Equal([Level_11_2], Game.PreferredProfilesFrom(Preferred, Level_11_2));

@@ -22,7 +22,7 @@ namespace Stride.Audio.Tests.Engine
         /// <summary>
         /// Test that the audio system retrieved from the game is correct and in a good state.
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void TestAudioEngine()
         {
             TestUtilities.CreateAndRunGame(TestInitializeAudioEngine, TestUtilities.ExitGame);

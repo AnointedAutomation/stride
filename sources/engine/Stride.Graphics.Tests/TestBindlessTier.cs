@@ -53,7 +53,7 @@ namespace Stride.Graphics.Tests
             MaxDescriptorSetUpdateAfterBindSampledImages: 2_097_152,
             MaxPerStageUpdateAfterBindResources: 1_500_000);
 
-        [Fact]
+        [SkippableFact]
         public void VulkanAllFeaturesIsNonUniform()
         {
             var support = GraphicsDeviceFeatures.GetVulkanBindlessSupport(AllVulkanFeatures);
@@ -61,7 +61,7 @@ namespace Stride.Graphics.Tests
             Assert.Equal(new BindlessSupport(BindlessTier.NonUniform, 1_048_576, null), support);
         }
 
-        [Fact]
+        [SkippableFact]
         public void VulkanWithoutNonUniformIndexingIsUniform()
         {
             var support = GraphicsDeviceFeatures.GetVulkanBindlessSupport(AllVulkanFeatures with { ShaderSampledImageArrayNonUniformIndexing = false });
@@ -69,7 +69,7 @@ namespace Stride.Graphics.Tests
             Assert.Equal(new BindlessSupport(BindlessTier.Uniform, 1_048_576, "missing shaderSampledImageArrayNonUniformIndexing"), support);
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData("shaderSampledImageArrayDynamicIndexing")]
         [InlineData("runtimeDescriptorArray")]
         [InlineData("descriptorBindingPartiallyBound")]
@@ -95,14 +95,14 @@ namespace Stride.Graphics.Tests
             Assert.Equal(new BindlessSupport(BindlessTier.None, 0, $"missing {feature}, shaderSampledImageArrayNonUniformIndexing"), withoutNonUniform);
         }
 
-        [Fact]
+        [SkippableFact]
         public void VulkanCountIsTheLowestLimit()
         {
             Assert.Equal(1_000, GraphicsDeviceFeatures.GetVulkanBindlessSupport(AllVulkanFeatures with { MaxDescriptorSetUpdateAfterBindSampledImages = 1_000 }).MaxSampledTextureCount);
             Assert.Equal(2_000, GraphicsDeviceFeatures.GetVulkanBindlessSupport(AllVulkanFeatures with { MaxPerStageUpdateAfterBindResources = 2_000 }).MaxSampledTextureCount);
         }
 
-        [Fact]
+        [SkippableFact]
         public void VulkanUnlimitedCountIsClamped()
         {
             var support = GraphicsDeviceFeatures.GetVulkanBindlessSupport(AllVulkanFeatures with
@@ -115,7 +115,7 @@ namespace Stride.Graphics.Tests
             Assert.Equal(int.MaxValue, support.MaxSampledTextureCount);
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(1, BindlessTier.None, 0)]
         [InlineData(2, BindlessTier.NonUniform, 1_000_000)]
         [InlineData(3, BindlessTier.NonUniform, 1_000_000)]

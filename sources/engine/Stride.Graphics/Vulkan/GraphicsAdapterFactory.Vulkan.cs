@@ -20,73 +20,123 @@ namespace Stride.Graphics
         private static GraphicsAdapterFactoryInstance defaultInstance;
         private static GraphicsAdapterFactoryInstance debugInstance;
 
+        private static void DisposeDefaultInstance()
+        {
+            if (defaultInstance != null)
+            {
+                defaultInstance.Dispose();
+                defaultInstance = null;
+            }
+        }
+
+        /// <summary>
+        /// Thrown when no physical device with Vulkan support is found.
+        /// </summary>
+        private sealed class NoVulkanGpuException : Exception
+        {
+            public NoVulkanGpuException() : base("Vulkan: Failed to find GPUs with Vulkan support") { }
+        }
+
         /// <summary>
         /// Initializes all adapters with the specified factory.
         /// </summary>
-        internal static unsafe void InitializeInternal()
+        internal static unsafe void InitializeInternal(Action? enumerateOverride = null)
         {
-            // On macOS, load the same library as SDL. On iOS, MoltenVK is statically linked into the
-            // app binary: dlopen the executable itself, which exports vkGetInstanceProcAddr
-            // (see Stride.Core.NativeLibraries.targets).
-            string vkLibraryName = Platform.Type switch
+            try
             {
-                PlatformType.macOS => BundledMoltenVK.LibraryPath,
-                PlatformType.iOS => Environment.ProcessPath,
-                _ => null,
-            };
-            var result = vkInitialize(vkLibraryName);
-            result.CheckResult();
+                if (enumerateOverride is not null)
+                {
+                    enumerateOverride();
+                    return;
+                }
 
-            // Create the default instance to enumerate physical devices
-            defaultInstance = new GraphicsAdapterFactoryInstance(false);
-            uint physicalDevicesCount = 0;
-            defaultInstance.NativeInstanceApi.vkEnumeratePhysicalDevices(defaultInstance.NativeInstance, &physicalDevicesCount, null).CheckResult();
+                // On macOS, load the same library as SDL. On iOS, MoltenVK is statically linked into the
+                // app binary: dlopen the executable itself, which exports vkGetInstanceProcAddr
+                // (see Stride.Core.NativeLibraries.targets).
+                string vkLibraryName = Platform.Type switch
+                {
+                    PlatformType.macOS => BundledMoltenVK.LibraryPath,
+                    PlatformType.iOS => Environment.ProcessPath,
+                    _ => null,
+                };
 
-            if (physicalDevicesCount == 0)
-                throw new Exception("Vulkan: Failed to find GPUs with Vulkan support");
+                var result = vkInitialize(vkLibraryName);
+                result.CheckResult();
 
-            Span<VkPhysicalDevice> nativePhysicalDevices = stackalloc VkPhysicalDevice[(int)physicalDevicesCount];
-            defaultInstance.NativeInstanceApi.vkEnumeratePhysicalDevices(defaultInstance.NativeInstance, nativePhysicalDevices).CheckResult();
-            
-            var physicalDevices = new List<(VkPhysicalDevice Device, VkPhysicalDeviceProperties Properties, VkPhysicalDeviceDriverProperties DriverProperties, long AdapterUid, int EnumerationIndex, bool HasValidLuid)>();
-            for (int index = 0; index < nativePhysicalDevices.Length; index++)
-            {
-                VkPhysicalDeviceProperties properties;
-                defaultInstance.NativeInstanceApi.vkGetPhysicalDeviceProperties(nativePhysicalDevices[index], out properties);
+                // Create the default instance to enumerate physical devices
+                defaultInstance = new GraphicsAdapterFactoryInstance(false);
+                uint physicalDevicesCount = 0;
+                defaultInstance.NativeInstanceApi.vkEnumeratePhysicalDevices(defaultInstance.NativeInstance, &physicalDevicesCount, null).CheckResult();
 
-                // The device LUID / UUID (core in 1.1) gives the adapter uid
-                VkPhysicalDeviceIDProperties idProps = new() { sType = VkStructureType.PhysicalDeviceIdProperties };
-                // VK_KHR_driver_properties (core in 1.2) exposes driver identity strings the packed driverVersion can't carry.
-                VkPhysicalDeviceDriverProperties driverProps = new() { sType = VkStructureType.PhysicalDeviceDriverProperties, pNext = &idProps };
-                VkPhysicalDeviceProperties2 properties2 = new() { sType = VkStructureType.PhysicalDeviceProperties2, pNext = &driverProps };
-                if (properties.apiVersion >= VkVersion.Version_1_2)
-                    defaultInstance.NativeInstanceApi.vkGetPhysicalDeviceProperties2(nativePhysicalDevices[index], &properties2);
+                if (physicalDevicesCount == 0)
+                    throw new NoVulkanGpuException();
 
-                // The adapter keeps the driver properties: no pointer to this loop's locals
-                driverProps.pNext = null;
+                Span<VkPhysicalDevice> nativePhysicalDevices = stackalloc VkPhysicalDevice[(int)physicalDevicesCount];
+                defaultInstance.NativeInstanceApi.vkEnumeratePhysicalDevices(defaultInstance.NativeInstance, nativePhysicalDevices).CheckResult();
+                
+                var physicalDevices = new List<(VkPhysicalDevice Device, VkPhysicalDeviceProperties Properties, VkPhysicalDeviceDriverProperties DriverProperties, long AdapterUid, int EnumerationIndex, bool HasValidLuid)>();
+                for (int index = 0; index < nativePhysicalDevices.Length; index++)
+                {
+                    VkPhysicalDeviceProperties properties;
+                    defaultInstance.NativeInstanceApi.vkGetPhysicalDeviceProperties(nativePhysicalDevices[index], out properties);
 
-                physicalDevices.Add((nativePhysicalDevices[index], properties, driverProps, GetAdapterUid(idProps), index, idProps.deviceLUIDValid));
+                    // The device LUID / UUID (core in 1.1) gives the adapter uid
+                    VkPhysicalDeviceIDProperties idProps = new() { sType = VkStructureType.PhysicalDeviceIdProperties };
+                    // VK_KHR_driver_properties (core in 1.2) exposes driver identity strings the packed driverVersion can't carry.
+                    VkPhysicalDeviceDriverProperties driverProps = new() { sType = VkStructureType.PhysicalDeviceDriverProperties, pNext = &idProps };
+                    VkPhysicalDeviceProperties2 properties2 = new() { sType = VkStructureType.PhysicalDeviceProperties2, pNext = &driverProps };
+                    if (properties.apiVersion >= VkVersion.Version_1_2)
+                        defaultInstance.NativeInstanceApi.vkGetPhysicalDeviceProperties2(nativePhysicalDevices[index], &properties2);
+
+                    // The adapter keeps the driver properties: no pointer to this loop's locals
+                    driverProps.pNext = null;
+
+                    physicalDevices.Add((nativePhysicalDevices[index], properties, driverProps, GetAdapterUid(idProps), index, idProps.deviceLUIDValid));
+                }
+
+                // The fastest kind first, as DXGI's high-performance order does on Direct3D: a hybrid laptop enumerates its integrated GPU first.
+                physicalDevices.Sort((a, b) => PerformanceRank(a.Properties.deviceType).CompareTo(PerformanceRank(b.Properties.deviceType)));
+
+                var adapterList = new List<GraphicsAdapter>();
+                var displays = DisplayEnumeration.Capture();
+                for (int index = 0; index < physicalDevices.Count; index++)
+                {
+                    var (device, properties, driverProps, adapterUid, enumerationIndex, hasValidLuid) = physicalDevices[index];
+                    var attachedDisplays = DisplayEnumeration.ForAdapter(displays, hasValidLuid ? adapterUid : null);
+                    defaultInstance.NativeInstanceApi.vkGetPhysicalDeviceMemoryProperties(device, out var memoryProperties);
+                    var adapter = new GraphicsAdapter(device, properties, driverProps, in memoryProperties, adapterUid, index, enumerationIndex, attachedDisplays);
+                    staticCollector.Add(adapter);
+                    adapterList.Add(adapter);
+                }
+
+                defaultAdapter = adapterList.Count > 0 ? adapterList[0] : null;
+                adapters = adapterList.ToArray();
+
+                staticCollector.Add(new AnonymousDisposable(Cleanup));
             }
-
-            // The fastest kind first, as DXGI's high-performance order does on Direct3D: a hybrid laptop enumerates its integrated GPU first.
-            physicalDevices.Sort((a, b) => PerformanceRank(a.Properties.deviceType).CompareTo(PerformanceRank(b.Properties.deviceType)));
-
-            var adapterList = new List<GraphicsAdapter>();
-            var displays = DisplayEnumeration.Capture();
-            for (int index = 0; index < physicalDevices.Count; index++)
+            catch (VkException ex) when (ex.Result == VkResult.ErrorIncompatibleDriver || ex.Result == VkResult.ErrorInitializationFailed)
             {
-                var (device, properties, driverProps, adapterUid, enumerationIndex, hasValidLuid) = physicalDevices[index];
-                var attachedDisplays = DisplayEnumeration.ForAdapter(displays, hasValidLuid ? adapterUid : null);
-                defaultInstance.NativeInstanceApi.vkGetPhysicalDeviceMemoryProperties(device, out var memoryProperties);
-                var adapter = new GraphicsAdapter(device, properties, driverProps, in memoryProperties, adapterUid, index, enumerationIndex, attachedDisplays);
-                staticCollector.Add(adapter);
-                adapterList.Add(adapter);
+                // Loader or ICD not found: no Vulkan adapters on this machine.
+                DisposeDefaultInstance();
+                GlobalLogger.GetLogger(nameof(GraphicsAdapterFactory)).Warning("Vulkan adapter enumeration unavailable", ex);
+                adapters = Array.Empty<GraphicsAdapter>();
+                defaultAdapter = null;
             }
-
-            defaultAdapter = adapterList.Count > 0 ? adapterList[0] : null;
-            adapters = adapterList.ToArray();
-
-            staticCollector.Add(new AnonymousDisposable(Cleanup));
+            catch (NoVulkanGpuException ex)
+            {
+                // No physical device with Vulkan support.
+                DisposeDefaultInstance();
+                GlobalLogger.GetLogger(nameof(GraphicsAdapterFactory)).Warning("Vulkan adapter enumeration unavailable", ex);
+                adapters = Array.Empty<GraphicsAdapter>();
+                defaultAdapter = null;
+            }
+            catch (Exception ex)
+            {
+                // Dispose defaultInstance if it was created to prevent resource leaks
+                DisposeDefaultInstance();
+                GlobalLogger.GetLogger(nameof(GraphicsAdapterFactory)).Error("Vulkan adapter enumeration failed", ex);
+                throw;
+            }
         }
 
         /// <summary>
@@ -138,6 +188,8 @@ namespace Stride.Graphics
 
                 if (enableValidation)
                 {
+                    if (defaultInstance == null)
+                        throw new InvalidOperationException("Vulkan is not available: adapter enumeration failed, so no debug instance can be created.");
                     return debugInstance ?? (debugInstance = new GraphicsAdapterFactoryInstance(true));
                 }
                 else

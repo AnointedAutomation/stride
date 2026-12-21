@@ -5,6 +5,7 @@ using Xunit;
 
 using Stride.Core;
 using Stride.Core.Mathematics;
+using Stride.Graphics;
 using Stride.Graphics.Regression;
 using Stride.Games;
 
@@ -23,6 +24,7 @@ namespace Stride.Engine.Tests
             Skip.If(Platform.Type == PlatformType.macOS && contextType == AppContextType.DesktopSDL, reason: "SDL2 + AppKit requires main-thread NSMenu setup; xunit test threads can't do this");
             Skip.If(Platform.Type == PlatformType.Android, reason: "Desktop window contexts not available on Android");
             Skip.If(Platform.Type == PlatformType.iOS, reason: "Desktop window contexts not available on iOS");
+            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available to render to a window.");
 
             PerformTest(game =>
             {

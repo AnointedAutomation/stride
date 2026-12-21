@@ -57,9 +57,10 @@ public class ForwardRendererDepthFormatTest : EngineTestBase
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public void PipelinesUseTheBoundDepthFormat()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         RunGameTest(this);
 
         Assert.Equal(PixelFormat.D32_Float_S8X24_UInt, presenterDepthFormat);

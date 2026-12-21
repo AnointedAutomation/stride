@@ -12,7 +12,7 @@ public class TestDisposeAfterBarrier : GraphicTestGameBase
     /// A resource can be disposed right after a transition was requested on it: the command list
     /// keeps recording, and the next command that flushes the barriers does not use the destroyed resource.
     /// </summary>
-    [Fact]
+    [SkippableFact]
     public void DisposeWithPendingTransitionKeepsRecording()
     {
         PerformTest(game =>

@@ -44,7 +44,7 @@ namespace Stride.Physics.Tests
             return false;
         }
 
-        [Fact]
+        [SkippableFact]
         public void HeightfieldShapeCanBeDisposedTwice()
         {
             var shape = new HeightfieldColliderShape(2, 2, HeightfieldTypes.Byte, 1, 0, 10, false);
@@ -57,7 +57,7 @@ namespace Stride.Physics.Tests
             Assert.False(shape.HasHeightData);
         }
 
-        [Fact]
+        [SkippableFact]
         public void HeightfieldShapeDescriptionCopiesHeightDataForEachType()
         {
             AssertHeightfieldShapeDataAndCanBeDisposed(
@@ -81,7 +81,7 @@ namespace Stride.Physics.Tests
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public void ByteHeightfieldShapeConstructorCopiesHeightData()
         {
             AssertHeightfieldShapeDataAndCanBeDisposed(
@@ -89,7 +89,7 @@ namespace Stride.Physics.Tests
                 shape => Assert.Equal(new byte[] { 1, 2, 3, 4 }, shape.ByteSpan.ToArray()));
         }
 
-        [Fact]
+        [SkippableFact]
         public void ShortHeightfieldShapeConstructorCopiesHeightData()
         {
             AssertHeightfieldShapeDataAndCanBeDisposed(
@@ -97,7 +97,7 @@ namespace Stride.Physics.Tests
                 shape => Assert.Equal(new short[] { 1, 2, 3, 4 }, shape.ShortSpan.ToArray()));
         }
 
-        [Fact]
+        [SkippableFact]
         public void FloatHeightfieldShapeConstructorCopiesHeightData()
         {
             AssertHeightfieldShapeDataAndCanBeDisposed(
@@ -122,7 +122,7 @@ namespace Stride.Physics.Tests
             Assert.False(shape.HasHeightData);
         }
 
-        [Fact]
+        [SkippableFact]
         public void ColliderShapesTest1()
         {
             var game = new ColliderShapesTest();
@@ -331,7 +331,7 @@ namespace Stride.Physics.Tests
         /// Verify PhysicsComponent creation through the use of GetOrCreate<T>
         /// If component is added this way, must ensure ColliderShape is properly setup if added later
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void VerifyColliderShapeSetup()
         {
             var game = new ColliderShapesTest();

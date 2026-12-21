@@ -61,19 +61,19 @@ namespace Stride.Graphics.Tests
             GraphicsContext.DrawTexture(texture, GraphicsDevice.SamplerStates.PointClamp);
         }
 
-        [Fact]
+        [SkippableFact]
         public void ColorNone() => RunGameTest(new TextureCompressionTests("TextureCompressionTests/ColorNone") { TestName = nameof(ColorNone) });
 
-        [Fact]
+        [SkippableFact]
         public void ColorExplicit() => RunGameTest(new TextureCompressionTests("TextureCompressionTests/ColorExplicit") { TestName = nameof(ColorExplicit) });
 
-        [Fact]
+        [SkippableFact]
         public void ColorInterpolated() => RunGameTest(new TextureCompressionTests("TextureCompressionTests/ColorInterpolated") { TestName = nameof(ColorInterpolated) });
 
-        [Fact]
+        [SkippableFact]
         public void Grayscale() => RunGameTest(new TextureCompressionTests("TextureCompressionTests/Grayscale") { TestName = nameof(Grayscale) });
 
-        [Fact]
+        [SkippableFact]
         public void NormalMap() => RunGameTest(new TextureCompressionTests("TextureCompressionTests/NormalMap") { TestName = nameof(NormalMap) });
     }
 }

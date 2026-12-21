@@ -35,7 +35,7 @@ namespace Stride.Audio.Tests.Engine
             entity.Transform.UpdateWorldMatrix();
         }
 
-        [Fact]
+        [SkippableFact]
         public void ListenerVelocityIsUnitsPerSecond()
         {
             TestUtilities.CreateAndRunGame(ListenerVelocityIsUnitsPerSecondImpl, TestUtilities.ExitGame);
@@ -86,7 +86,7 @@ namespace Stride.Audio.Tests.Engine
             Assert.Equal(new Vector3(4, 0, 0), component.Listener.Velocity);
         }
 
-        [Fact]
+        [SkippableFact]
         public void EmitterVelocityIsUnitsPerSecond()
         {
             TestUtilities.CreateAndRunGame(EmitterVelocityIsUnitsPerSecondImpl, TestUtilities.ExitGame);

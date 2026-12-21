@@ -16,7 +16,7 @@ public class TestSparseVertexSlots : GraphicTestGameBase
     private const int TargetSize = 4;
     private const int ColorSlot = 5;
 
-    [Fact]
+    [SkippableFact]
     public void DrawWithAGapBetweenVertexSlots()
     {
         PerformTest(game =>

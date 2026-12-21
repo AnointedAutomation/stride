@@ -145,7 +145,7 @@ namespace Stride.Navigation.Tests
                 RecursiveToggle(c, enabled);
         }
 
-        [Fact]
+        [SkippableFact]
         public static void DynamicBarrierTest1()
         {
             RunGameTest(new DynamicBarrierTest());

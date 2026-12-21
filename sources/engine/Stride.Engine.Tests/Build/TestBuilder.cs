@@ -63,7 +63,7 @@ namespace Stride.Core.Tests.Build
     //        }
     //    }
 
-    //    [Fact]
+    //    [SkippableFact]
     //    public void TestExecuteDummySequencialCommands()
     //    {
     //        VirtualFileSystem.MountFileSystem("/source", ".");
@@ -81,7 +81,7 @@ namespace Stride.Core.Tests.Build
     //        builder.Run();
     //    }
 
-    //    [Fact]
+    //    [SkippableFact]
     //    public void TestExecuteDummyParallelizedCommands()
     //    {
     //        VirtualFileSystem.MountFileSystem("/source", ".");
@@ -97,7 +97,7 @@ namespace Stride.Core.Tests.Build
 
     //        builder.Run();
     //    }
-    //    [Fact]
+    //    [SkippableFact]
     //    public void TestExecuteDummyParallelizedCommandsWithSomeVeryLong()
     //    {
     //        VirtualFileSystem.MountFileSystem("/source", ".");

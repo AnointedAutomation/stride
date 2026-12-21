@@ -14,9 +14,10 @@ namespace Stride.Graphics.Tests;
 /// </summary>
 public class TestUnorderedAccessTransitionUnbind : BackendTestGameBase
 {
-    [Fact]
+    [SkippableFact]
     public void ViewSubResourceRanges()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             var device = game.GraphicsDevice;
@@ -37,6 +38,7 @@ public class TestUnorderedAccessTransitionUnbind : BackendTestGameBase
     [SkippableFact]
     public void TransitionUnbindsOnlyTheViewsOfTheWrittenSubResource()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             Skip.IfNot(GraphicsDevice.Platform == GraphicsPlatform.Direct3D11, "Shader resource unbinding on transitions is Direct3D 11 only.");
@@ -84,6 +86,7 @@ public class TestUnorderedAccessTransitionUnbind : BackendTestGameBase
     [InlineData(ShaderStage.Pixel)]
     public void TransitionToShaderResourceUnbindsOnlyTheUavsOfTheReadSubResource(ShaderStage stage)
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             Skip.IfNot(GraphicsDevice.Platform == GraphicsPlatform.Direct3D11, "Unordered access view unbinding on transitions is Direct3D 11 only.");

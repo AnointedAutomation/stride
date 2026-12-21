@@ -16,7 +16,7 @@ namespace Stride.Input.Tests;
 /// </summary>
 public class TestTouchControllerCapture
 {
-    [Fact]
+    [SkippableFact]
     public void UncapturedControllerReportsTheBackendInput()
     {
         var (headless, controller) = Create();
@@ -33,7 +33,7 @@ public class TestTouchControllerCapture
         Assert.Equal(0.8f, controller.Trigger);
     }
 
-    [Fact]
+    [SkippableFact]
     public void CapturedControllerReportsNoInputButKeepsItsPose()
     {
         var (headless, controller) = Create();
@@ -56,7 +56,7 @@ public class TestTouchControllerCapture
         Assert.Equal(new Vector3(1, 2, 3), controller.Position);
     }
 
-    [Fact]
+    [SkippableFact]
     public void CaptureBeginReportsHeldButtonsAsReleasedForOneFrame()
     {
         var (headless, controller) = Create();
@@ -75,7 +75,7 @@ public class TestTouchControllerCapture
         Assert.False(controller.IsPressReleased(TouchControllerButton.Grip));
     }
 
-    [Fact]
+    [SkippableFact]
     public void ButtonHeldThroughCaptureEndIsHiddenUntilPressedAgain()
     {
         var (headless, controller) = Create();
@@ -105,7 +105,7 @@ public class TestTouchControllerCapture
         Assert.True(controller.IsPressed(TouchControllerButton.A));
     }
 
-    [Fact]
+    [SkippableFact]
     public void TriggerHeldThroughCaptureEndIsHiddenUntilReleased()
     {
         var (headless, controller) = Create();
@@ -130,7 +130,7 @@ public class TestTouchControllerCapture
         Assert.Equal(0.6f, controller.Trigger);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ThumbstickHeldThroughCaptureEndIsHiddenUntilCentered()
     {
         var (headless, controller) = Create();
@@ -159,7 +159,7 @@ public class TestTouchControllerCapture
         Assert.Equal(new Vector2(0.5f, 0.3f), controller.ThumbstickAxis);
     }
 
-    [Fact]
+    [SkippableFact]
     public void AxisNeutralAtCaptureEndIsNotHidden()
     {
         var (headless, controller) = Create();
@@ -176,7 +176,7 @@ public class TestTouchControllerCapture
         Assert.Equal(0.7f, controller.Grip);
     }
 
-    [Fact]
+    [SkippableFact]
     public void TurningMaskingOffShowsCapturedInput()
     {
         var (headless, controller) = Create();
@@ -192,7 +192,7 @@ public class TestTouchControllerCapture
         Assert.Equal(0.8f, controller.Trigger);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ControllerNotUpdatedByAnInputManagerReportsTheBackendInput()
     {
         var controller = new FakeTouchController();
@@ -202,7 +202,7 @@ public class TestTouchControllerCapture
         Assert.True(controller.IsPressedDown(TouchControllerButton.A));
     }
 
-    [Fact]
+    [SkippableFact]
     public void VRSourceComesBackAfterResetSources()
     {
         using var headless = new HeadlessInput();

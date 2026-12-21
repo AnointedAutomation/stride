@@ -12,7 +12,7 @@ public class TestMultisampledRenderTarget : GraphicTestGameBase
     /// <summary>
     /// Resolving a cleared 4x multisampled render target copies its color into a single-sampled texture.
     /// </summary>
-    [Fact]
+    [SkippableFact]
     public void CopyMultisampleResolvesIntoDestination()
     {
         PerformTest(game =>

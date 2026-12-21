@@ -115,7 +115,7 @@ namespace Stride.Input.Tests
             return color;
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunTestInputEvents()
         {
             RunGameTest(new TestInputEvents());

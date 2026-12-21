@@ -10,7 +10,7 @@ namespace Stride.Physics.Tests
         {
         }
 
-        [Fact]
+        [SkippableFact]
         public void WhenEntityIsRemoved_CollisionEndedIsRaised()
         {
             var game = new SendCollisionEndedWhenEntityIsRemovedTest();
@@ -57,7 +57,7 @@ namespace Stride.Physics.Tests
             RunGameTest(game);
         }
 
-        [Fact]
+        [SkippableFact]
         public void WhenBothEntitiesAreRemoved_NoExceptionIsThrown()
         {
             var game = new SendCollisionEndedWhenEntityIsRemovedTest();

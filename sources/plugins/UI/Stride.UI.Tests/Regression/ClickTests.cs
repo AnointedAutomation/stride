@@ -176,7 +176,7 @@ namespace Stride.UI.Tests.Regression
             Input.Update(new GameTime());
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunClickTests()
         {
             RunGameTest(new ClickTests());

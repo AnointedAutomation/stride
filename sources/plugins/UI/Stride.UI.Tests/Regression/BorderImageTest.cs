@@ -65,7 +65,7 @@ namespace Stride.UI.Tests.Regression
             stackPanel?.ScrolllToElement(2);
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunBorderImageTest()
         {
             RunGameTest(new BorderImageTest());

@@ -63,7 +63,7 @@ namespace Stride.UI.Tests.Regression
             UIComponent.Page = new Engine.UIPage { RootElement = grid };
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunUniformGridTest()
         {
             RunGameTest(new UniformGridTest());

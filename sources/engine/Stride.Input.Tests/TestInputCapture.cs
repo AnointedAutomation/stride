@@ -10,7 +10,7 @@ namespace Stride.Input.Tests;
 /// </summary>
 public class TestInputCapture
 {
-    [Fact]
+    [SkippableFact]
     public void CaptureSucceedsOnAFreeDevice()
     {
         using var headless = new HeadlessInput();
@@ -20,7 +20,7 @@ public class TestInputCapture
         Assert.Same(owner, headless.Keyboard.CaptureState.Owner);
     }
 
-    [Fact]
+    [SkippableFact]
     public void EqualPriorityDoesNotTakeTheDevice()
     {
         using var headless = new HeadlessInput();
@@ -33,7 +33,7 @@ public class TestInputCapture
         Assert.Same(holder, headless.Keyboard.CaptureState.Owner);
     }
 
-    [Fact]
+    [SkippableFact]
     public void HigherPriorityTakesTheDeviceAndNotifies()
     {
         using var headless = new HeadlessInput();
@@ -51,7 +51,7 @@ public class TestInputCapture
         Assert.Null(seen.PointerId);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ReleaseByANonOwnerDoesNothing()
     {
         using var headless = new HeadlessInput();
@@ -63,7 +63,7 @@ public class TestInputCapture
         Assert.Same(holder, headless.Keyboard.CaptureState.Owner);
     }
 
-    [Fact]
+    [SkippableFact]
     public void PointerCaptureFollowsTheSamePriorityRules()
     {
         using var headless = new HeadlessInput();
@@ -75,7 +75,7 @@ public class TestInputCapture
         Assert.False(headless.Mouse.CaptureState.IsCaptured);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ReleaseAllReleasesDevicesAndPointersOfTheOwner()
     {
         using var headless = new HeadlessInput();
@@ -89,7 +89,7 @@ public class TestInputCapture
         Assert.Null(headless.Mouse.CaptureState.GetPointerOwner(2));
     }
 
-    [Fact]
+    [SkippableFact]
     public void MaskingToggleAppliesToCapturedAndLaterDevices()
     {
         using var headless = new HeadlessInput();
@@ -106,7 +106,7 @@ public class TestInputCapture
         Assert.False(laterKeyboard.CaptureState.IsMasked);
     }
 
-    [Fact]
+    [SkippableFact]
     public void RemovingACapturedDeviceDropsItsCapture()
     {
         using var headless = new HeadlessInput();

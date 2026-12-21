@@ -15,9 +15,10 @@ namespace Stride.Graphics.Tests;
 /// </summary>
 public class TestVulkanDynamicBufferDiscard : BackendTestGameBase
 {
-    [Fact]
+    [SkippableFact]
     public void RepeatedDiscardsReuseNativeAllocations()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         const int DiscardsPerFrame = 3;
         const int FrameCount = 50;
 
@@ -46,9 +47,10 @@ public class TestVulkanDynamicBufferDiscard : BackendTestGameBase
         RunGameTest(game);
     }
 
-    [Fact]
+    [SkippableFact]
     public void IdleBufferReleasesItsRetiredAllocations()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         const int BurstSize = 20;
         const int IdleFrameCount = 20;
         const int BufferSize = 16 * 1024;

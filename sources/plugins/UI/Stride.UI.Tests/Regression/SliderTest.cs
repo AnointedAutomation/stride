@@ -214,7 +214,7 @@ namespace Stride.UI.Tests.Regression
             slider.LocalMatrix = Matrix.Translation(20, 30, 0) * Matrix.RotationYawPitchRoll(-0.1f, -0.2f, 0.3f);
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunSliderTest()
         {
             RunGameTest(new SliderTest());

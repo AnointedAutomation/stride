@@ -12,7 +12,7 @@ namespace Stride.Input.Tests;
 /// </summary>
 public class TestButtonCaptureTracker
 {
-    [Fact]
+    [SkippableFact]
     public void UncapturedViewsMatchRawSets()
     {
         var (tracker, down, pressed, _, _) = Create();
@@ -24,7 +24,7 @@ public class TestButtonCaptureTracker
         Assert.Single(tracker.Down);
     }
 
-    [Fact]
+    [SkippableFact]
     public void CaptureBeginReportsHeldKeysAsReleasedForOneFrame()
     {
         var (tracker, down, _, _, capture) = Create();
@@ -41,7 +41,7 @@ public class TestButtonCaptureTracker
         Assert.Empty(tracker.Down);
     }
 
-    [Fact]
+    [SkippableFact]
     public void CaptureBeginDoesNotReleaseKeysPressedThisFrame()
     {
         var (tracker, down, pressed, _, capture) = Create();
@@ -54,7 +54,7 @@ public class TestButtonCaptureTracker
         Assert.DoesNotContain(Keys.W, tracker.Released);
     }
 
-    [Fact]
+    [SkippableFact]
     public void CaptureBeginReportsKeysReleasedThisFrame()
     {
         var (tracker, _, _, released, capture) = Create();
@@ -65,7 +65,7 @@ public class TestButtonCaptureTracker
         Assert.Contains(Keys.W, tracker.Released);
     }
 
-    [Fact]
+    [SkippableFact]
     public void RepeatOfASuppressedKeyIsNotPressed()
     {
         var down = new HashSet<Keys>();
@@ -84,7 +84,7 @@ public class TestButtonCaptureTracker
         Assert.Empty(tracker.Pressed);
     }
 
-    [Fact]
+    [SkippableFact]
     public void CaptureEndInTheCapturePhaseKeepsAPressFromThatFrame()
     {
         var (tracker, down, pressed, _, capture) = Create();
@@ -99,7 +99,7 @@ public class TestButtonCaptureTracker
         Assert.Contains(Keys.W, tracker.Pressed);
     }
 
-    [Fact]
+    [SkippableFact]
     public void KeyHeldThroughCaptureEndIsHiddenUntilPressedAgain()
     {
         var (tracker, down, pressed, released, capture) = Create();

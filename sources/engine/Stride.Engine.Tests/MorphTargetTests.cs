@@ -453,7 +453,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(new[] { 1, 0 }, counts);
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData("Vertex", false)]
         [InlineData("ComputeSingle", false)]
         [InlineData("ComputeBatched", false)]
@@ -466,7 +466,7 @@ namespace Stride.Engine.Tests
             RunPath(game, path);
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData("Vertex")]
         [InlineData("ComputeSingle")]
         [InlineData("ComputeBatched")]
@@ -475,7 +475,7 @@ namespace Stride.Engine.Tests
             RunPath(new MorphTargetTests { TestName = path, testBatchGrowth = true }, path);
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData("Vertex", "Offset")]
         [InlineData("ComputeSingle", "Offset")]
         [InlineData("ComputeBatched", "Offset")]
@@ -510,6 +510,7 @@ namespace Stride.Engine.Tests
                     _ => throw new ArgumentOutOfRangeException(nameof(path)),
                 };
                 // Equivalent vertex layouts and batch growth reuse this path's existing golds.
+                Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
                 RunGameTest(game);
                 if (game.testLifecycle)
                     Assert.Equal(game.lifecycleCheckFrames.Count, game.lifecycleChecksRun);

@@ -10,7 +10,7 @@ namespace Stride.Graphics
         /// <summary>
         /// Initializes all adapters with the specified factory.
         /// </summary>
-        private static void InitializeInternal()
+        private static void InitializeInternal(Action? enumerateOverride = null)
         {
         }
     }

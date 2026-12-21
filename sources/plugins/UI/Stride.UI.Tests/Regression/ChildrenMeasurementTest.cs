@@ -96,7 +96,7 @@ namespace Stride.UI.Tests.Regression
             stackPanel.Orientation = Orientation.Horizontal;
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunChildrenMeasurementTest()
         {
             RunGameTest(new ChildrenMeasurementTest());

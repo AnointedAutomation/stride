@@ -73,6 +73,7 @@ public class TestSubresourceLayoutTracker : BackendTestGameBase
     [SkippableFact]
     public void WholeTransitionEmitsOneBarrierWhenSubresourcesShareALayout()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             Skip.IfNot(GraphicsDevice.Platform == GraphicsPlatform.Direct3D12, "Counts Direct3D 12 barriers.");

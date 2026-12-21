@@ -108,7 +108,7 @@ One blank line below
         /// <summary>
         /// Run the test
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void RunTestSpriteFontAlignment()
         {
             RunGameTest(new TestSpriteFontAlignment());

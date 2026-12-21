@@ -10,7 +10,7 @@ namespace Stride.Input.Tests;
 /// </summary>
 public class TestDeviceCaptureState
 {
-    [Fact]
+    [SkippableFact]
     public void MaskedOnlyWhileCapturedAndMaskingEnabled()
     {
         var state = new DeviceCaptureState();
@@ -23,7 +23,7 @@ public class TestDeviceCaptureState
         Assert.True(state.IsCaptured);
     }
 
-    [Fact]
+    [SkippableFact]
     public void PointerCaptureMasksOnlyThatPointer()
     {
         var state = new DeviceCaptureState();

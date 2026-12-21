@@ -10,7 +10,7 @@ namespace Stride.Engine.Tests
 {
     public class EntityUpdateEngineTest
     {
-        [Fact]
+        [SkippableFact]
         public unsafe void TestComponentAccess()
         {
             var entity = new Entity();

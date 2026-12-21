@@ -65,7 +65,7 @@ namespace Stride.UI.Tests.Regression
             Input.Update(new GameTime());
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunToggleButtonTest()
         {
             RunGameTest(new ToggleButtonTest());

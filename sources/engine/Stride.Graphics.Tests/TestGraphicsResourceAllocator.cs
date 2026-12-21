@@ -13,7 +13,7 @@ public class TestGraphicsResourceAllocator : GameTestBase
 {
     private static TextureDescription Description => TextureDescription.New2D(16, 16, PixelFormat.R8G8B8A8_UNorm, TextureFlags.ShaderResource);
 
-    [Fact]
+    [SkippableFact]
     public void ReusesTextureWhenCreatedDescriptionDiffersFromRequest()
     {
         PerformTest(game =>
@@ -35,7 +35,7 @@ public class TestGraphicsResourceAllocator : GameTestBase
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public void KeepsTextureUnavailableUntilFinalReferenceIsReleased()
     {
         PerformTest(game =>
@@ -59,7 +59,7 @@ public class TestGraphicsResourceAllocator : GameTestBase
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public void RecyclingDisposesUnusedTextureAndForgetsItsOwnership()
     {
         PerformTest(game =>
@@ -86,7 +86,7 @@ public class TestGraphicsResourceAllocator : GameTestBase
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public void RejectsForeignResourcesAndReferenceUnderflow()
     {
         PerformTest(game =>
@@ -104,7 +104,7 @@ public class TestGraphicsResourceAllocator : GameTestBase
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public void ReusesBuffersAfterFinalRelease()
     {
         PerformTest(game =>
@@ -143,7 +143,7 @@ public class TestGraphicsResourceAllocator : GameTestBase
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public void DestroyDisposesResourcesInAllCaches()
     {
         PerformTest(game =>

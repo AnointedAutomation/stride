@@ -159,7 +159,7 @@ namespace Stride.Engine.Tests
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunTestGame()
         {
             RunGameTest(new SpriteTestGame());

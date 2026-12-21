@@ -4,6 +4,7 @@
 using System;
 using Stride.Engine;
 using Stride.Games;
+using Stride.Graphics.Regression;
 
 namespace Stride.Audio.Tests.Engine
 {
@@ -31,12 +32,15 @@ namespace Stride.Audio.Tests.Engine
                 game.AfterDrawing += onAfterDraw;
 
                 // DesktopSDL doesn't work for xunit on macOS (AppKit main-thread requirement),
-                // Android (SDL can't init its window without an Activity), or iOS (SDL_VideoInit
-                // calls UIApplication.setIdleTimerDisabled which asserts on non-main thread).
-                var context = OperatingSystem.IsMacOS() || OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()
+                // Android (SDL can't init its window without an Activity), iOS (SDL_VideoInit
+                // calls UIApplication.setIdleTimerDisabled which asserts on non-main thread), or
+                // Linux hosts without a display server.
+                var hasNoDisplay = OperatingSystem.IsMacOS() || OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()
+                    || (OperatingSystem.IsLinux() && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")));
+                var context = hasNoDisplay
                     ? GameContextFactory.NewGameContext(AppContextType.Headless)
                     : null;
-                game.Run(context);
+                GameTestBase.RunOrSkip(() => game.Run(context));
             }
         }
 

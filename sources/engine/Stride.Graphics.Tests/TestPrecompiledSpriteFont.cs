@@ -15,7 +15,7 @@ namespace Stride.Graphics.Tests
         }
 
 
-        [Fact]
+        [SkippableFact]
         public void RunTestPrecompiledSpriteFont()
         {
             RunGameTest(new TestPrecompiledSpriteFont());

@@ -63,7 +63,7 @@ namespace Stride.UI.Tests.Regression
             FrameGameSystem.TakeScreenshot();
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunBillboardModeTests()
         {
             RunGameTest(new BillboardModeTests());

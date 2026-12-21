@@ -21,7 +21,7 @@ namespace Stride.Engine.Tests
         [StructLayout(LayoutKind.Explicit)] public struct ExplicitLayoutObjRef { [FieldOffset(0)] public object Ref; }
 
         
-        [Fact]
+        [SkippableFact]
         public unsafe void TestGCHandleAlloc()
         {
             static bool CanPin<T>()
@@ -45,7 +45,7 @@ namespace Stride.Engine.Tests
         private class C { public uint u = 0xdeadbeefu; }
         [StructLayout(LayoutKind.Sequential)]
         private struct S { public S() { } public uint u = 0xbeefdeadu; }
-        [Fact]
+        [SkippableFact]
         public unsafe void TestPointerToClassToPointer()
         {
             var c = new C();
@@ -62,7 +62,7 @@ namespace Stride.Engine.Tests
                 gch.Free();
             }
         }
-        [Fact]
+        [SkippableFact]
         public unsafe void TestPointerToStructToPointer()
         {
             var s = new S();
@@ -80,7 +80,7 @@ namespace Stride.Engine.Tests
                 gch.Free();
             }
         }
-        [Fact]
+        [SkippableFact]
         public void TestIntField()
         {
             var test = new TestClass();
@@ -98,7 +98,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(123, test.IntField);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestIntProperty()
         {
             var test = new TestClass();
@@ -116,7 +116,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(123, test.IntProperty);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestObjectField()
         {
             var test = new TestClass();
@@ -135,7 +135,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(test2, test.ObjectField);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestObjectProperty()
         {
             var test = new TestClass();
@@ -154,7 +154,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(test2, test.ObjectProperty);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestCastQualifiedName()
         {
             var test = new TestClass()
@@ -179,7 +179,7 @@ namespace Stride.Engine.Tests
         }
 
 
-        [Fact]
+        [SkippableFact]
         public void TestIntArray()
         {
             var test = new TestClass();
@@ -202,7 +202,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(456, test.IntArray[3]);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestIntList()
         {
             var test = new TestClass();
@@ -225,7 +225,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(456, test.IntList[3]);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestBlittableStruct()
         {
             var test = new TestClass();
@@ -249,7 +249,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(456, test.BlittableStructProperty.IntProperty);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestLastFieldOfStructProperty()
         {
             var test = new TestClass { BlittableStructProperty = new BlittableStruct { IntField = 1, IntProperty = 2 } };
@@ -267,7 +267,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(new BlittableStruct { IntField = 1, IntProperty = 2, LastIntField = 123 }, test.BlittableStructProperty);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestNonBlittableStruct()
         {
             var test = new TestClass();
@@ -292,7 +292,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(test2, test.NonBlittableStructProperty.TestClassProperty);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestTestClassArray()
         {
             var test = new TestClass();
@@ -317,7 +317,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(456, test.TestClassArray[1].IntField);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestTestClassList()
         {
             UpdateEngine.RegisterMemberResolver(new ListUpdateResolver<TestClass>());
@@ -344,7 +344,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(456, test.TestClassList[1].IntField);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestManyProperties()
         {
             var test = new TestClass();
@@ -405,7 +405,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(456, test.TestClassArray[1].IntField);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestNullSkip()
         {
             var test = new TestClass { IntList = null, IntArray = null };
@@ -451,7 +451,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(456, test.IntProperty);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestOutOfBoundsSkip()
         {
             var test = new TestClass
@@ -502,7 +502,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(0, test.TestClassList[0].IntField);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestInterfaceProperty()
         {
             var test = new TestClass();
@@ -520,7 +520,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(123, test.TestInterface.InterfaceMember);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestAbstractProperty()
         {
             var test = new TestClass();
@@ -544,7 +544,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(123, test.IntPropertyAbstract);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestGarbageCollectionDuringRun()
         {
             // Getters and setters run a compacting GC: the entered objects must not move while Run holds pointers into them

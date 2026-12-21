@@ -351,7 +351,7 @@ namespace Stride.UI.Tests.Regression
             Input.Update(new GameTime());
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunEditTextTest()
         {
             RunGameTest(new EditTextTest());

@@ -64,7 +64,7 @@ namespace Stride.Audio.Tests
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunBasicGame()
         {
             RunGameTest(new BasicTest());

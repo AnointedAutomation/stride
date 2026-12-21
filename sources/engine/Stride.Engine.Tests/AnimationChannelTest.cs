@@ -39,7 +39,7 @@ namespace Stride.Engine.Tests
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestDiscontinuity()
         {
             var animationChannel = new AnimationChannel();
@@ -64,7 +64,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(0.0f, evaluator.Evaluate(CompressedTimeSpan.FromSeconds(2.5)));
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestAnimationClip()
         {
             var clip = new AnimationClip

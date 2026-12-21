@@ -41,7 +41,7 @@ namespace Stride.Graphics.Tests
         /// <summary>
         /// Tests Image 1D.
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void TestImage1D()
         {
             const int Size = 256; // must be > 256 to work
@@ -69,7 +69,7 @@ namespace Stride.Graphics.Tests
         /// <summary>
         /// Tests Image 2D.
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void TestImage2D()
         {
             const int Size = 256; // must be > 256 to work
@@ -97,7 +97,7 @@ namespace Stride.Graphics.Tests
         /// <summary>
         /// Tests Image 2D.
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void TestImage3D()
         {
             const int Size = 64; // must be > 256 to work
@@ -240,7 +240,7 @@ namespace Stride.Graphics.Tests
                 });
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(ImageFileType.Png)]
         [InlineData(ImageFileType.Bmp)]
         public void StandardFormatsPreserveAndPremultiplyAlpha(ImageFileType format)
@@ -259,7 +259,7 @@ namespace Stride.Graphics.Tests
             Assert.Equal(0x0D000000u, premultiplied.PixelBuffer[0].GetPixel<uint>(0, 0));
         }
 
-        [Fact]
+        [SkippableFact]
         public void PngSavingConvertsBgraAndRespectsRowStride()
         {
             using var source = Image.New2D(1, 2, 1, PixelFormat.B8G8R8A8_UNorm, rowStride: 16);
@@ -272,7 +272,7 @@ namespace Stride.Graphics.Tests
             Assert.Equal(0xFF665544u, loaded.PixelBuffer[0].GetPixel<uint>(0, 1));
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(PixelFormat.R8_UNorm)]
         [InlineData(PixelFormat.A8_UNorm)]
         public void PngSavingExpandsSingleChannel(PixelFormat format)
@@ -285,7 +285,7 @@ namespace Stride.Graphics.Tests
             Assert.Equal(0xFF424242u, loaded.PixelBuffer[0].GetPixel<uint>(0, 0));
         }
 
-        [Fact]
+        [SkippableFact]
         public void LoadTgaPreservesStraightAlpha()
         {
             byte[] data = [
@@ -298,7 +298,7 @@ namespace Stride.Graphics.Tests
             Assert.Equal(0x7F332211u, loaded.PixelBuffer[0].GetPixel<uint>(0, 0));
         }
 
-        [Fact]
+        [SkippableFact]
         public void LoadPsd()
         {
             byte[] data = [
@@ -312,7 +312,7 @@ namespace Stride.Graphics.Tests
             Assert.Equal(0xFF332211u, loaded.PixelBuffer[0].GetPixel<uint>(0, 0));
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(ImageFileType.Gif)]
         [InlineData(ImageFileType.Tiff)]
         public void GifAndTiffSavingIsNotSupported(ImageFileType format)
@@ -322,7 +322,7 @@ namespace Stride.Graphics.Tests
             Assert.Throws<NotSupportedException>(() => source.Save(stream, format));
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(AlphaLoadMode.Preserve)]
         [InlineData(AlphaLoadMode.EnsureStraight)]
         [InlineData(AlphaLoadMode.EnsurePremultiplied)]
@@ -340,7 +340,7 @@ namespace Stride.Graphics.Tests
             Assert.Equal(0xFF0000FFu, loaded.PixelBuffer[0].GetPixel<uint>(1, 0));
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(0x49, 0x49, 42, 0)]
         [InlineData(0x49, 0x49, 43, 0)]
         [InlineData(0x4D, 0x4D, 0, 42)]

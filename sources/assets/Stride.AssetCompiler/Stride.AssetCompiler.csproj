@@ -21,6 +21,11 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Mono.Options" />
+    <!-- Software Vulkan (Lavapipe) for opt-in asset compilation on GPU-less machines; keep the managed DLL only.
+         Desktop only (matches the STRIDE_PLATFORM_DESKTOP guard in Module.cs): the package throws from its
+         ModuleInitializer on mobile. -->
+    <PackageReference Include="Stride.Dependencies.Lavapipe" ExcludeAssets="native" PrivateAssets="native"
+                      Condition="'$(StrideTargetFramework)' == '$(StrideFramework)' Or '$(StrideTargetFramework)' == '$(StrideFrameworkWindows)'" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\shared\SharedAssemblyInfo.cs">

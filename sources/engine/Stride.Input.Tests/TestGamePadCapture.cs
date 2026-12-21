@@ -10,7 +10,7 @@ namespace Stride.Input.Tests;
 /// </summary>
 public class TestGamePadCapture
 {
-    [Fact]
+    [SkippableFact]
     public void CapturedGamePadStateIsNeutral()
     {
         using var headless = new HeadlessInput();
@@ -29,7 +29,7 @@ public class TestGamePadCapture
         Assert.True(gamePad.IsButtonReleased(GamePadButton.A));
     }
 
-    [Fact]
+    [SkippableFact]
     public void ButtonHeldThroughCaptureEndIsHiddenFromState()
     {
         using var headless = new HeadlessInput();
@@ -47,7 +47,7 @@ public class TestGamePadCapture
         Assert.False(gamePad.IsButtonDown(GamePadButton.A));
     }
 
-    [Fact]
+    [SkippableFact]
     public void TriggerHeldThroughCaptureEndIsHiddenUntilReleased()
     {
         using var headless = new HeadlessInput();
@@ -74,7 +74,7 @@ public class TestGamePadCapture
         Assert.Equal(0.6f, gamePad.State.LeftTrigger);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ThumbstickHeldThroughCaptureEndIsHiddenUntilCentered()
     {
         using var headless = new HeadlessInput();
@@ -108,7 +108,7 @@ public class TestGamePadCapture
         Assert.Equal(0f, gamePad.State.LeftThumb.Y);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ThumbstickRotatingWithoutCenteringStaysHidden()
     {
         using var headless = new HeadlessInput();
@@ -130,7 +130,7 @@ public class TestGamePadCapture
         Assert.Equal(0f, gamePad.State.RightThumb.Y);
     }
 
-    [Fact]
+    [SkippableFact]
     public void AxisNeutralAtCaptureEndIsNotHidden()
     {
         using var headless = new HeadlessInput();
@@ -154,7 +154,7 @@ public class TestGamePadCapture
         Assert.Equal(0.5f, gamePad.State.RightTrigger);
     }
 
-    [Fact]
+    [SkippableFact]
     public void AxisBelowThresholdAtCaptureEndIsNotHidden()
     {
         using var headless = new HeadlessInput();
@@ -171,7 +171,7 @@ public class TestGamePadCapture
         Assert.Equal(0.01f, gamePad.State.LeftThumb.X);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ThumbstickWithinDeadzoneAtCaptureEndIsNotHidden()
     {
         // A worn stick resting at 0.08: below the thumbstick threshold it counts as neutral
@@ -189,7 +189,7 @@ public class TestGamePadCapture
         Assert.Equal(0.08f, gamePad.State.LeftThumb.X);
     }
 
-    [Fact]
+    [SkippableFact]
     public void HiddenThumbstickComesBackWithinDeadzone()
     {
         using var headless = new HeadlessInput();
@@ -212,7 +212,7 @@ public class TestGamePadCapture
         Assert.Equal(0.2f, gamePad.State.LeftThumb.X);
     }
 
-    [Fact]
+    [SkippableFact]
     public void TriggerAboveDeadzoneStaysHiddenUntilReleased()
     {
         // The trigger threshold is smaller than the thumbstick one: 0.1 does not count as neutral for a trigger
@@ -233,7 +233,7 @@ public class TestGamePadCapture
         Assert.Equal(0f, gamePad.State.LeftTrigger);
     }
 
-    [Fact]
+    [SkippableFact]
     public void TriggerHeldWhenMaskingTurnsOffMidCaptureStaysHidden()
     {
         using var headless = new HeadlessInput();

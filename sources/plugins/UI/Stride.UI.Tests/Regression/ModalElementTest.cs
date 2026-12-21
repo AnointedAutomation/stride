@@ -190,7 +190,7 @@ namespace Stride.UI.Tests.Regression
             UI.Update(new GameTime());
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunModalElementTest()
         {
             RunGameTest(new ModalElementTest());

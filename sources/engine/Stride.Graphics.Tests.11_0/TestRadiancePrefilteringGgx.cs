@@ -236,7 +236,7 @@ namespace Stride.Graphics.Tests
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunTest()
         {
             RunGameTest(new TestRadiancePrefilteringGgx());

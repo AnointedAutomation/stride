@@ -22,7 +22,7 @@ namespace Stride.Core.Tests.Build
             assetManager.Save(simpleAsset);
         }
 
-        [Fact]
+        [SkippableFact]
         public unsafe void TestSaveAndLoadSimpleAssets()
         {
             var assetManager = new AssetManager();
@@ -54,7 +54,7 @@ namespace Stride.Core.Tests.Build
             assetManager.Save(simpleAsset);
         }
 
-        [Fact]
+        [SkippableFact]
         public unsafe void TestSaveAndLoadCyclicallyReferencedAssets()
         {
             var assetManager = new AssetManager();
@@ -93,7 +93,7 @@ namespace Stride.Core.Tests.Build
             VirtualFileSystem.FileDelete(FileOdbBackend.BuildUrl(VirtualFileSystem.ApplicationDatabasePath, childId));
         }
 
-        [Fact]
+        [SkippableFact]
         public unsafe void TestLoadMissingAsset()
         {
             var assetManager = new AssetManager();
@@ -134,7 +134,7 @@ namespace Stride.Core.Tests.Build
             assetManager.Save(ass1);
         }
 
-        [Fact]
+        [SkippableFact]
         public unsafe void TestComplexAssets()
         {
             var assetManager = new AssetManager();
@@ -185,7 +185,7 @@ namespace Stride.Core.Tests.Build
             assetManager.SaveSingle(simpleAsset);
         }
 
-        [Fact]
+        [SkippableFact]
         public unsafe void TestSaveChangeResaveAndLoadSimpleAssets()
         {
             var assetManager = new AssetManager();
@@ -211,7 +211,7 @@ namespace Stride.Core.Tests.Build
             Assert.Null(simpleAsset.Child.Child.Child);
         }
 
-        [Fact]
+        [SkippableFact]
         public unsafe void TestSaveAndLoadAssetManyTimes()
         {
             var assetManager = new AssetManager();
@@ -234,7 +234,7 @@ namespace Stride.Core.Tests.Build
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public unsafe void TestSaveAndLoadAssetAndIndexFileManyTimes()
         {
             var assetManager = new AssetManager();

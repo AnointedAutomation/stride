@@ -12,7 +12,7 @@ namespace Stride.Input.Tests;
 /// </summary>
 public class TestGameControllerCapture
 {
-    [Fact]
+    [SkippableFact]
     public void AxisHeldThroughCaptureEndIsHiddenUntilReleased()
     {
         var (headless, controller) = Create();
@@ -37,7 +37,7 @@ public class TestGameControllerCapture
         Assert.Equal(0.6f, controller.GetAxis(0));
     }
 
-    [Fact]
+    [SkippableFact]
     public void DirectionHeldThroughCaptureEndIsHiddenUntilNeutral()
     {
         var (headless, controller) = Create();
@@ -62,7 +62,7 @@ public class TestGameControllerCapture
         Assert.Equal(Direction.Left, controller.GetDirection(0));
     }
 
-    [Fact]
+    [SkippableFact]
     public void AxisNeutralAtCaptureEndIsNotHidden()
     {
         var (headless, controller) = Create();
@@ -79,7 +79,7 @@ public class TestGameControllerCapture
         Assert.Equal(-0.5f, controller.GetAxis(1));
     }
 
-    [Fact]
+    [SkippableFact]
     public void AxisRestingAwayFromZeroIsNotHiddenAtCaptureEnd()
     {
         // A raw trigger resting at -1, as many game controller triggers do
@@ -95,7 +95,7 @@ public class TestGameControllerCapture
         Assert.Equal(-1f, controller.GetAxis(0));
     }
 
-    [Fact]
+    [SkippableFact]
     public void DeflectedAxisReadsItsRestValueWhileHidden()
     {
         var (headless, controller) = Create(-1f);

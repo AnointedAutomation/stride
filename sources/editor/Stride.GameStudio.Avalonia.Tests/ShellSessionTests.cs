@@ -116,7 +116,7 @@ public sealed class ShellSessionTests
         using var fixture = ShellSessionFixture.Create(("Sheet", new SpriteSheetAsset()));
         fixture.ReplaceDialogService();
         await fixture.OpenAsync();
-        Assert.Empty(fixture.LoadResult!.Messages.Where(x => x.IsAtLeast(LogMessageType.Error)).Select(x => x.ToString()));
+        Assert.DoesNotContain(fixture.LoadResult!.Messages, x => x.IsAtLeast(LogMessageType.Error));
     }
 
     [AvaloniaFact]

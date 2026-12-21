@@ -1,5 +1,8 @@
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
+  <!-- Stride.BuildTasks.targets defines the UsingTask entries this file invokes (and sets StrideBuildTasksAssembly). Imported here so consumers that import only this targets file (for example the MSBuild fixture projects in Stride.Core.Assets.Tests) resolve those tasks. -->
+  <Import Project="$(MSBuildThisFileDirectory)Stride.BuildTasks.targets" Condition="'$(_StrideBuildTasksImported)' != 'true'" />
+
   <!-- Derived asset-build manifest (.sdbuild): per-TFM artifact in obj/ describing what the
        asset compiler needs from this project (authored package, asset items, assemblies to
        load, referenced manifests, NuGet lock file). Regenerated on every build, written only

@@ -15,7 +15,7 @@ public unsafe class TestTextInputStrings
 {
     private const int SDLTextBufferSize = 32;
 
-    [Theory]
+    [SkippableTheory]
     [InlineData("a")]
     [InlineData("é")]
     [InlineData("日本")]
@@ -30,7 +30,7 @@ public unsafe class TestTextInputStrings
         }
     }
 
-    [Fact]
+    [SkippableFact]
     public void StopsAtCapacityWhenNoTerminatorIsFound()
     {
         var buffer = Encoding.UTF8.GetBytes("abcdef");
@@ -41,7 +41,7 @@ public unsafe class TestTextInputStrings
         }
     }
 
-    [Fact]
+    [SkippableFact]
     public void DecodingSingleAsciiCharacterDoesNotAllocate()
     {
         var buffer = (byte*)NativeMemory.AllocZeroed(SDLTextBufferSize);
@@ -59,7 +59,7 @@ public unsafe class TestTextInputStrings
         }
     }
 
-    [Fact]
+    [SkippableFact]
     public void DecodingNonAsciiAllocatesOnlyTheResultString()
     {
         const string text = "日本";
@@ -83,7 +83,7 @@ public unsafe class TestTextInputStrings
         }
     }
 
-    [Theory]
+    [SkippableTheory]
     [InlineData("a")]
     [InlineData("é")]
     [InlineData("日本")]
@@ -93,7 +93,7 @@ public unsafe class TestTextInputStrings
         Assert.Equal(expected, TextInputStrings.FromUtf16(expected.ToCharArray()));
     }
 
-    [Fact]
+    [SkippableFact]
     public void DecodingSingleAsciiUtf16CharacterDoesNotAllocate()
     {
         var text = new[] { 'a' };

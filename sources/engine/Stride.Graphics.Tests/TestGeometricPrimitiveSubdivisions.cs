@@ -14,14 +14,14 @@ namespace Stride.Graphics.Tests
     {
         private const float Epsilon = 1e-5f;
 
-        [Fact]
+        [SkippableFact]
         public void CapsuleWithoutLengthRingsMatchesOriginalOverload()
         {
             AssertSameMesh(GeometricPrimitive.Capsule.New(1.5f, 0.4f, 8, 2, 3, false), GeometricPrimitive.Capsule.New(1.5f, 0.4f, 8, 2, 3, false, lengthRings: 0));
             AssertSameMesh(GeometricPrimitive.Capsule.New(1.5f, 0.4f, 8, 2, 3, false), GeometricPrimitive.Capsule.New(1.5f, 0.4f, 8, 2, 3, false, lengthRings: -2));
         }
 
-        [Fact]
+        [SkippableFact]
         public void CapsuleLengthRingsAreEvenlySpacedOnTheSurface()
         {
             const float length = 1.5f, radius = 0.4f;
@@ -49,14 +49,14 @@ namespace Stride.Graphics.Tests
             AssertSameWinding(GeometricPrimitive.Capsule.New(length, radius, tessellation, 1, 1, false), mesh);
         }
 
-        [Fact]
+        [SkippableFact]
         public void CylinderWithoutHeightRingsMatchesOriginalOverload()
         {
             AssertSameMesh(GeometricPrimitive.Cylinder.New(2, 0.3f, 12, 2, 3, false), GeometricPrimitive.Cylinder.New(2, 0.3f, 12, 2, 3, false, heightRings: 0));
             AssertSameMesh(GeometricPrimitive.Cylinder.New(2, 0.3f, 12, 2, 3, false), GeometricPrimitive.Cylinder.New(2, 0.3f, 12, 2, 3, false, heightRings: -1));
         }
 
-        [Fact]
+        [SkippableFact]
         public void CylinderHeightRingsAreEvenlySpacedOnTheSurface()
         {
             const float height = 2, radius = 0.3f;
@@ -85,7 +85,7 @@ namespace Stride.Graphics.Tests
             AssertSameWinding(GeometricPrimitive.Cylinder.New(height, radius, tessellation, 1, 1, false), mesh);
         }
 
-        [Fact]
+        [SkippableFact]
         public void CubeWithoutSubdivisionsMatchesOriginalOverload()
         {
             AssertSameMesh(GeometricPrimitive.Cube.New(new Vector3(1, 2, 3), 2, 3, false), GeometricPrimitive.Cube.New(new Vector3(1, 2, 3), 2, 3, false, subdivisions: 0));
@@ -93,7 +93,7 @@ namespace Stride.Graphics.Tests
             AssertSameMesh(GeometricPrimitive.Cube.New(1.5f, 2, 3, false), GeometricPrimitive.Cube.New(1.5f, 2, 3, false, subdivisions: -4));
         }
 
-        [Fact]
+        [SkippableFact]
         public void CubeSubdivisionsSplitEachFaceIntoAnEvenGrid()
         {
             var size = new Vector3(1, 2, 3);

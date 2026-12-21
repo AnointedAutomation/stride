@@ -33,19 +33,19 @@ namespace Stride.Graphics
         }
 
 
-        [Fact]
+        [SkippableFact]
         public void TestDirect3D()
         {
             Assert.That(ApiCheck.DiffAssemblyToString(ReferencePath, GraphicsDirect3DPath), Is.Null);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestDirect3D12()
         {
             Assert.That(ApiCheck.DiffAssemblyToString(ReferencePath, GraphicsDirect3D12Path), Is.Null);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestVulkan()
         {
             Assert.That(ApiCheck.DiffAssemblyToString(ReferencePath, VulkanPath), Is.Null);

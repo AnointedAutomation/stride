@@ -124,7 +124,7 @@ namespace Stride.UI.Tests.Regression
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunImageRegionTest()
         {
             RunGameTest(new ImageRegionTest());

@@ -11,7 +11,7 @@ namespace Stride.Particles.Tests
 {
     public class ParticleForcesTest
     {
-        [Fact]
+        [SkippableFact]
         public void ForceFieldShapes()
         {
             var unitPos = new Vector3(0, 0, 0);
@@ -107,7 +107,7 @@ namespace Stride.Particles.Tests
             Assert.Equal(new Vector3(0, -1, 0), aroundAxis);
         }
 
-        [Fact]
+        [SkippableFact]
         public void Sorting()
         {
             var customFieldDesc = new ParticleFieldDescription<UInt32>("SomeField", 0);

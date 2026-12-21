@@ -75,13 +75,13 @@ namespace Stride.Graphics.Tests
         }
 
         #region Basic tests (diffuse color/float4)
-        [Fact]
+        [SkippableFact]
         public void MaterialDiffuseColor()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Base/MaterialDiffuseColor")) { TestName = nameof(MaterialDiffuseColor) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void MaterialDiffuseFloat4()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Base/MaterialDiffuseFloat4")) { TestName = nameof(MaterialDiffuseFloat4) });
@@ -89,42 +89,42 @@ namespace Stride.Graphics.Tests
         #endregion
 
         #region Test Diffuse ComputeTextureColor with various parameters
-        [Fact]
+        [SkippableFact]
         public void MaterialDiffuseTexture()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Base/MaterialDiffuseTexture")) { TestName = nameof(MaterialDiffuseTexture) });
         }
 
         // Test ComputeTextureColor.Fallback
-        [Fact]
+        [SkippableFact]
         public void MaterialDiffuseTextureFallback()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Base/MaterialDiffuseTextureFallback")) { TestName = nameof(MaterialDiffuseTextureFallback) });
         }
 
         // Test texcoord offsets
-        [Fact]
+        [SkippableFact]
         public void MaterialDiffuseTextureOffset()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Base/MaterialDiffuseTextureOffset")) { TestName = nameof(MaterialDiffuseTextureOffset) });
         }
 
         // Test texcoord scaling
-        [Fact]
+        [SkippableFact]
         public void MaterialDiffuseTextureScaled()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Base/MaterialDiffuseTextureScaled")) { TestName = nameof(MaterialDiffuseTextureScaled) });
         }
 
         // Test texcoord1
-        [Fact]
+        [SkippableFact]
         public void MaterialDiffuseTextureCoord1()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Base/MaterialDiffuseTextureCoord1")) { TestName = nameof(MaterialDiffuseTextureCoord1) });
         }
 
         // Test uv address modes
-        [Fact]
+        [SkippableFact]
         public void MaterialDiffuseTextureClampMirror()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Base/MaterialDiffuseTextureClampMirror")) { TestName = nameof(MaterialDiffuseTextureClampMirror) });
@@ -132,13 +132,13 @@ namespace Stride.Graphics.Tests
         #endregion
 
         #region Test diffuse binary operators
-        [Fact]
+        [SkippableFact]
         public void MaterialBinaryOperatorMultiply()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/BinaryOperators/MaterialBinaryOperatorMultiply")) { TestName = nameof(MaterialBinaryOperatorMultiply) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void MaterialBinaryOperatorAdd()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/BinaryOperators/MaterialBinaryOperatorAdd")) { TestName = nameof(MaterialBinaryOperatorAdd) });
@@ -146,7 +146,7 @@ namespace Stride.Graphics.Tests
         #endregion
 
         #region Test diffuse compute color
-        [Fact]
+        [SkippableFact]
         public void MaterialDiffuseComputeColorFixed()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/ComputeColors/MaterialDiffuseComputeColorFixed")) { TestName = nameof(MaterialDiffuseComputeColorFixed) });
@@ -154,37 +154,37 @@ namespace Stride.Graphics.Tests
         #endregion
 
         #region Test material features (specular, metalness, cavity, normal map, emissive)
-        [Fact]
+        [SkippableFact]
         public void MaterialMetalness()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Features/MaterialMetalness")) { TestName = nameof(MaterialMetalness) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void MaterialSpecular()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Features/MaterialSpecular")) { TestName = nameof(MaterialSpecular) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void MaterialNormalMap()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Features/MaterialNormalMap")) { TestName = nameof(MaterialNormalMap) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void MaterialNormalMapCompressed()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Features/MaterialNormalMapCompressed")) { TestName = nameof(MaterialNormalMapCompressed) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void MaterialEmissive()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Features/MaterialEmissive")) { TestName = nameof(MaterialEmissive) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void MaterialCavity()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Features/MaterialCavity")) { TestName = nameof(MaterialCavity) });
@@ -193,7 +193,7 @@ namespace Stride.Graphics.Tests
 
         #region Test layers with different shading models
         // Layers (A, B and C are shading models; first character is root parent, and next characters are its child)
-        [Fact]
+        [SkippableFact]
         public void MaterialLayerAAA()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Layers/MaterialLayerAAA")) { TestName = nameof(MaterialLayerAAA) });
@@ -205,13 +205,13 @@ namespace Stride.Graphics.Tests
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Layers/MaterialLayerABB")) { TestName = nameof(MaterialLayerABB) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void MaterialLayerABA()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Layers/MaterialLayerABA")) { TestName = nameof(MaterialLayerABA) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void MaterialLayerABC()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Layers/MaterialLayerABC")) { TestName = nameof(MaterialLayerABC) });
@@ -223,7 +223,7 @@ namespace Stride.Graphics.Tests
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Layers/MaterialLayerBAA")) { TestName = nameof(MaterialLayerBAA) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void MaterialLayerBBB()
         {
             RunGameTest(new MaterialTests(game => game.Content.Load<Material>("MaterialTests/Layers/MaterialLayerBBB")) { TestName = nameof(MaterialLayerBBB) });

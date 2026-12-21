@@ -13,6 +13,7 @@ public class TestTextureViewBarriers : BackendTestGameBase
     [SkippableFact]
     public void SingleMipViewTransitionsOnlyItsMip()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             Skip.IfNot(GraphicsDevice.Platform is GraphicsPlatform.Direct3D12 or GraphicsPlatform.Vulkan, "Layouts are tracked on Direct3D 12 and Vulkan.");
@@ -38,6 +39,7 @@ public class TestTextureViewBarriers : BackendTestGameBase
     [SkippableFact]
     public void BandViewsTransitionOnlyTheirRange()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             Skip.IfNot(GraphicsDevice.Platform is GraphicsPlatform.Direct3D12 or GraphicsPlatform.Vulkan, "Layouts are tracked on Direct3D 12 and Vulkan.");
@@ -77,6 +79,7 @@ public class TestTextureViewBarriers : BackendTestGameBase
     [SkippableFact]
     public void WholeTextureViewAndChainEndAreOneBarrier()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             Skip.IfNot(GraphicsDevice.Platform == GraphicsPlatform.Direct3D12, "Counts Direct3D 12 barriers.");
@@ -115,6 +118,7 @@ public class TestTextureViewBarriers : BackendTestGameBase
     [SkippableFact]
     public void WholeAndSubresourceBarriersAreRecordedSeparately()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             Skip.IfNot(GraphicsDevice.Platform == GraphicsPlatform.Direct3D12, "Counts Direct3D 12 barriers.");
@@ -139,6 +143,7 @@ public class TestTextureViewBarriers : BackendTestGameBase
     [SkippableFact]
     public void SingleSliceDepthStencilViewTransitionsTheWholeTexture()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         PerformTest(game =>
         {
             Skip.IfNot(GraphicsDevice.Platform is GraphicsPlatform.Direct3D12 or GraphicsPlatform.Vulkan, "Layouts are tracked on Direct3D 12 and Vulkan.");

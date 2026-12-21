@@ -14,7 +14,7 @@ public class TestUpdateSubResourceRegion : GraphicTestGameBase
 {
     private const int BytesPerPixel = 4;
 
-    [Fact]
+    [SkippableFact]
     public void SubRegionWithoutSlicePitch()
     {
         PerformTest(game =>
@@ -27,7 +27,7 @@ public class TestUpdateSubResourceRegion : GraphicTestGameBase
     /// <summary>
     ///   The upload is larger than the 4 MiB the device's upload buffer starts with.
     /// </summary>
-    [Fact]
+    [SkippableFact]
     public void UploadLargerThanTheUploadBuffer()
     {
         PerformTest(game =>
@@ -37,7 +37,7 @@ public class TestUpdateSubResourceRegion : GraphicTestGameBase
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public void ArraySliceWithoutSlicePitch()
     {
         PerformTest(game =>
@@ -50,7 +50,7 @@ public class TestUpdateSubResourceRegion : GraphicTestGameBase
     /// <summary>
     ///   The source rows are padded: the copy reads the row pitch apart, and only the width of the region on the last row.
     /// </summary>
-    [Fact]
+    [SkippableFact]
     public void PaddedRowPitch()
     {
         PerformTest(game =>
@@ -63,7 +63,7 @@ public class TestUpdateSubResourceRegion : GraphicTestGameBase
     /// <summary>
     ///   A span holds the rows of the region packed one after the other, with nothing after the last one.
     /// </summary>
-    [Fact]
+    [SkippableFact]
     public void SpanUploadIsPackedRows()
     {
         PerformTest(game =>

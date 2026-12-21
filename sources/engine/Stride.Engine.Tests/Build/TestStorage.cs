@@ -18,7 +18,7 @@ namespace Stride.Core.Tests.Build
         private readonly int[] blobData1 = new[] { 0, 1, 2, 3 };
         private readonly int[] blobData2 = new[] { 0, 2, 3, 4 };
 
-        [Fact]
+        [SkippableFact]
         public unsafe void TestBlobSizeAndData()
         {
             using (var tempObjDatabase = new TemporaryObjectDatabase())
@@ -40,7 +40,7 @@ namespace Stride.Core.Tests.Build
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public unsafe void TestBlobLookup()
         {
             using (var tempObjDatabase = new TemporaryObjectDatabase())
@@ -77,7 +77,7 @@ namespace Stride.Core.Tests.Build
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public unsafe void TestBlobIdentical()
         {
             using (var tempObjDatabase = new TemporaryObjectDatabase())
@@ -104,7 +104,7 @@ namespace Stride.Core.Tests.Build
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public unsafe void TestDigestStream()
         {
             string s1 = "abc";

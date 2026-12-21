@@ -16,13 +16,24 @@ namespace Stride.Engine.Tests;
 /// </summary>
 public class RenderSystemDrawJobExceptionTest : IDisposable
 {
-    private readonly GraphicsDevice graphicsDevice = GraphicsDevice.New(DeviceCreationFlags.Debug);
+    private readonly GraphicsDevice graphicsDevice;
 
-    public void Dispose() => graphicsDevice.Dispose();
+    public RenderSystemDrawJobExceptionTest()
+    {
+        if (GraphicsAdapterFactory.Adapters.IsEmpty)
+        {
+            graphicsDevice = null;
+            return;
+        }
+        graphicsDevice = GraphicsDevice.New(DeviceCreationFlags.Debug);
+    }
+
+    public void Dispose() => graphicsDevice?.Dispose();
 
     [SkippableFact]
     public void DrawJobExceptionReachesTheCallerAndTheFrameCanEnd()
     {
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         Skip.IfNot(graphicsDevice.IsDeferred, "Only Direct3D 12 and Vulkan draw a stage in parallel command lists");
 
         var services = new ServiceRegistry();

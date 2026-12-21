@@ -157,7 +157,7 @@ namespace Stride.UI.Tests.Regression
             UpdateScrollingText(new TimeSpan(0, 0, 0, 11));
         }
 
-        [Fact]
+        [SkippableFact]
         public void RunScrollingTextTest()
         {
             RunGameTest(new ScrollingTextTest());

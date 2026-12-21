@@ -85,7 +85,7 @@ namespace Stride.Engine.Tests
             FrameGameSystem.TakeScreenshot();
         }
 
-        [Fact]
+        [SkippableFact]
         public void SpriteRender2DRun()
         {
             RunGameTest(new SpriteRotationTests());

@@ -11,7 +11,7 @@ namespace Stride.Input.Tests;
 /// </summary>
 public class TestQueryMasking
 {
-    [Fact]
+    [SkippableFact]
     public void QueriesOnAThirdPartyKeyboardAreMaskedWhileCaptured()
     {
         using var headless = new HeadlessInput();
@@ -25,7 +25,7 @@ public class TestQueryMasking
         Assert.False(keyboard.IsKeyPressed(Keys.W));
     }
 
-    [Fact]
+    [SkippableFact]
     public void QueriesOnAThirdPartyKeyboardAreRawWhenMaskingIsOff()
     {
         using var headless = new HeadlessInput();
@@ -39,7 +39,7 @@ public class TestQueryMasking
         Assert.True(keyboard.IsKeyDown(Keys.W));
     }
 
-    [Fact]
+    [SkippableFact]
     public void QueriesOnAThirdPartyKeyboardWithATrackerReportTheReleaseWhenACaptureBegins()
     {
         using var headless = new HeadlessInput();
@@ -52,7 +52,7 @@ public class TestQueryMasking
         Assert.False(keyboard.IsKeyDown(Keys.W));
     }
 
-    [Fact]
+    [SkippableFact]
     public void QueriesOnAThirdPartyGamePadAreMaskedWhileCaptured()
     {
         using var headless = new HeadlessInput();
@@ -66,7 +66,7 @@ public class TestQueryMasking
         Assert.False(gamePad.IsButtonReleased(GamePadButton.B));
     }
 
-    [Fact]
+    [SkippableFact]
     public void QueriesOnAThirdPartyGamePadAreRawWhileNotCaptured()
     {
         var gamePad = new ThirdPartyGamePad();

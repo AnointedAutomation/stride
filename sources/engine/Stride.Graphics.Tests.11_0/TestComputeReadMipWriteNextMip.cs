@@ -70,7 +70,7 @@ public class TestComputeReadMipWriteNextMip : GraphicTestGameBase
                 Assert.Equal(new Vector4(2 * x + 0.5f, 2 * y + 0.5f, 2 * x + 2 * y + 1, 1), mip1[y * (TextureSize / 2) + x]);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ComputeShaderReadsMipAndWritesNextMip()
     {
         RunGameTest(new TestComputeReadMipWriteNextMip());

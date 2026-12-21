@@ -33,6 +33,7 @@ namespace Stride.Graphics.Tests
         [SkippableFact]
         public void TheDefaultAndSoftwareAdaptersAreSupported()
         {
+            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
             Skip.If(GraphicsDevice.Platform == GraphicsPlatform.Direct3D11, "Direct3D 11 has no unsupported adapters.");
 
             Assert.Null(GraphicsAdapterFactory.DefaultAdapter.UnsupportedReason);

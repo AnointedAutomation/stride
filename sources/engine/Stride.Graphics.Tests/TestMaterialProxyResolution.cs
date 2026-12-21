@@ -30,9 +30,10 @@ namespace Stride.Graphics.Tests
     /// </remarks>
     public class TestMaterialProxyResolution : GraphicTestGameBase
     {
-        [Fact]
+        [SkippableFact]
         public static void EnvironmentLookupTableIsARealTexture()
         {
+            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
             var game = new TestMaterialProxyResolution();
             Texture lookupTable = null;
 
@@ -65,9 +66,10 @@ namespace Stride.Graphics.Tests
         /// Without a content manager there is nothing to load through, so the reference stays a proxy.
         /// The material says so rather than leaving an empty texture to find later.
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public static void WithoutAContentManagerItSaysSo()
         {
+            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
             var game = new TestMaterialProxyResolution();
             var warnings = new List<string>();
 

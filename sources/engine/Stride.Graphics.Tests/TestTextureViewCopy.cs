@@ -15,7 +15,7 @@ namespace Stride.Graphics.Tests;
 /// </summary>
 public class TestTextureViewCopy : GraphicTestGameBase
 {
-    [Fact]
+    [SkippableFact]
     public void CopyFromViewAfterTheTextureChangedLayout()
     {
         PerformTest(game =>
@@ -37,7 +37,7 @@ public class TestTextureViewCopy : GraphicTestGameBase
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public void UploadThroughViewAfterTheTextureChangedLayout()
     {
         PerformTest(game =>
@@ -59,7 +59,7 @@ public class TestTextureViewCopy : GraphicTestGameBase
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public void CreatingAViewKeepsTheTextureLayout()
     {
         PerformTest(game =>

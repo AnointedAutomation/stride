@@ -20,7 +20,7 @@ namespace Stride.Audio.Tests.Engine
             public AudioEmitterComponent[] ComponentsInIterationOrder => ComponentDatas.Keys.ToArray();
         }
 
-        [Fact]
+        [SkippableFact]
         public void EmitterWithZeroWorldMatrixDoesNotStopUpdateOfFollowingEmitters()
         {
             TestUtilities.CreateAndRunGame(RunTest, TestUtilities.ExitGame);

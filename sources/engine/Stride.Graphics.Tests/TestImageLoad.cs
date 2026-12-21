@@ -70,7 +70,7 @@ namespace Stride.Graphics.Tests
         /// <summary>
         /// Run the test
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void RunImageLoad()
         {
             RunGameTest(new TestImageLoad());

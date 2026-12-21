@@ -9,7 +9,7 @@ namespace Stride.Particles.Tests
     {
         public VisualTestSpawners() : base("VisualTestSpawners") { }
 
-        [Fact]
+        [SkippableFact]
         public void RunVisualTests()
         {
             RunGameTest(new VisualTestSpawners());
