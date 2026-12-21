@@ -60,6 +60,8 @@ public class ForwardRendererDepthFormatTest : EngineTestBase
     [Fact]
     public void PipelinesUseTheBoundDepthFormat()
     {
+        if (GraphicsAdapterFactory.Adapters.IsEmpty)
+            return;
         RunGameTest(this);
 
         Assert.Equal(PixelFormat.D32_Float_S8X24_UInt, presenterDepthFormat);

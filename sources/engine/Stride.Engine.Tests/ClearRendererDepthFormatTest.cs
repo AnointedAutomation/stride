@@ -74,6 +74,8 @@ public class ClearRendererDepthFormatTest : EngineTestBase
     [Fact]
     public void ClearsDepthBufferWithoutStencil()
     {
+        if (GraphicsAdapterFactory.Adapters.IsEmpty)
+            return;
         RunGameTest(this);
 
         Assert.NotNull(depth);

@@ -28,6 +28,9 @@ namespace Stride.Engine.Tests
 
         public TestCameraProcessor()
         {
+            if (GraphicsAdapterFactory.Adapters.IsEmpty)
+                return;
+
             var services = new ServiceRegistry();
 
             // Create entity manager and camera
@@ -58,6 +61,8 @@ namespace Stride.Engine.Tests
         [Fact]
         public void EnableDisable()
         {
+            if (GraphicsAdapterFactory.Adapters.IsEmpty)
+                return;
             graphicsCompositor.Cameras.Add(new SceneCameraSlot());
 
             var camera = AddCamera(true, graphicsCompositor.Cameras[0].ToSlotId());
@@ -90,6 +95,8 @@ namespace Stride.Engine.Tests
         [Fact]
         public void MoveSlot()
         {
+            if (GraphicsAdapterFactory.Adapters.IsEmpty)
+                return;
             graphicsCompositor.Cameras.Add(new SceneCameraSlot());
             graphicsCompositor.Cameras.Add(new SceneCameraSlot());
 
@@ -117,6 +124,8 @@ namespace Stride.Engine.Tests
         [Fact]
         public void MissingSlot()
         {
+            if (GraphicsAdapterFactory.Adapters.IsEmpty)
+                return;
             var sceneCameraSlot = new SceneCameraSlot();
 
             var camera = AddCamera(true, sceneCameraSlot.ToSlotId());
@@ -149,6 +158,8 @@ namespace Stride.Engine.Tests
         [Fact]
         public void MultipleCameraEnabledSameSlot()
         {
+            if (GraphicsAdapterFactory.Adapters.IsEmpty)
+                return;
             graphicsCompositor.Cameras.Add(new SceneCameraSlot());
 
             Assert.Throws<InvalidOperationException>(() =>
@@ -165,6 +176,8 @@ namespace Stride.Engine.Tests
         [Fact]
         public void MultipleCameraOneEnabledSameSlot()
         {
+            if (GraphicsAdapterFactory.Adapters.IsEmpty)
+                return;
             graphicsCompositor.Cameras.Add(new SceneCameraSlot());
 
             var camera1 = AddCamera(true, graphicsCompositor.Cameras[0].ToSlotId());
@@ -178,6 +191,8 @@ namespace Stride.Engine.Tests
         [Fact]
         public void ChangeGraphicsCompositor()
         {
+            if (GraphicsAdapterFactory.Adapters.IsEmpty)
+                return;
             graphicsCompositor.Cameras.Add(new SceneCameraSlot());
 
             var camera = AddCamera(true, graphicsCompositor.Cameras[0].ToSlotId());

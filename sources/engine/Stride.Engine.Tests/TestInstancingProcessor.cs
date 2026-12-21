@@ -126,6 +126,8 @@ namespace Stride.Engine.Tests
         [Fact]
         public void AModelComponentReplacedInPlaceIsMappedAgain()
         {
+            if (GraphicsAdapterFactory.Adapters.IsEmpty)
+                return;
             var game = new TestInstancingProcessor(false, 0);
             List<string> failures = null;
             game.Script.AddTask(async () =>
@@ -156,6 +158,8 @@ namespace Stride.Engine.Tests
         [Fact]
         public void AModelSetToNullDrawsNothingAndItsInstancesAgainOnceSet()
         {
+            if (GraphicsAdapterFactory.Adapters.IsEmpty)
+                return;
             var game = new TestInstancingProcessor(false, 0);
             List<string> failures = null;
             game.Script.AddTask(async () =>
@@ -190,6 +194,8 @@ namespace Stride.Engine.Tests
         [InlineData(true, 1)]
         public void EachGroupMapsTheRenderModelsOfItsOwnGroup(bool instancingFirst, int idleProcessors)
         {
+            if (GraphicsAdapterFactory.Adapters.IsEmpty)
+                return;
             var game = new TestInstancingProcessor(instancingFirst, idleProcessors);
             List<string> failures = null;
             int groupCount = 0;

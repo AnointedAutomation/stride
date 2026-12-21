@@ -510,6 +510,8 @@ namespace Stride.Engine.Tests
                     _ => throw new ArgumentOutOfRangeException(nameof(path)),
                 };
                 // Equivalent vertex layouts and batch growth reuse this path's existing golds.
+                if (GraphicsAdapterFactory.Adapters.IsEmpty)
+                    return;
                 RunGameTest(game);
                 if (game.testLifecycle)
                     Assert.Equal(game.lifecycleCheckFrames.Count, game.lifecycleChecksRun);

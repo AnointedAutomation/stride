@@ -81,6 +81,8 @@ public class ForwardRendererPrepassDepthTest : EngineTestBase
 
     private void AssertDepthIsClearValue()
     {
+        if (GraphicsAdapterFactory.Adapters.IsEmpty)
+            return;
         RunGameTest(this);
 
         Assert.NotNull(depth);
