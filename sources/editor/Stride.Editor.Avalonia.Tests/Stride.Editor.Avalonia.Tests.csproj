@@ -20,6 +20,10 @@
     <PackageReference Include="Avalonia" />
     <!-- Avalonia.Desktop brings Avalonia.Skia: the headless platform draws with Skia so bitmaps have real pixels -->
     <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <!-- Skia on Linux needs libfontconfig unless it uses the build without system font dependencies; the headless tests must run on hosts without desktop libraries -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" ExcludeAssets="native" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="Avalonia.Headless.XUnit" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="xunit.runner.visualstudio" />
