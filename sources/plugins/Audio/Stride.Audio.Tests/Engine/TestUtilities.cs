@@ -4,6 +4,8 @@
 using System;
 using Stride.Engine;
 using Stride.Games;
+using Stride.Graphics.Regression;
+using Xunit;
 
 namespace Stride.Audio.Tests.Engine
 {
@@ -31,12 +33,27 @@ namespace Stride.Audio.Tests.Engine
                 game.AfterDrawing += onAfterDraw;
 
                 // DesktopSDL doesn't work for xunit on macOS (AppKit main-thread requirement),
-                // Android (SDL can't init its window without an Activity), or iOS (SDL_VideoInit
-                // calls UIApplication.setIdleTimerDisabled which asserts on non-main thread).
-                var context = OperatingSystem.IsMacOS() || OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()
+                // Android (SDL can't init its window without an Activity), iOS (SDL_VideoInit
+                // calls UIApplication.setIdleTimerDisabled which asserts on non-main thread), or
+                // Linux hosts without a display server.
+                var hasNoDisplay = OperatingSystem.IsMacOS() || OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()
+                    || (OperatingSystem.IsLinux() && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")));
+                var context = hasNoDisplay
                     ? GameContextFactory.NewGameContext(AppContextType.Headless)
                     : null;
-                game.Run(context);
+                try
+                {
+                    game.Run(context);
+                }
+                catch (Exception ex) when (ex.Message != null && (
+                    ex.Message.Contains("skipped", StringComparison.OrdinalIgnoreCase) ||
+                    ex.Message.Contains("No compatible screen mode", StringComparison.Ordinal) ||
+                    ex.Message.Contains("Cannot allocate SDL Window", StringComparison.Ordinal)))
+                {
+                    // Environment without a usable display/GPU or unsupported profile: report a real skip rather than a pass.
+                    GameTestBase.TestGameLogger.Warning("Skipping game test due to environment or profile limitation", ex);
+                    throw new SkipException(ex.Message);
+                }
             }
         }
 
