@@ -92,10 +92,26 @@ namespace Stride.Graphics
             }
             catch (Exception ex)
             {
-                // No Vulkan loader/ICD or no physical device: report no adapters instead of crashing
-                // callers that only want to enumerate what is available. A test or game that actually
-                // needs a device will fail clearly when it tries to create one.
-                GlobalLogger.GetLogger(nameof(GraphicsAdapterFactory)).Warning($"Vulkan adapter enumeration unavailable: {ex.Message}");
+                // Dispose defaultInstance if it was created to prevent resource leaks
+                if (defaultInstance != null)
+                {
+                    defaultInstance.Dispose();
+                    defaultInstance = null;
+                }
+
+                // Only report no adapters for expected cases:
+                // - Loader/ICD not found (ErrorIncompatibleDriver, ErrorInitializationFailed)
+                // - No physical devices found
+                // For unexpected errors, rethrow so the caller sees the real issue
+                if (!(ex is InvalidOperationException &&
+                      (ex.Message.Contains("ErrorIncompatibleDriver") ||
+                       ex.Message.Contains("ErrorInitializationFailed"))) &&
+                    !ex.Message.Contains("Failed to find GPUs with Vulkan support"))
+                {
+                    throw;
+                }
+
+                GlobalLogger.GetLogger(nameof(GraphicsAdapterFactory)).Warning($"Vulkan adapter enumeration unavailable: ", ex);
                 adapters = Array.Empty<GraphicsAdapter>();
                 defaultAdapter = null;
             }
