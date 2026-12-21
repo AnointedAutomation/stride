@@ -78,7 +78,7 @@ public class TestCodeUpgrade
     {
         var syntaxTree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Preview, DocumentationMode.Diagnose));
         var compilation = CSharpCompilation.Create("Check", [syntaxTree], FrameworkReferences(), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-        Assert.Empty(compilation.GetDiagnostics().Where(x => x.Severity == DiagnosticSeverity.Error || x.Id is "CS1574" or "CS1580" or "CS1584" or "CS0419"));
+        Assert.DoesNotContain(compilation.GetDiagnostics(), x => x.Severity == DiagnosticSeverity.Error || x.Id is "CS1574" or "CS1580" or "CS1584" or "CS0419");
     }
 
     [Fact]

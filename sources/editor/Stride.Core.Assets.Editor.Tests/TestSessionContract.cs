@@ -26,7 +26,7 @@ public sealed class TestSessionContract
         ];
 
         var members = typeof(ISessionViewModel).GetMembers().Select(x => x.Name).ToHashSet();
-        Assert.Empty(plumbing.Where(members.Contains));
+        Assert.DoesNotContain(plumbing, members.Contains);
         Assert.False(typeof(ISessionInternals).IsPublic);
         Assert.True(typeof(ISessionInternals).IsAssignableFrom(typeof(SessionViewModel)));
     }

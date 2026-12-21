@@ -24,7 +24,7 @@ public sealed class StridePreviewViewTests
 
         window.Show();
 
-        var presenter = Assert.Single(view.GetVisualDescendants().OfType<ContentPresenter>().Where(x => x.Name == StridePreviewView.PartStrideView));
+        var presenter = Assert.Single(view.GetVisualDescendants().OfType<ContentPresenter>(), x => x.Name == StridePreviewView.PartStrideView);
         Assert.Same(gameView, presenter.Content);
         Assert.Same(presenter, gameView.GetVisualParent());
     }
@@ -46,7 +46,7 @@ public sealed class StridePreviewViewTests
         window.Content = nextView;
         Dispatcher.UIThread.RunJobs();
 
-        var presenter = Assert.Single(nextView.GetVisualDescendants().OfType<ContentPresenter>().Where(x => x.Name == StridePreviewView.PartStrideView));
+        var presenter = Assert.Single(nextView.GetVisualDescendants().OfType<ContentPresenter>(), x => x.Name == StridePreviewView.PartStrideView);
         Assert.Same(gameView, presenter.Content);
         Assert.Same(presenter, gameView.GetVisualParent());
     }
@@ -123,7 +123,7 @@ public sealed class StridePreviewViewTests
         view.UpdateView(preview);
 
         Assert.Equal([preview, preview], viewModel.Attached);
-        var presenter = Assert.Single(view.GetVisualDescendants().OfType<ContentPresenter>().Where(x => x.Name == StridePreviewView.PartStrideView));
+        var presenter = Assert.Single(view.GetVisualDescendants().OfType<ContentPresenter>(), x => x.Name == StridePreviewView.PartStrideView);
         Assert.Same(newGameView, presenter.Content);
     }
 }

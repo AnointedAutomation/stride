@@ -235,7 +235,7 @@ public class TestEditorPluginHost
         Assert.Same(plugin.Service, session.ServiceProvider.TryGet<TestSessionService>());
         Assert.Contains(plugin.Command, host.GraphService.AvailableCommands);
         Assert.Contains(plugin.Updater, host.GraphService.AvailableUpdaters);
-        Assert.Empty(log.Messages.Where(x => x.IsAtLeast(LogMessageType.Warning)));
+        Assert.DoesNotContain(log.Messages, x => x.IsAtLeast(LogMessageType.Warning));
 
         host.PluginsRemoved([plugin]);
 
@@ -388,7 +388,7 @@ public class TestEditorPluginHost
         var (host, session, copyPaste, log) = Open(plugin);
         host.InitializeSession(session);
 
-        Assert.Empty(log.Messages.Where(x => x.IsAtLeast(LogMessageType.Warning)));
+        Assert.DoesNotContain(log.Messages, x => x.IsAtLeast(LogMessageType.Warning));
         Assert.Contains(plugin, host.SessionPlugins);
         Assert.Equal(typeof(PluginHostAssetViewModel), host.GetAssetViewModelType(typeof(PluginHostAsset)));
         Assert.Contains(typeof(Version), host.GetPrimitiveTypes(session));
