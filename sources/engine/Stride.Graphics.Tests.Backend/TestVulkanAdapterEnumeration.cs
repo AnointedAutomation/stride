@@ -40,6 +40,23 @@ public class TestVulkanAdapterEnumeration
     }
 
     [Fact]
+    public void GetInstanceWithValidationThrowsWhenEnumerationFailed()
+    {
+        try
+        {
+            GraphicsAdapterFactory.Dispose();
+            GraphicsAdapterFactory.Initialize(() => throw new VkException(VkResult.ErrorIncompatibleDriver, "test"));
+
+            Assert.Null(GraphicsAdapterFactory.GetInstance(enableValidation: false));
+            Assert.Throws<InvalidOperationException>(() => GraphicsAdapterFactory.GetInstance(enableValidation: true));
+        }
+        finally
+        {
+            GraphicsAdapterFactory.Dispose();
+        }
+    }
+
+    [Fact]
     public void UnexpectedErrorIsLoggedAndRethrown()
     {
         var logged = new List<ILogMessage>();
