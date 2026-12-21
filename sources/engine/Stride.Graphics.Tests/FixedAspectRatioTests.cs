@@ -65,7 +65,7 @@ namespace Stride.Graphics.Tests
             SceneSystem.SceneInstance = new SceneInstance(Services, Scene);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestFixedRatio()
         {
             RunGameTest(new FixedAspectRatioTests());

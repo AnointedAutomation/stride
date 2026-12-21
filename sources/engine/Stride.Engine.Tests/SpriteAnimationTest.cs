@@ -13,13 +13,13 @@ namespace Stride.Engine.Tests
 {
     public class SpriteAnimationTest : Game
     {
-        [Fact]
+        [SkippableFact]
         public void DefaultValues()
         {
             Assert.Equal(30, SpriteAnimation.DefaultFramesPerSecond);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestPauseResume()
         {
             var spriteComp = CreateSpriteComponent(15);
@@ -46,7 +46,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(4, spriteComp.CurrentFrame);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestStop()
         {
             var spriteComp = CreateSpriteComponent(20);
@@ -90,7 +90,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(5, spriteComp.CurrentFrame); // check that indices are correctly reseted during stop
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestPlay()
         {
             var spriteComp = CreateSpriteComponent(20);
@@ -177,7 +177,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(15, spriteComp.CurrentFrame); // check queue no reset
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestQueue()
         {
             var spriteComp = CreateSpriteComponent(20);

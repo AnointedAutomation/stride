@@ -27,7 +27,7 @@ namespace Stride.Graphics.Tests
         /// <c>GraphicsDeviceManager.RequiredAdapterUid</c> picks an adapter by <see cref="GraphicsAdapter.AdapterUid"/>,
         /// so every adapter needs its own.
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void EveryAdapterHasItsOwnUid()
         {
             var uids = new HashSet<long>();

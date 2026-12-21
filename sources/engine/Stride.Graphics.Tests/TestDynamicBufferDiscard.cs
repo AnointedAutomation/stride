@@ -30,7 +30,7 @@ public class TestDynamicBufferDiscard : GraphicTestGameBase
     // One triangle that covers the whole target
     private static readonly Vector2[] Positions = [new(-1, -1), new(-1, 3), new(3, -1)];
 
-    [Fact]
+    [SkippableFact]
     public void DiscardKeepsTheContentsOfEarlierDraws()
     {
         PerformTest(game =>
@@ -56,7 +56,7 @@ public class TestDynamicBufferDiscard : GraphicTestGameBase
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public unsafe void NoOverwriteAfterDiscardWritesTheSameBuffer()
     {
         PerformTest(game =>
@@ -88,7 +88,7 @@ public class TestDynamicBufferDiscard : GraphicTestGameBase
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public void DiscardAfterBindingChangesWhatLaterDrawsRead()
     {
         PerformTest(game =>
@@ -177,7 +177,7 @@ public class TestDynamicBufferDiscard : GraphicTestGameBase
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public void DiscardAfterBindingAnIndexBufferChangesWhatLaterDrawsRead()
     {
         PerformTest(game =>
@@ -204,13 +204,13 @@ public class TestDynamicBufferDiscard : GraphicTestGameBase
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public void DiscardAfterSettingDescriptorsChangesWhatLaterDrawsRead()
     {
         DrawAfterDiscardWithDescriptors(setDescriptorsBeforeDiscard: true, readView: false);
     }
 
-    [Fact]
+    [SkippableFact]
     public void DiscardBeforeSettingDescriptorsChangesWhatLaterDrawsRead()
     {
         DrawAfterDiscardWithDescriptors(setDescriptorsBeforeDiscard: false, readView: false);

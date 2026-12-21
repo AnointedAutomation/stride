@@ -18,7 +18,7 @@ namespace Stride.Engine.Tests
         public static readonly ValueParameterKey<BlittableStruct> BlittableKey = ParameterKeys.NewValue<BlittableStruct>();
         public static readonly ObjectParameterKey<object> ObjectKey = ParameterKeys.NewObject<object>();
 
-        [Fact]
+        [SkippableFact]
         public void TestParameterCollectionResolver()
         {
             var test = new TestParameterCollectionClass();

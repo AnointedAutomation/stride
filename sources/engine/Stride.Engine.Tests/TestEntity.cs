@@ -20,7 +20,7 @@ namespace Stride.Engine.Tests
         /// <summary>
         /// Test various manipulation on Entity.Components with TransformComponent and CustomComponent
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void TestComponents()
         {
             var entity = new Entity();
@@ -98,7 +98,7 @@ namespace Stride.Engine.Tests
         /// <summary>
         /// Tests multiple components.
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void TestMultipleComponents()
         {
             // Check that TransformComponent cannot be added multiple times
@@ -127,7 +127,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(new List<EntityComponent>() { custom, custom2 }, allComponents);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestEntityAndPrefabClone()
         {
             var entity = new Entity("Parent");
@@ -171,7 +171,7 @@ namespace Stride.Engine.Tests
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestCloningBehavior()
         {
             var externalEntity = new Entity();

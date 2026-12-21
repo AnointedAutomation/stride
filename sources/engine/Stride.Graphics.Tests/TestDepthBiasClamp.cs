@@ -16,7 +16,7 @@ public class TestDepthBiasClamp : GraphicTestGameBase
     private const int TargetSize = 4;
 
     // GraphicTestGameBase asks for Level_11_0: Direct3D 11 rejects a non-zero clamp below feature level 10
-    [Fact]
+    [SkippableFact]
     public void DrawWithDepthBiasClamp()
     {
         PerformTest(game =>

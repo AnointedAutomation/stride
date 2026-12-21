@@ -20,7 +20,7 @@ namespace Stride.Engine.Tests
         /// <summary>
         /// Test conversions between entity local/world space
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void TestWorldAndLocalSpace()
         {
             var entity = new Entity();
@@ -52,7 +52,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(new Vector3(0.5f, 0.5f, 0.5f), tS1);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestSetWorldTransformation()
         {
             var scene = new Scene();
@@ -79,7 +79,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(Quaternion.Identity, rot);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestSetWorldTransformationNested()
         {
             var scene = new Scene();

@@ -50,7 +50,7 @@ namespace Stride.Engine.Tests
         /// <summary>
         /// Make sure that events are able to be consumed immediately
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void SameFrameReceive()
         {
             var key = new EventKey();
@@ -65,7 +65,7 @@ namespace Stride.Engine.Tests
         /// <summary>
         /// Make sure that we can receive events immediately even when using await/async
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void SameFrameReceiveAsync()
         {
             var test = new EventSystemTest();
@@ -103,7 +103,7 @@ namespace Stride.Engine.Tests
         /// <summary>
         /// Make sure that newly created receivers do not receive previously broadcasted events (before creation)
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void DelayedReceiverCreation()
         {
             var game = new EventSystemTest();
@@ -368,7 +368,7 @@ namespace Stride.Engine.Tests
         /// <summary>
         /// Test buffered events and receive many in one go
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void ReceiveManyCheck()
         {
             var game = new EventSystemTest();
@@ -400,7 +400,7 @@ namespace Stride.Engine.Tests
         /// <summary>
         /// Test proper Task.WaitAny behavior..
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void ReceiveFirstCheck()
         {
             var game = new EventSystemTest();
@@ -453,7 +453,7 @@ namespace Stride.Engine.Tests
         /// <summary>
         /// Test ClearEveryFrame option flag, which clears events at end of every game frame
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void EveryFrameClear()
         {
             var game = new EventSystemTest();

@@ -636,8 +636,9 @@ namespace Stride.Graphics.Regression
                 ex.Message.Contains("No compatible screen mode", StringComparison.Ordinal) ||
                 ex.Message.Contains("Cannot allocate SDL Window", StringComparison.Ordinal)))
             {
-                // Environment without a usable display/GPU or unsupported profile: treat as a pass rather than a failure.
-                return;
+                // Environment without a usable display/GPU or unsupported profile: report a real skip rather than a pass.
+                TestGameLogger.Warning("Skipping game test due to environment or profile limitation", ex);
+                throw new SkipException(ex.Message);
             }
             finally
             {

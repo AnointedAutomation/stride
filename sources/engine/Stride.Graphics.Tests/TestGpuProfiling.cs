@@ -89,8 +89,7 @@ namespace Stride.Graphics.Tests
         [SkippableFact]
         public void ProfilingScopesGiveGpuEvents()
         {
-            if (GraphicsAdapterFactory.Adapters.IsEmpty)
-                return;
+            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
             // A scope around a small clear can last less than the default minimum (1 µs) on a fast GPU
             var minimumProfileDuration = Profiler.MinimumProfileDuration;
             Profiler.MinimumProfileDuration = TimeSpan.Zero;

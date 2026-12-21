@@ -82,8 +82,7 @@ public class TestPipelineCache : GraphicTestGameBase
     [SkippableFact]
     public void BadDataIsDropped()
     {
-        if (GraphicsAdapterFactory.Adapters.IsEmpty)
-            return;
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         using var device = GraphicsDevice.New();
 
         Assert.False(device.MergePipelineCache(null));

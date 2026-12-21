@@ -22,13 +22,13 @@ namespace Stride.Graphics
         /// <summary>
         ///   Initializes the <see cref="GraphicsAdapterFactory"/>. On Desktop and WinRT, this is done statically.
         /// </summary>
-        public static void Initialize()
+        public static void Initialize(Action? enumerateOverride = null)
         {
             lock (StaticLock)
             {
                 if (!isInitialized)
                 {
-                    InitializeInternal();
+                    InitializeInternal(enumerateOverride);
                     isInitialized = true;
                 }
             }

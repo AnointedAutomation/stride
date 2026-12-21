@@ -21,7 +21,7 @@ public class TestUploadBufferThreads : GraphicTestGameBase
     ///   Every texture and buffer holds the data it was created with. Sizes of 1 MB and 4 MB (the upload buffer's minimum)
     ///   make the threads replace the upload buffer while others still copy into it.
     /// </summary>
-    [Fact]
+    [SkippableFact]
     public void ResourcesCreatedOnSeveralThreadsHoldTheirData()
     {
         PerformTest(game =>

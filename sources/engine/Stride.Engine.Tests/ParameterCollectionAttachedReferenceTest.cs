@@ -22,7 +22,7 @@ namespace Stride.Engine.Tests
     {
         public static readonly ObjectParameterKey<object> ObjectKey = ParameterKeys.NewObject<object>();
 
-        [Fact]
+        [SkippableFact]
         public void TestResolveWithoutContentManagerWarnsAndKeepsProxy()
         {
             var parameters = new ParameterCollection();
@@ -37,7 +37,7 @@ namespace Stride.Engine.Tests
             Assert.Same(proxy, parameters.Get(ObjectKey));
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestUpdateLayoutReportsUnresolvedReference()
         {
             var parameters = new ParameterCollection();
@@ -50,7 +50,7 @@ namespace Stride.Engine.Tests
             Assert.Contains(warnings, text => text.Contains(url));
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestUpdateLayoutIgnoresResolvedObjects()
         {
             var parameters = new ParameterCollection();

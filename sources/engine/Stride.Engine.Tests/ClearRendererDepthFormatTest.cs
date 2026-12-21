@@ -71,11 +71,10 @@ public class ClearRendererDepthFormatTest : EngineTestBase
         return target.GetData<float>(commandList);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ClearsDepthBufferWithoutStencil()
     {
-        if (GraphicsAdapterFactory.Adapters.IsEmpty)
-            return;
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         RunGameTest(this);
 
         Assert.NotNull(depth);

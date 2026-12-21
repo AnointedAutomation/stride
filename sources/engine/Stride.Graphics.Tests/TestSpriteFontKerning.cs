@@ -53,7 +53,7 @@ namespace Stride.Graphics.Tests
         /// so a kerning pair entry ((First &lt;&lt; 16) | Second) never matched and the offset was
         /// never applied. The second glyph must be shifted by the kerning offset.
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void KerningOffsetIsAppliedToGlyphPosition()
         {
             var positions = Enumerate(CreateFont(withKerning: true), "AV");
@@ -69,7 +69,7 @@ namespace Stride.Graphics.Tests
         /// Without a kerning pair, the second glyph sits exactly at the previous glyph's advance.
         /// This is the value the buggy code produced even when a kerning pair existed.
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void NoKerningLeavesGlyphAtAdvance()
         {
             var positions = Enumerate(CreateFont(withKerning: false), "AV");

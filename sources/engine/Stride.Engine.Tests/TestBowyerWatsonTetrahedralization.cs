@@ -10,7 +10,7 @@ namespace Stride.Engine.Tests
 {
     public class TestBowyerWatsonTetrahedralization
     {
-        [Fact]
+        [SkippableFact]
         public void TestCube()
         {
             // Build cube from (0,0,0) to (1,1,1)
@@ -28,7 +28,7 @@ namespace Stride.Engine.Tests
             AssertConnectivity(new BowyerWatsonTetrahedralization().Compute(positions));
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(4)]
         [InlineData(12)]
         [InlineData(32)]

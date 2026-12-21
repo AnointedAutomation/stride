@@ -29,7 +29,7 @@ namespace Stride.Graphics.Tests
         }
 
 
-        [Fact]
+        [SkippableFact]
         public void TestCalculateMipMapCount()
         {
             Assert.Equal(1, Texture.CalculateMipMapCount(MipMapCount.Auto, width: 0));
@@ -44,7 +44,7 @@ namespace Stride.Graphics.Tests
         }
 
         // Block-compressed mips round up to the block size (4); a non-pow2 source has unaligned mips.
-        [Theory]
+        [SkippableTheory]
         [InlineData(0, 1500, 844)]
         [InlineData(1, 752, 424)]
         [InlineData(2, 376, 212)]  // 375x211 -> 376x212
@@ -67,7 +67,7 @@ namespace Stride.Graphics.Tests
         }
 
         // Uncompressed formats keep the exact mip size, no rounding.
-        [Theory]
+        [SkippableTheory]
         [InlineData(0, 1500, 844)]
         [InlineData(2, 375, 211)]
         [InlineData(8, 5, 3)]
@@ -81,7 +81,7 @@ namespace Stride.Graphics.Tests
         }
 
         // ASTC blocks aren't 4x4: width rounds up to 8, height to 5.
-        [Theory]
+        [SkippableTheory]
         [InlineData(0, 1504, 845)]  // 1500->1504 (mult of 8), 844->845 (mult of 5)
         [InlineData(1, 752, 425)]   // 750->752, 422->425
         public void GetMipDimensionsAstcUseFormatBlockSize(int mipIndex, int expectedWidth, int expectedHeight)
@@ -94,7 +94,7 @@ namespace Stride.Graphics.Tests
             Assert.Equal(0, height % 5);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestTexture1D()
         {
             PerformTest(
@@ -115,7 +115,7 @@ namespace Stride.Graphics.Tests
                 });
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestTexture1DMipMap()
         {
             PerformTest(
@@ -163,7 +163,7 @@ namespace Stride.Graphics.Tests
                 });
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestTexture2D()
         {
             PerformTest(
@@ -187,7 +187,7 @@ namespace Stride.Graphics.Tests
                 GraphicsProfile.Level_9_1);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestTexture2DArray()
         {
             PerformTest(
@@ -339,7 +339,7 @@ namespace Stride.Graphics.Tests
             Assert.True(data.AsSpan().SequenceEqual(data2.AsSpan()));
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestTexture3DRenderTarget()
         {
             PerformTest(

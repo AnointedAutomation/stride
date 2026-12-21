@@ -9,7 +9,7 @@ namespace Stride.Engine.Tests;
 
 public class TestModelRenderStageSelection
 {
-    [Theory]
+    [SkippableTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void AddingMeshesKeepsExistingStagesAndSelectsNewMeshes(bool attachFeatureLate)

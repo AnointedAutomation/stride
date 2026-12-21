@@ -24,7 +24,7 @@ namespace Stride.Engine.Tests
         /// <summary>
         /// Check when adding an entity that the TransformProcessor and HierarchicalProcessor are corerctly added.
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void TestDefaultProcessors()
         {
             var registry = new ServiceRegistry();
@@ -130,7 +130,7 @@ namespace Stride.Engine.Tests
         /// <summary>
         /// Tests adding/removing multiple components of the same type on an entity handled by the EntityManager
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void TestMultipleComponents()
         {
             var registry = new ServiceRegistry();
@@ -243,7 +243,7 @@ namespace Stride.Engine.Tests
         /// <summary>
         /// Tests when the processor has required types.
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void TestProcessorWithRequiredTypes()
         {
             var registry = new ServiceRegistry();
@@ -311,7 +311,7 @@ namespace Stride.Engine.Tests
             Assert.Empty(customProcessor.CurrentComponentDatas);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestEntityAndChildren()
         {
             var registry = new ServiceRegistry();
@@ -361,7 +361,7 @@ namespace Stride.Engine.Tests
             Assert.Empty(transformProcessor.TransformationRoots);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestReset()
         {
             var registry = new ServiceRegistry();
@@ -395,7 +395,7 @@ namespace Stride.Engine.Tests
             Assert.Null(transformProcessor.EntityManager);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestHierarchyChanged()
         {
             var registry = new ServiceRegistry();
@@ -455,7 +455,7 @@ namespace Stride.Engine.Tests
             Assert.True(prevRootAsChildCheck);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestFlexibleProcessor()
         {
             var registry = new ServiceRegistry();
@@ -505,7 +505,7 @@ namespace Stride.Engine.Tests
             Assert.False(compTest.Proc.SystemDrawn);
         }
 
-        [Fact]
+        [SkippableFact]
         public void TestFlexibleProcessorNestedEntry()
         {
             var registry = new ServiceRegistry();

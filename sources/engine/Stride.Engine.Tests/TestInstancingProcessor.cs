@@ -123,11 +123,10 @@ namespace Stride.Engine.Tests
         /// A model component replaced in place (the entity's collection set at its index, as a live assembly reload does) gets a
         /// render model of its own from the model render processor; the instancing map follows it.
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void AModelComponentReplacedInPlaceIsMappedAgain()
         {
-            if (GraphicsAdapterFactory.Adapters.IsEmpty)
-                return;
+            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
             var game = new TestInstancingProcessor(false, 0);
             List<string> failures = null;
             game.Script.AddTask(async () =>
@@ -155,7 +154,7 @@ namespace Stride.Engine.Tests
         /// A model set to null draws nothing and throws nothing: the render model keeps its meshes until a model is set again,
         /// and the processor widens no box meanwhile. Set again, the model draws its instances.
         /// </summary>
-        [Fact]
+        [SkippableFact]
         public void AModelSetToNullDrawsNothingAndItsInstancesAgainOnceSet()
         {
             if (GraphicsAdapterFactory.Adapters.IsEmpty)
@@ -185,7 +184,7 @@ namespace Stride.Engine.Tests
             Assert.Empty(failures);
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(false, 0)]
         [InlineData(false, 1)]
         [InlineData(false, 2)]

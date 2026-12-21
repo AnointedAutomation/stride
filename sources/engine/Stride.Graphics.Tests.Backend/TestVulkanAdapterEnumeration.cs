@@ -26,9 +26,7 @@ public class TestVulkanAdapterEnumeration
         try
         {
             GraphicsAdapterFactory.Dispose();
-            GraphicsAdapterFactory.VulkanEnumerateOverride = () => throw new VkException(VkResult.ErrorIncompatibleDriver, "test");
-
-            GraphicsAdapterFactory.Initialize();
+            GraphicsAdapterFactory.Initialize(() => throw new VkException(VkResult.ErrorIncompatibleDriver, "test"));
 
             Assert.Empty(GraphicsAdapterFactory.Adapters.ToArray());
             Assert.Null(GraphicsAdapterFactory.DefaultAdapter);
@@ -36,7 +34,6 @@ public class TestVulkanAdapterEnumeration
         }
         finally
         {
-            GraphicsAdapterFactory.VulkanEnumerateOverride = null;
             GlobalLogger.GlobalMessageLogged -= onLogged;
             GraphicsAdapterFactory.Dispose();
         }
@@ -51,14 +48,12 @@ public class TestVulkanAdapterEnumeration
         try
         {
             GraphicsAdapterFactory.Dispose();
-            GraphicsAdapterFactory.VulkanEnumerateOverride = () => throw new InvalidOperationException("boom");
 
-            Assert.Throws<InvalidOperationException>(() => GraphicsAdapterFactory.Initialize());
+            Assert.Throws<InvalidOperationException>(() => GraphicsAdapterFactory.Initialize(() => throw new InvalidOperationException("boom")));
             Assert.Contains(logged, message => message.Type == LogMessageType.Error && message.Module == nameof(GraphicsAdapterFactory));
         }
         finally
         {
-            GraphicsAdapterFactory.VulkanEnumerateOverride = null;
             GlobalLogger.GlobalMessageLogged -= onLogged;
             GraphicsAdapterFactory.Dispose();
         }

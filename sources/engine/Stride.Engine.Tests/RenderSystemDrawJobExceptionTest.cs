@@ -33,8 +33,7 @@ public class RenderSystemDrawJobExceptionTest : IDisposable
     [SkippableFact]
     public void DrawJobExceptionReachesTheCallerAndTheFrameCanEnd()
     {
-        if (GraphicsAdapterFactory.Adapters.IsEmpty)
-            return;
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         Skip.IfNot(graphicsDevice.IsDeferred, "Only Direct3D 12 and Vulkan draw a stage in parallel command lists");
 
         var services = new ServiceRegistry();

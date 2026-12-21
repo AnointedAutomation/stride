@@ -11,7 +11,7 @@ namespace Stride.Engine.Tests
 {
     public class SpriteProviderTests : GameTestBase
     {
-        [Fact]
+        [SkippableFact]
         public void SpriteFromSheetTests()
         {
             var fromNullSheet = new SpriteFromSheet();
@@ -33,7 +33,7 @@ namespace Stride.Engine.Tests
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public void SpriteFromTextureTests()
         {
             PerformTest(game =>

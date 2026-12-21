@@ -28,8 +28,7 @@ namespace Stride.Engine.Tests
 
         public TestCameraProcessor()
         {
-            if (GraphicsAdapterFactory.Adapters.IsEmpty)
-                return;
+            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
 
             var services = new ServiceRegistry();
 
@@ -58,7 +57,7 @@ namespace Stride.Engine.Tests
             return camera;
         }
 
-        [Fact]
+        [SkippableFact]
         public void EnableDisable()
         {
             if (GraphicsAdapterFactory.Adapters.IsEmpty)
@@ -92,7 +91,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(camera, graphicsCompositor.Cameras[0].Camera);
         }
 
-        [Fact]
+        [SkippableFact]
         public void MoveSlot()
         {
             if (GraphicsAdapterFactory.Adapters.IsEmpty)
@@ -121,7 +120,7 @@ namespace Stride.Engine.Tests
             Assert.Null(graphicsCompositor.Cameras[0].Camera);
         }
 
-        [Fact]
+        [SkippableFact]
         public void MissingSlot()
         {
             if (GraphicsAdapterFactory.Adapters.IsEmpty)
@@ -155,7 +154,7 @@ namespace Stride.Engine.Tests
             Assert.Equal(camera, graphicsCompositor.Cameras[0].Camera);
         }
 
-        [Fact]
+        [SkippableFact]
         public void MultipleCameraEnabledSameSlot()
         {
             if (GraphicsAdapterFactory.Adapters.IsEmpty)
@@ -173,7 +172,7 @@ namespace Stride.Engine.Tests
             });
         }
 
-        [Fact]
+        [SkippableFact]
         public void MultipleCameraOneEnabledSameSlot()
         {
             if (GraphicsAdapterFactory.Adapters.IsEmpty)
@@ -188,7 +187,7 @@ namespace Stride.Engine.Tests
             cameraProcessor.Draw(context);
         }
 
-        [Fact]
+        [SkippableFact]
         public void ChangeGraphicsCompositor()
         {
             if (GraphicsAdapterFactory.Adapters.IsEmpty)

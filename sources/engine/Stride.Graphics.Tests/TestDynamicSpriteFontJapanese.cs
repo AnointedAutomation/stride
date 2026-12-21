@@ -97,7 +97,7 @@ namespace Stride.Graphics.Tests
         }
 
 
-        [Fact]
+        [SkippableFact]
         public void RunDynamicSpriteFontJapanese()
         {
             RunGameTest(new TestDynamicSpriteFontJapanese());

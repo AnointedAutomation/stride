@@ -16,7 +16,7 @@ public class ForwardRendererTransparentTargetsTest : GameTestBase
     /// Verifies the ForwardRenderer binds only as many render targets as the transparent stage declares it
     /// outputs, dropping surplus opaque MRT targets (e.g. those Local Reflections adds). See #3251.
     /// </summary>
-    [Fact]
+    [SkippableFact]
     public void BindsOnlyTransparentStageDeclaredTargets()
     {
         PerformDrawTest((game, context) =>

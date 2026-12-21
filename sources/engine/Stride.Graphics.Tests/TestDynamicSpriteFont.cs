@@ -12,7 +12,7 @@ namespace Stride.Graphics.Tests
         }
 
 
-        [Fact]
+        [SkippableFact]
         public void RunTestDynamicSpriteFont()
         {
             RunGameTest(new TestDynamicSpriteFont());

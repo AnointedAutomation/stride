@@ -15,7 +15,7 @@ namespace Stride.Engine.Tests
     {
         private const string DefaultName = "toto";
 
-        [Fact]
+        [SkippableFact]
         public void Constructor1Tests()
         {
             {
@@ -53,7 +53,7 @@ namespace Stride.Engine.Tests
             }
         }
 
-        [Fact]
+        [SkippableFact]
         public void Constructor2Tests()
         {
             PerformTest(game =>
@@ -104,7 +104,7 @@ namespace Stride.Engine.Tests
             return new Sprite(DefaultName, texture);
         }
 
-        [Fact]
+        [SkippableFact]
         public void NamePropertyTests()
         {
             PerformTest(game =>
@@ -117,7 +117,7 @@ namespace Stride.Engine.Tests
             });
         }
 
-        [Fact]
+        [SkippableFact]
         public void TexturePropertyTests()
         {
             // no checks on texture affectation for the moment.
@@ -140,7 +140,7 @@ namespace Stride.Engine.Tests
             });
         }
 
-        [Fact]
+        [SkippableFact]
         public void CenterPropertyTests()
         {
             // no checks on center affectation for the moment.
@@ -161,7 +161,7 @@ namespace Stride.Engine.Tests
             });
         }
 
-        [Fact]
+        [SkippableFact]
         public void RegionPropertyTests()
         {
             PerformTest(game =>
@@ -189,7 +189,7 @@ namespace Stride.Engine.Tests
             });
         }
         
-        [Fact]
+        [SkippableFact]
         public void OrientationPropertyTests()
         {
             PerformTest(game =>
@@ -218,7 +218,7 @@ namespace Stride.Engine.Tests
             });
         }
 
-        [Fact]
+        [SkippableFact]
         public void SizePropertyTests()
         {
             PerformTest(game =>
@@ -246,7 +246,7 @@ namespace Stride.Engine.Tests
             });
         }
 
-        [Fact]
+        [SkippableFact]
         public void SizeInPixelPropertyTests()
         {
             PerformTest(game =>
@@ -274,7 +274,7 @@ namespace Stride.Engine.Tests
             });
         }
 
-        [Fact]
+        [SkippableFact]
         public void CloneMethodTests()
         {
             PerformTest(game =>

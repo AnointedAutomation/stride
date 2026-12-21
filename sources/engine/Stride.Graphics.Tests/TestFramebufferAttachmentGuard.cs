@@ -125,7 +125,7 @@ public class TestFramebufferAttachmentGuard : GraphicTestGameBase
         });
     }
 
-    [Fact]
+    [SkippableFact]
     public void MatchingFormatsDoNotThrow()
     {
         PerformTest(game =>

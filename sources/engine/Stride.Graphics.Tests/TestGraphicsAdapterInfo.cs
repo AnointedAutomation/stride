@@ -10,7 +10,7 @@ namespace Stride.Graphics.Tests;
 /// </summary>
 public class TestGraphicsAdapterInfo
 {
-    [Fact]
+    [SkippableFact]
     public void EveryAdapterReportsItsMemory()
     {
         foreach (var adapter in GraphicsAdapterFactory.Adapters)
@@ -20,7 +20,7 @@ public class TestGraphicsAdapterInfo
         }
     }
 
-    [Fact]
+    [SkippableFact]
     public void EveryOutputDescribesItsDisplay()
     {
         foreach (var adapter in GraphicsAdapterFactory.Adapters)

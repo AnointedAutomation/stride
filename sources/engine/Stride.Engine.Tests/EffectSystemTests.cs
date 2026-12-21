@@ -12,7 +12,7 @@ namespace Stride.Engine.Tests
     /// </summary>
     public class EffectSystemTests : GameTestBase
     {
-        [Fact]
+        [SkippableFact]
         public void OnePermutationGivesOneEffect()
         {
             PerformTest(game =>

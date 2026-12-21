@@ -52,15 +52,14 @@ public class DirectionalShadowCascadeFitTests : IDisposable
         graphicsDevice?.Dispose();
     }
 
-    [Theory]
+    [SkippableTheory]
     [InlineData(LightShadowMapStabilizationMode.None, false)]
     [InlineData(LightShadowMapStabilizationMode.ViewSnapping, false)]
     [InlineData(LightShadowMapStabilizationMode.ProjectionSnapping, false)]
     [InlineData(LightShadowMapStabilizationMode.ProjectionSnapping, true)]
     public void ReversedDepthProjectionGivesTheSameCascades(LightShadowMapStabilizationMode stabilization, bool automaticDepthRange)
     {
-        if (GraphicsAdapterFactory.Adapters.IsEmpty)
-            return;
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
         var view = Matrix.LookAtRH(new Vector3(3, 4, 5), new Vector3(-2, 0.5f, -10), Vector3.UnitY);
         var projection = Matrix.PerspectiveFovRH(MathUtil.DegreesToRadians(60), 16.0f / 9.0f, Near, Far);
 

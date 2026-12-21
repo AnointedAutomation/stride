@@ -11,7 +11,7 @@ namespace Stride.Engine.Tests
 {
     public class EntitySerializerTest : GameTestBase
     {
-        [Fact]
+        [SkippableFact]
         public void TestSaveAndLoadEntities()
         {
             PerformTest(game =>

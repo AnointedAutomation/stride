@@ -120,7 +120,7 @@ namespace Stride.Engine.Tests
             }).TakeScreenshot();
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(false)]
         [InlineData(true)]
         public void RunTestGame(bool computeSkinning)
