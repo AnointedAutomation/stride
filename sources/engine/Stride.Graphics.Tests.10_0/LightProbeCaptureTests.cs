@@ -103,7 +103,7 @@ public class LightProbeCaptureTests : EmissiveBoxCaptureTestBase
         return probe;
     }
 
-    [Fact]
+    [SkippableFact]
     public void CaptureEncodesWallDirections()
     {
         var game = new LightProbeCaptureTests();

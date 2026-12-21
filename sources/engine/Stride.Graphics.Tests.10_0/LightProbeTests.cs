@@ -126,7 +126,7 @@ public class LightProbeTests : GameTestBase
         FrameGameSystem.Draw(() => { }).TakeScreenshot();
     }
 
-    [Fact]
+    [SkippableFact]
     public void RunTestGame()
     {
         RunGameTest(new LightProbeTests());

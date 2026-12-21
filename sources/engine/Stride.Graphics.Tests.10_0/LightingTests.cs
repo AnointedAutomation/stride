@@ -98,97 +98,97 @@ namespace Stride.Graphics.Tests
             FrameGameSystem.TakeScreenshot();
         }
 
-        [Fact]
+        [SkippableFact]
         public void SceneNoLighting()
         {
             RunGameTest(new LightingTests { AmbientLight = false, TestName = nameof(SceneNoLighting) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void SceneAmbientLight()
         {
             RunGameTest(new LightingTests { TestName = nameof(SceneAmbientLight) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void ScenePointLight()
         {
             RunGameTest(new LightingTests { PointLight = true, TestName = nameof(ScenePointLight) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void ScenePointLightShadowCubeMap()
         {
             RunGameTest(new LightingTests { PointLightShadowCubeMap = true, TestName = nameof(ScenePointLightShadowCubeMap) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void ScenePointLightShadowParaboloid()
         {
             RunGameTest(new LightingTests { PointLightShadowParaboloid = true, TestName = nameof(ScenePointLightShadowParaboloid) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void SceneSpotLight()
         {
             RunGameTest(new LightingTests { SpotLight = true, TestName = nameof(SceneSpotLight) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void SceneSpotLightShadow()
         {
             RunGameTest(new LightingTests { SpotLightShadow = true, TestName = nameof(SceneSpotLightShadow) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void SceneDirectionalLight()
         {
             RunGameTest(new LightingTests { DirectionalLight = true, TestName = nameof(SceneDirectionalLight) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void SceneDirectionalLightShadowOneCascade()
         {
             RunGameTest(new LightingTests { DirectionalLightShadowOneCascade = true, TestName = nameof(SceneDirectionalLightShadowOneCascade) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void SceneTwoDirectionalLightShadowOneCascade()
         {
             RunGameTest(new LightingTests { DirectionalLightShadowOneCascade = true, DirectionalLightShadowOneCascade2 = true, TestName = nameof(SceneTwoDirectionalLightShadowOneCascade) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void SceneDirectionalLightShadowOneFourCascade()
         {
             RunGameTest(new LightingTests { DirectionalLightShadowOneCascade = true, DirectionalLightShadowFourCascades = true, TestName = nameof(SceneDirectionalLightShadowOneFourCascade) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void SceneDirectionalLightShadowOneCascadePCF()
         {
             RunGameTest(new LightingTests { DirectionalLightShadowOneCascadePCF = true, TestName = nameof(SceneDirectionalLightShadowOneCascadePCF) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void SceneDirectionalLightShadowFourCascades()
         {
             RunGameTest(new LightingTests { DirectionalLightShadowFourCascades = true, TestName = nameof(SceneDirectionalLightShadowFourCascades) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void SceneSkybox()
         {
             RunGameTest(new LightingTests { Skybox = true, TestName = nameof(SceneSkybox) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void SceneSkyboxRotated()
         {
             RunGameTest(new LightingTests { SkyboxRotated = true, TestName = nameof(SceneSkyboxRotated) });
         }
 
-        [Fact]
+        [SkippableFact]
         public void SceneSkyboxMultiple()
         {
             RunGameTest(new LightingTests { Skybox = true, SkyboxRotated = true, TestName = nameof(SceneSkyboxMultiple) });

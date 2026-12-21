@@ -188,6 +188,8 @@ namespace Stride.Graphics
 
                 if (enableValidation)
                 {
+                    if (defaultInstance == null)
+                        throw new InvalidOperationException("Vulkan is not available: adapter enumeration failed, so no debug instance can be created.");
                     return debugInstance ?? (debugInstance = new GraphicsAdapterFactoryInstance(true));
                 }
                 else

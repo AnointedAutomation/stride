@@ -159,6 +159,11 @@
       <_StrideAssetCompilerGraphicsApiEnvVar Condition="'$(StrideMultiGraphicsApiHost)' == 'true'">STRIDE_GRAPHICS_API=$(StrideHostGraphicsApi)</_StrideAssetCompilerGraphicsApiEnvVar>
       <_StrideAssetCompilerEnvVars Condition="'$(_StrideAssetCompilerEnvVars)' != '' And '$(_StrideAssetCompilerGraphicsApiEnvVar)' != ''">$(_StrideAssetCompilerEnvVars);$(_StrideAssetCompilerGraphicsApiEnvVar)</_StrideAssetCompilerEnvVars>
       <_StrideAssetCompilerEnvVars Condition="'$(_StrideAssetCompilerEnvVars)' == ''">$(_StrideAssetCompilerGraphicsApiEnvVar)</_StrideAssetCompilerEnvVars>
+      <!-- Test projects compile assets that need a GPU device (e.g. skyboxes) on CI machines with no GPU.
+           Opt the asset compiler into software Vulkan, as the test host module does for the tests themselves. -->
+      <_StrideAssetCompilerSoftwareRenderingEnvVar Condition="'$(IsTestProject)' == 'true' And ('$(STRIDE_TESTS_GPU)' == '0' Or ('$(STRIDE_TESTS_GPU)' != '1' And '$([MSBuild]::IsOSPlatform(OSX))' != 'true'))">STRIDE_GRAPHICS_SOFTWARE_RENDERING=1</_StrideAssetCompilerSoftwareRenderingEnvVar>
+      <_StrideAssetCompilerEnvVars Condition="'$(_StrideAssetCompilerEnvVars)' != '' And '$(_StrideAssetCompilerSoftwareRenderingEnvVar)' != ''">$(_StrideAssetCompilerEnvVars);$(_StrideAssetCompilerSoftwareRenderingEnvVar)</_StrideAssetCompilerEnvVars>
+      <_StrideAssetCompilerEnvVars Condition="'$(_StrideAssetCompilerEnvVars)' == ''">$(_StrideAssetCompilerSoftwareRenderingEnvVar)</_StrideAssetCompilerEnvVars>
       <_StrideAssetCompilerMajor>$([System.Text.RegularExpressions.Regex]::Match('$(StrideCompileAssetCommand)', '[\\/]net(\d+)\.\d+').Groups[1].Value)</_StrideAssetCompilerMajor>
       <!-- The outer build of a multi-targeting project has no TargetFramework; the editor loads the first one, so do we. -->
       <_StrideProjectTargetFramework>$(TargetFramework)</_StrideProjectTargetFramework>

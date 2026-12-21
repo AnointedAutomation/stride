@@ -1230,7 +1230,8 @@ namespace Stride.Graphics.Regression
         public static void RequireShaderAccessSyncValidation()
         {
 #if STRIDE_GRAPHICS_API_VULKAN && DEBUG
-            bool isActive = GraphicsAdapterFactory.GetInstance(enableValidation: true).HasShaderAccessSyncValidation;
+            bool isActive = !GraphicsAdapterFactory.Adapters.IsEmpty
+                && GraphicsAdapterFactory.GetInstance(enableValidation: true).HasShaderAccessSyncValidation;
 #else
             bool isActive = false;
 #endif

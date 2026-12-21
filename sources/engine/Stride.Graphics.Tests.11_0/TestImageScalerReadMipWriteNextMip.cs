@@ -71,7 +71,7 @@ public class TestImageScalerReadMipWriteNextMip : GraphicTestGameBase
         Assert.Equal(new Vector4(1.5f, 1.5f, 3, 1), (Vector4) mip2[0]);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ImageScalerReadsMipAndRendersNextMip()
     {
         RunGameTest(new TestImageScalerReadMipWriteNextMip());

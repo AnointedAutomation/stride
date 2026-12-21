@@ -124,7 +124,7 @@ public class TestRadiancePrefilteringGgxFaceContinuity : GraphicTestGameBase
         return result;
     }
 
-    [Fact]
+    [SkippableFact]
     public void HighestLevelIsContinuousAcrossFaces()
     {
         var game = new TestRadiancePrefilteringGgxFaceContinuity();

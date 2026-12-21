@@ -74,7 +74,7 @@ public class TestUnorderedAccessAfterShaderResource : GraphicTestGameBase
         }
     }
 
-    [Fact]
+    [SkippableFact]
     public void ComputeShaderCanWriteTextureSampledBefore()
     {
         RunGameTest(new TestUnorderedAccessAfterShaderResource());
