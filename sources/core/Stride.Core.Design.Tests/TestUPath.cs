@@ -9,6 +9,9 @@ namespace Stride.Core.Design.Tests;
 
 public class TestUPath
 {
+    /// <summary>
+    /// Proves that UFile accepts the valid path forms and rejects a path that ends with a separator or is a bare root.
+    /// </summary>
     [Fact]
     public void TestUFileConstructor()
     {
@@ -47,6 +50,9 @@ public class TestUPath
         }
     }
 
+    /// <summary>
+    /// Proves that UDirectory accepts the valid directory forms, including a trailing separator and a bare root.
+    /// </summary>
     [Fact]
     public void TestUDirectoryConstructor()
     {
@@ -88,6 +94,9 @@ public class TestUPath
         }
     }
 
+    /// <summary>
+    /// Proves that FullPath keeps the leading separator of an absolute path and the normalized form of a relative one.
+    /// </summary>
     [Fact]
     public void TestUPathFullPath()
     {
@@ -107,6 +116,9 @@ public class TestUPath
         // TODO (include tests with parent and self paths .. and .)
     }
 
+    /// <summary>
+    /// Proves that HasDrive is true only for a path with a drive, which the Windows file system allows.
+    /// </summary>
     [Fact]
     public void TestUPathHasDrive()
     {
@@ -120,6 +132,9 @@ public class TestUPath
         Assert.False(new UDirectory("/").HasDrive);
     }
 
+    /// <summary>
+    /// Proves that HasDirectory is true for a path that names a directory or holds a separator.
+    /// </summary>
     [Fact]
     public void TestUPathHasDirectory()
     {
@@ -142,6 +157,9 @@ public class TestUPath
         Assert.False(new UFile("a").HasDirectory);
     }
 
+    /// <summary>
+    /// Proves that IsAbsolute and IsRelative report the opposite of each other for rooted and unrooted paths.
+    /// </summary>
     [Fact]
     public void TestUPathIsRelativeAndIsAbsolute()
     {
@@ -162,6 +180,9 @@ public class TestUPath
         }
     }
 
+    /// <summary>
+    /// Proves that IsFile tells a UFile from a UDirectory, whatever the dots in the last component.
+    /// </summary>
     [Fact]
     public void TestUPathIsFile()
     {
@@ -179,6 +200,9 @@ public class TestUPath
         Assert.False(new UDirectory(null).IsFile);
     }
 
+    /// <summary>
+    /// Proves that PathType reports Absolute for a rooted path or a drive, and Relative otherwise.
+    /// </summary>
     [Fact]
     public void TestUPathPathType()
     {
@@ -196,6 +220,9 @@ public class TestUPath
         }
     }
 
+    /// <summary>
+    /// Proves that IsNullOrEmpty covers null, empty and blank paths, and accepts a root or a drive.
+    /// </summary>
     [Fact]
     public void TestUPathIsNullOrEmpty()
     {
@@ -205,13 +232,16 @@ public class TestUPath
         Assert.True(UPath.IsNullOrEmpty(new UDirectory(null)));
         Assert.True(UPath.IsNullOrEmpty(new UDirectory("")));
         Assert.True(UPath.IsNullOrEmpty(new UDirectory(" ")));
-        Assert.True(UPath.IsNullOrEmpty(null));
+        Assert.True(UPath.IsNullOrEmpty(null!));
         Assert.False(UPath.IsNullOrEmpty(new UFile("a")));
         Assert.False(UPath.IsNullOrEmpty(new UDirectory("a")));
         Assert.False(UPath.IsNullOrEmpty(new UDirectory("C:/")));
         Assert.False(UPath.IsNullOrEmpty(new UDirectory("/")));
     }
 
+    /// <summary>
+    /// Proves that GetDrive returns the drive of a Windows path and null for a path without one.
+    /// </summary>
     [Fact]
     public void TestUPathGetDrive()
     {
@@ -227,6 +257,9 @@ public class TestUPath
         }
     }
 
+    /// <summary>
+    /// Proves that the obsolete GetDirectory returns the same directory part as GetFullDirectory.
+    /// </summary>
     [Fact]
     [Obsolete("Test GetFullDirectory instead")]
     public void TestUPathGetDirectory()
@@ -252,6 +285,9 @@ public class TestUPath
         }
     }
 
+    /// <summary>
+    /// Proves that GetParent returns the directory above a file or a directory, and stays at the root.
+    /// </summary>
     [Fact]
     public void TestUPathGetParent()
     {
@@ -303,6 +339,9 @@ public class TestUPath
         }
     }
 
+    /// <summary>
+    /// Proves that GetFullDirectory returns the directory that holds a path, as a UDirectory.
+    /// </summary>
     [Fact]
     public void TestUPathGetFullDirectory()
     {
@@ -342,6 +381,9 @@ public class TestUPath
         }
     }
 
+    /// <summary>
+    /// Proves that GetComponents splits a path into its segments, with the drive as the first segment.
+    /// </summary>
     [Fact]
     public void TestUPathGetComponents()
     {
@@ -370,6 +412,9 @@ public class TestUPath
         Assert.Equal(new UFile("c:/a/b.ext").GetComponents(), ["c:", "a", "b.ext"]);
     }
 
+    /// <summary>
+    /// Proves that equality compares the full path without case, and holds between a UFile and a UDirectory.
+    /// </summary>
     [Fact]
     public void TestUPathEquals()
     {
@@ -390,6 +435,9 @@ public class TestUPath
         Assert.False(new UFile("a/b.txt").Equals(null));
     }
 
+    /// <summary>
+    /// Proves that paths that are equal have the same hash code, and that different paths do not.
+    /// </summary>
     [Fact]
     public void TestUPathGetHashCode()
     {
@@ -402,6 +450,9 @@ public class TestUPath
         Assert.NotEqual(new UFile("/a/b").GetHashCode(), new UFile("/a/c").GetHashCode());
     }
 
+    /// <summary>
+    /// Proves that CompareTo orders paths by their text without case.
+    /// </summary>
     [Fact]
     public void TestUPathCompare()
     {
@@ -415,6 +466,9 @@ public class TestUPath
         Assert.True(new UDirectory("/b").CompareTo(new UDirectory("/a")) > 0);
     }
 
+    /// <summary>
+    /// Proves that ToString returns the full path, and that an empty path prints as an empty string.
+    /// </summary>
     [Fact]
     public void TestUPathToString()
     {
@@ -428,6 +482,9 @@ public class TestUPath
         Assert.Null(fromNull);
     }
 
+    /// <summary>
+    /// Proves that ToOSPath uses the directory separator of the running OS.
+    /// </summary>
     [Fact]
     public void TestUPathToOSPath()
     {
@@ -437,6 +494,9 @@ public class TestUPath
         Assert.Equal(string.Empty, new UDirectory(null).ToOSPath());
     }
 
+    /// <summary>
+    /// Proves that Combine resolves '.' and '..' against the base path and does not go above its root.
+    /// </summary>
     [Fact]
     public void TestUPathCombine()
     {
@@ -460,6 +520,9 @@ public class TestUPath
         }
     }
 
+    /// <summary>
+    /// Proves that MakeRelative gives the path from an anchor directory, and rejects a relative anchor.
+    /// </summary>
     [Fact]
     public void TestUPathMakeRelative()
     {
@@ -485,6 +548,9 @@ public class TestUPath
         }
     }
 
+    /// <summary>
+    /// Proves that HasDirectoryChars finds both separators in a string.
+    /// </summary>
     [Fact]
     public void TestUPathHasDirectoryChars()
     {
@@ -500,6 +566,9 @@ public class TestUPath
         Assert.False(UPath.HasDirectoryChars(null!));
     }
 
+    /// <summary>
+    /// Proves that IsValid rejects a NUL character and a separator count above the bound, and accepts the rest.
+    /// </summary>
     [Fact]
     public void TestUPathIsValid()
     {
@@ -524,6 +593,9 @@ public class TestUPath
         }
     }
 
+    /// <summary>
+    /// Proves that the full path drops repeated and trailing separators, resolves '.' and '..', and keeps a rooted path at its root.
+    /// </summary>
     [Fact]
     public void TestUPathNormalize()
     {
@@ -584,6 +656,9 @@ public class TestUPath
         }
     }
 
+    /// <summary>
+    /// Proves that GetDirectoryAndFileName returns the whole path without the drive.
+    /// </summary>
     [Fact]
     public void TestUFileGetDirectoryAndFileName()
     {
@@ -599,6 +674,9 @@ public class TestUPath
         }
     }
 
+    /// <summary>
+    /// Proves that GetFileName returns the last component, including a leading-dot name.
+    /// </summary>
     [Fact]
     public void TestUFileGetFileName()
     {
@@ -613,6 +691,9 @@ public class TestUPath
         Assert.Null(new UFile("").GetFileName());
     }
 
+    /// <summary>
+    /// Proves that GetFileExtension returns the last extension with its dot, and null when there is none.
+    /// </summary>
     [Fact]
     public void TestUFileGetFileExtension()
     {
@@ -626,6 +707,9 @@ public class TestUPath
         Assert.Null(new UFile(null).GetFileExtension());
     }
 
+    /// <summary>
+    /// Proves that GetFileNameWithoutExtension strips only the last extension.
+    /// </summary>
     [Fact]
     public void TestUFileGetFileNameWithExtension()
     {
@@ -639,6 +723,9 @@ public class TestUPath
         Assert.Null(new UFile("").GetFileNameWithoutExtension());
     }
 
+    /// <summary>
+    /// Proves that GetFullPathWithoutExtension keeps the directory and drops only the last extension.
+    /// </summary>
     [Fact]
     public void TestUFileGetFullPathWithoutExtension()
     {
@@ -656,6 +743,9 @@ public class TestUPath
         }
     }
 
+    /// <summary>
+    /// Proves that UFile.IsValid rejects a path that ends with a separator and a null argument.
+    /// </summary>
     [Fact]
     public void TestUFileIsValid()
     {
@@ -681,6 +771,9 @@ public class TestUPath
         }
     }
 
+    /// <summary>
+    /// Proves that Contains accepts a path below the directory without case, and rejects a sibling, the directory itself and a relative path.
+    /// </summary>
     [Fact]
     public void TestUDirectoryContains()
     {
@@ -701,6 +794,9 @@ public class TestUPath
         Assert.Throws<ArgumentNullException>(() => directory.Contains(null!));
     }
 
+    /// <summary>
+    /// Proves that GetDirectoryName returns the last segment of a directory path, and an empty string for a root.
+    /// </summary>
     [Fact]
     public void TestUDirectoryGetDirectoryName()
     {
