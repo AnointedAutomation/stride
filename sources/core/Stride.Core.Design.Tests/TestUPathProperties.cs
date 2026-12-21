@@ -1,4 +1,4 @@
-// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
+// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
 using FsCheck;
@@ -45,16 +45,31 @@ public static class UPathArbitraries
     public static Arbitrary<PathSegment> Segments() => Arb.From(UPathGenerators.Segment.Select(s => new PathSegment(s)));
 }
 
+/// <summary>
+/// Property-based tests for <see cref="UPath"/>, <see cref="UFile"/> and <see cref="UDirectory"/>:
+/// each runs 200 generated absolute paths and checks a rule that must hold for every path, not one example.
+/// </summary>
 public class TestUPathProperties
 {
+    /// <summary>
+    /// Verifies normalization is idempotent: normalizing an already-normalized path leaves it unchanged.
+    /// The input carries redundant "." segments so normalization has real work to do, which guards against
+    /// a normalizer that is not stable on its own output.
+    /// </summary>
     [Property(MaxTest = 200, Arbitrary = new[] { typeof(UPathArbitraries) })]
     public bool NormalizingTwiceEqualsNormalizingOnce(string p)
     {
-        var once = new UFile(p).FullPath;
+        var segments = p.Substring(1).Split('/');
+        var withDotSegments = "/" + string.Join("/./", segments);
+        var once = new UFile(withDotSegments).FullPath;
 
-        return new UFile(once).FullPath == once;
+        return string.Equals(new UFile(once).FullPath, once, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Verifies path comparison is case-insensitive: a path and its upper-case form are equal and share a hash code.
+    /// Guards the Equals and GetHashCode contract the asset cache relies on.
+    /// </summary>
     [Property(MaxTest = 200, Arbitrary = new[] { typeof(UPathArbitraries) })]
     public bool EqualPathsHaveEqualHashCodes(string p)
     {
@@ -64,6 +79,10 @@ public class TestUPathProperties
         return path.GetHashCode() == upperCase.GetHashCode() && path.Equals(upperCase);
     }
 
+    /// <summary>
+    /// Verifies that making a file path relative to a directory and combining it back yields the original file,
+    /// so MakeRelative and Combine are inverses.
+    /// </summary>
     [Property(MaxTest = 200, Arbitrary = new[] { typeof(UPathArbitraries) })]
     public bool MakeRelativeThenCombineRoundTrips(string a, string f)
     {
@@ -74,18 +93,25 @@ public class TestUPathProperties
         return UPath.Combine(directory, relative) == file;
     }
 
+    /// <summary>
+    /// Verifies that current-directory "." segments are dropped during normalization, so a path with them
+    /// normalizes to the same result as the path without them.
+    /// </summary>
     [Property(MaxTest = 200, Arbitrary = new[] { typeof(UPathArbitraries) })]
     public bool DotSegmentsAreRemoved(string p)
     {
         var segments = p.Substring(1).Split('/');
         var withDotSegments = "/" + string.Join("/./", segments);
 
-        return new UFile(withDotSegments).FullPath == new UFile(p).FullPath;
+        return string.Equals(new UFile(withDotSegments).FullPath, new UFile(p).FullPath, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Verifies that a parent ".." segment cancels the segment immediately before it during normalization.
+    /// </summary>
     [Property(MaxTest = 200, Arbitrary = new[] { typeof(UPathArbitraries) })]
     public bool ParentSegmentCancelsTheSegmentBeforeIt(string p, PathSegment s)
     {
-        return new UDirectory(p + "/" + s.Value + "/..").FullPath == new UDirectory(p).FullPath;
+        return string.Equals(new UDirectory(p + "/" + s.Value + "/..").FullPath, new UDirectory(p).FullPath, StringComparison.Ordinal);
     }
 }
