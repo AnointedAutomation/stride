@@ -29,7 +29,7 @@ public class DataMemberRangeAttribute : Attribute
     {
         if (double.IsNaN(min)) throw new ArgumentOutOfRangeException(nameof(min));
         if (decimals < 0 || decimals > MaxDecimalPlaces)
-            throw new ArgumentOutOfRangeException(nameof(decimals), decimals, $"DataMemberRange: decimalPlaces must be between 0 and {MaxDecimalPlaces}. For a minimum and a maximum, write [DataMemberRange(minimum: x, maximum: y)]; for decimal places, write [DataMemberRange(minimum: x, decimalPlaces: y)].");
+            throw new ArgumentOutOfRangeException(nameof(decimals), decimals, $"DataMemberRange: The decimalPlaces must be between 0 and {MaxDecimalPlaces}. For a minimum and a maximum, write [DataMemberRange(minimum: x, maximum: y)]; for decimal places, write [DataMemberRange(minimum: x, decimalPlaces: y)].");
         Minimum = min;
         DecimalPlaces = decimals;
     }
@@ -54,7 +54,7 @@ public class DataMemberRangeAttribute : Attribute
             throw new ArgumentException("The smallStep should be lesser or equal to the largeStep.", nameof(smallStep));
 
         if (decimalPlaces < -1 || decimalPlaces > MaxDecimalPlaces)
-            throw new ArgumentOutOfRangeException(nameof(decimalPlaces), decimalPlaces, $"DataMemberRange: decimalPlaces must be between 0 and {MaxDecimalPlaces}, or -1 to leave it unset. Use [DataMemberRange(minimum: x, decimalPlaces: y)].");
+            throw new ArgumentOutOfRangeException(nameof(decimalPlaces), decimalPlaces, $"DataMemberRange: The decimalPlaces must be between 0 and {MaxDecimalPlaces}, or -1 to leave it unset. Use [DataMemberRange(minimum: x, decimalPlaces: y)].");
         
         DecimalPlaces = decimalPlaces == -1 ? null : decimalPlaces;
         Minimum = double.IsNaN(minimum) ? null : minimum;
