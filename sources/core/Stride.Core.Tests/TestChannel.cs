@@ -142,6 +142,31 @@ public class TestChannel
     }
 
     /// <summary>
+    /// Proves that a send from outside a micro thread with the PreferSender preference delivers the value to a waiting
+    /// receiver and leaves nothing in the channel.
+    /// </summary>
+    [Fact]
+    public void Send_OutsideMicroThreadWithWaitingReceiver_PreferSender_DeliversValue()
+    {
+        Scheduler scheduler = new Scheduler();
+        Channel<int> channel = new Channel<int> { Preference = ChannelPreference.PreferSender };
+        List<string> log = new List<string>();
+
+        scheduler.Add(async () =>
+        {
+            int value = await channel.Receive();
+            log.Add($"received:{value}");
+        });
+        scheduler.Run();
+
+        channel.Send(42);
+        scheduler.Run();
+
+        Assert.Equal(new[] { "received:42" }, log);
+        Assert.Equal(0, channel.Balance);
+    }
+
+    /// <summary>
     /// Proves that a receive from outside a micro thread, with a waiting sender, delivers the value and that
     /// the caller continues immediately while the sender runs when the scheduler is next pumped.
     /// </summary>
