@@ -184,6 +184,21 @@ class TestSmellGateTests(unittest.TestCase):
                                         "src/Foo.cs": class_with_body("        Thread.Sleep(10);")})
         self.assertEqual((status, output), (0, []))
 
+    def test_expression_body_with_an_assertion_passes(self):
+        # An expression body is judged like a block body: Assert. in it means the test is not reported.
+        status, output = self.run_gate({"README.md": "base\n"}, {"README.md": "base\n", "tests/Sample.cs": source(
+            "public class Sample", "{", "    [Fact]", "    public void Method() => Assert.True(true);", "}")})
+        self.assertEqual((status, output), (0, []))
+
+    def test_expression_body_without_an_assertion_fails(self):
+        # An expression body with no Assert., .Should or Throws is reported at the attribute line.
+        status, output = self.run_gate({"README.md": "base\n"}, {"README.md": "base\n", "tests/Sample.cs": source(
+            "public class Sample", "{", "    [Fact]", "    public void Method() => DoSomething();", "}")})
+        self.assertEqual(status, 1)
+        self.assertEqual(output, [
+            "tests/Sample.cs:3: NOASSERT: [Fact]",
+            "::error file=tests/Sample.cs,line=3,title=NOASSERT::Test method added without an assertion"])
+
     def test_fact_with_an_assertion_passes(self):
         status, output = self.run_gate({"README.md": "base\n"}, {"README.md": "base\n", "tests/Sample.cs": source(
             "public class Sample", "{", "    [Fact]", "    public void Method()", "    {",
@@ -218,6 +233,34 @@ class TestSmellGateTests(unittest.TestCase):
                                            "    {", '        var path = @"C:\\temp\\";', "        Assert.True(true);",
                                            "    }", "}")})
         self.assertEqual((status, output), (0, []))
+
+    # The step summary gets a Markdown table with one row per finding.
+    def test_step_summary_lists_the_findings(self):
+        summary = os.path.join(self.directory.name, "summary.md")
+        self.addCleanup(os.environ.pop, "GITHUB_STEP_SUMMARY", None)
+        os.environ["GITHUB_STEP_SUMMARY"] = summary
+        status, output = self.run_gate({"tests/Sample.cs": class_with_body()},
+                                       {"tests/Sample.cs": class_with_body("        Thread.Sleep(10);",
+                                                                           "        Assert.True(true);")})
+        self.assertEqual(status, 1)
+        self.assertEqual(output, [
+            "tests/Sample.cs:5: SLEEP: Thread.Sleep(10);",
+            "::error file=tests/Sample.cs,line=5,title=SLEEP::Thread.Sleep added in a test"])
+        with open(summary, encoding="utf-8") as file:
+            self.assertEqual(file.read(), "| File | Line | Rule | Code |\n"
+                                         "| --- | ---: | --- | --- |\n"
+                                         "| tests/Sample.cs | 5 | SLEEP | `Thread.Sleep(10);` |\n")
+
+    # With no findings the step summary says so instead of a table.
+    def test_step_summary_when_there_are_no_findings(self):
+        summary = os.path.join(self.directory.name, "summary.md")
+        self.addCleanup(os.environ.pop, "GITHUB_STEP_SUMMARY", None)
+        os.environ["GITHUB_STEP_SUMMARY"] = summary
+        status, output = self.run_gate({"README.md": "base\n"},
+                                       {"README.md": "base\n", "tests/Unrelated.cs": source("public class Unrelated { }")})
+        self.assertEqual((status, output), (0, []))
+        with open(summary, encoding="utf-8") as file:
+            self.assertEqual(file.read(), "No test smells added.\n")
 
 
 if __name__ == "__main__":
