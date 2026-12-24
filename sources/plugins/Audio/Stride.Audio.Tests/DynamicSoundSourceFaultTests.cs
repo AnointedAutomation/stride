@@ -138,7 +138,8 @@ namespace Stride.Audio.Tests
                 instance = new SoundInstance(engine, engine.DefaultListener, source, 44100, mono: true);
                 source.Attach(instance);
 
-                // The source is never played: it stays idle and owns all of its free buffers.
+                // The source is never played: it stays idle and owns all of its free buffers, so the worker
+                // must sleep even though the source can still be filled.
                 await Task.Delay(200);
                 var updatesAfterSettling = source.UpdateCount;
                 await Task.Delay(1000);
@@ -147,6 +148,45 @@ namespace Stride.Audio.Tests
                 // A 10 ms sleep gives about 100 updates per second, spinning gives thousands.
                 Assert.True(updatesWhileIdle < 300, $"The worker busy-spun on an idle source: {updatesWhileIdle} updates in one second.");
                 Assert.Equal(0, source.FillCount);
+            }
+            finally
+            {
+                instance?.Dispose();
+                engine.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Proves that stopping a source stops the worker from spinning: the stopped source still has free
+        /// buffers, but the worker sleeps instead of looping on it.
+        /// </summary>
+        [SkippableFact]
+        public async Task WorkerDoesNotBusySpinAfterSourceStops()
+        {
+            var engine = AudioEngineFactory.NewAudioEngine(new AudioDevice());
+            SoundInstance instance = null;
+            try
+            {
+                SkipWithoutAudioDevice(engine);
+                var source = new ProbeSoundSource(throwOnFill: false);
+                instance = new SoundInstance(engine, engine.DefaultListener, source, 44100, mono: true);
+                source.Attach(instance);
+
+                source.Play();
+                Assert.True(await WaitUntil(() => source.FillCount > 0 && source.IsPausedOrPlaying), "The source never played.");
+
+                source.Stop();
+                Assert.True(await WaitUntil(() => !source.IsPausedOrPlaying), "The source did not stop.");
+                await Task.Delay(100); // Let the worker settle on the stop before measuring.
+
+                var fillsAfterStop = source.FillCount;
+                var updatesAfterStopping = source.UpdateCount;
+                await Task.Delay(1000);
+                var updatesWhileStopped = source.UpdateCount - updatesAfterStopping;
+
+                // A 10 ms sleep gives about 100 updates per second, spinning gives thousands.
+                Assert.True(updatesWhileStopped < 300, $"The worker busy-spun on a stopped source: {updatesWhileStopped} updates in one second.");
+                Assert.Equal(fillsAfterStop, source.FillCount);
             }
             finally
             {

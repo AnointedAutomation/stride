@@ -380,6 +380,11 @@ namespace Stride.Audio
             }
         }
 
+        // The fill and the worker wake-up decision share this condition: a source with free buffers but no
+        // play state is idle and must not keep the worker awake.
+        private static bool ShouldFill(DynamicSoundSource source)
+            => source.isSourcePausedOrPlaying && source.CanFill;
+
         private static unsafe void Worker()
         {
             var toRemove = new List<DynamicSoundSource>();
@@ -494,7 +499,7 @@ namespace Stride.Audio
                             continue;
                         }
 
-                        if (source.CanFill && source.isSourcePausedOrPlaying)
+                        if (ShouldFill(source))
                             source.ExtractAndFillData();
                     }
                     catch (Exception e)
@@ -509,8 +514,8 @@ namespace Stride.Audio
                 var buffersShouldBeFill = false;
                 foreach (var source in Sources)
                 {
-                    // Same condition as the fill above: an idle source always has a free buffer and never gets filled.
-                    if (!source.faulted && source.isSourcePausedOrPlaying && source.CanFill)
+                    // A faulted source is neither filled nor allowed to keep the worker awake.
+                    if (!source.faulted && ShouldFill(source))
                     {
                         buffersShouldBeFill = true;
                         break;
