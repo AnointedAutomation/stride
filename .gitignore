@@ -134,3 +134,10 @@ project.lock.json
 
 # Solution filters narrowed to the suites a run needs (build/tools/Stride.TestSuites)
 *.filtered.slnf
+
+# Python bytecode cache
+__pycache__/
+*.pyc
+
+# WPF markup compiler temp projects
+*_wpftmp.csproj
