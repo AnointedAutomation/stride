@@ -236,7 +236,7 @@ public sealed class TestPluginStates : IDisposable
             safe.RegisterSession(new FakeSession(), new LoggerResult());
             Assert.Contains(other, normal.SessionPlugins);
             Assert.Contains(plugin, safe.SessionPlugins);
-            Assert.Empty(safe.PluginStatuses.Where(x => x.State == PluginState.Off));
+            Assert.DoesNotContain(safe.PluginStatuses, x => x.State == PluginState.Off);
         }
         finally
         {
