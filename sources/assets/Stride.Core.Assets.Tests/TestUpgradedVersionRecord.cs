@@ -660,10 +660,20 @@ public class TestUpgradedVersionRecord : IDisposable
     public void AProjectFileThatCantBeWrittenIsReportedWithoutStep()
     {
         var game = WriteProject("Game", """<PackageReference Include="UpgradeRecord.SecondStepThrows" Version="1.0.0" />""");
-        File.SetAttributes(game, FileAttributes.ReadOnly);
+        var projectContent = File.ReadAllBytes(game);
         try
         {
-            LoadAndSave(game, out var report);
+            LoadAndSave(game, out var report, parameters => parameters.PackageUpgradeRequested = (_, _) =>
+            {
+                // The project is evaluated and cached before it is saved: replacing the file with a directory
+                // makes the save fail on every platform, including when the test runs as root.
+                if (!Directory.Exists(game))
+                {
+                    File.Delete(game);
+                    Directory.CreateDirectory(game);
+                }
+                return PackageUpgradeRequestedAnswer.Upgrade;
+            });
 
             Assert.Equal(new Dictionary<string, UpgradeStepStatus>
             {
@@ -676,7 +686,10 @@ public class TestUpgradedVersionRecord : IDisposable
         }
         finally
         {
-            File.SetAttributes(game, FileAttributes.Normal);
+            if (Directory.Exists(game))
+                Directory.Delete(game, recursive: true);
+            if (!File.Exists(game))
+                File.WriteAllBytes(game, projectContent);
         }
     }
 
