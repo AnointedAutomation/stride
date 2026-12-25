@@ -1,6 +1,7 @@
 // Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
+using Stride.Core.Reflection;
 using Stride.Core.Yaml.Serialization;
 using Xunit;
 
@@ -294,6 +295,48 @@ public class TagTypeRestrictionTests
 
         Assert.Contains(typeof(ContractProbe).FullName!, exception.Message);
         Assert.Contains("is not assignable", exception.Message);
+    }
+
+    /// <summary>
+    /// A registry passed to RegisterAssembly decides only for types in that assembly, and does not change the settings' own registry.
+    /// </summary>
+    [Fact]
+    public void ForeignRegistryDecidesOnlyForItsAssembly()
+    {
+        var settings = new SerializerSettings { RestrictTagTypes = true };
+        settings.RegisterAssembly(typeof(TagTypeRestrictionTests).Assembly);
+
+        var foreign = new AttributeRegistry();
+        foreign.Register(typeof(Exception), new DataContractAttribute());
+        settings.TagTypeRegistry.RegisterAssembly(typeof(Exception).Assembly, foreign);
+
+        // The foreign registry decides for a type in its assembly.
+        Assert.Equal(typeof(Exception), settings.TagTypeRegistry.TypeFromTag(TagFor(typeof(Exception)), out _));
+
+        // The settings' own registry is unchanged: a plain type from the test assembly is still refused.
+        Assert.ThrowsAny<YamlException>(() => settings.TagTypeRegistry.TypeFromTag(TagFor(typeof(PlainProbe)), out _));
+        Assert.Null(settings.Attributes.GetAttribute<DataContractAttribute>(typeof(PlainProbe)));
+    }
+
+    /// <summary>
+    /// The settings' own attribute registry takes precedence over a foreign one for the same assembly, in either registration order.
+    /// </summary>
+    [Fact]
+    public void SettingsRegistryTakesPrecedenceOverForeignRegistry()
+    {
+        // A foreign registry registered first is replaced when the settings register the assembly.
+        var settings = new SerializerSettings { RestrictTagTypes = true };
+        var foreign = new AttributeRegistry();
+        foreign.Register(typeof(PlainProbe), new DataContractAttribute());
+        settings.TagTypeRegistry.RegisterAssembly(typeof(TagTypeRestrictionTests).Assembly, foreign);
+        settings.RegisterAssembly(typeof(TagTypeRestrictionTests).Assembly);
+        Assert.ThrowsAny<YamlException>(() => settings.TagTypeRegistry.TypeFromTag(TagFor(typeof(PlainProbe)), out _));
+
+        // A foreign registry registered later does not replace the settings' own registry.
+        settings = new SerializerSettings { RestrictTagTypes = true };
+        settings.RegisterAssembly(typeof(TagTypeRestrictionTests).Assembly);
+        settings.TagTypeRegistry.RegisterAssembly(typeof(TagTypeRestrictionTests).Assembly, foreign);
+        Assert.ThrowsAny<YamlException>(() => settings.TagTypeRegistry.TypeFromTag(TagFor(typeof(PlainProbe)), out _));
     }
 
     private static Type ResolveTag(Type type)

@@ -83,7 +83,7 @@ public sealed class TestAssetCollection
         assets.AssetFilterPattern = "TestEditor";
 
         Assert.Contains(assets.AvailableAssetFilters, x => x.Category == FilterCategory.AssetName && x.Filter == "TestEditor");
-        var typeFilter = Assert.Single(assets.AvailableAssetFilters.Where(x => x.Category == FilterCategory.AssetType));
+        var typeFilter = Assert.Single(assets.AvailableAssetFilters, x => x.Category == FilterCategory.AssetType);
         Assert.Equal(typeof(TestEditorAsset).FullName, typeFilter.Filter);
         assets.AddAssetFilter(typeFilter);
 

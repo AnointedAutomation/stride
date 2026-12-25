@@ -90,6 +90,8 @@ namespace Stride.Core.Yaml.Serialization
         private readonly List<Assembly> lookupAssemblies;
         private readonly object lockCache = new object();
         private IAttributeRegistry attributeRegistry;
+        private readonly Dictionary<Assembly, IAttributeRegistry> assemblyAttributeRegistries = new();
+        private readonly HashSet<Assembly> ownAssemblyRegistries = new();
 
         /// <summary>
         /// Initializes a new instance of the <see cref="YamlAssemblyRegistry"/> class.
@@ -136,9 +138,20 @@ namespace Stride.Core.Yaml.Serialization
         {
             if (assembly == null) throw new ArgumentNullException(nameof(assembly));
             if (attributeRegistry == null) throw new ArgumentNullException(nameof(attributeRegistry));
-            // The settings own the attribute registry, which decides on its own which types a tag may name.
-            if (attributeRegistry != AttributeRegistry)
-                throw new ArgumentException("The attribute registry must be the one of the serializer settings.", nameof(attributeRegistry));
+            // Keep the registry for this assembly only. The settings' own registry takes precedence for an
+            // assembly it registers; otherwise the first foreign registry registered for the assembly decides.
+            lock (lockCache)
+            {
+                if (attributeRegistry == this.attributeRegistry)
+                {
+                    ownAssemblyRegistries.Add(assembly);
+                    assemblyAttributeRegistries.Remove(assembly);
+                }
+                else if (!ownAssemblyRegistries.Contains(assembly))
+                {
+                    assemblyAttributeRegistries.TryAdd(assembly, attributeRegistry);
+                }
+            }
 
             // Add automatically the assembly for lookup
             if (!lookupAssemblies.Contains(assembly))
@@ -314,6 +327,16 @@ namespace Stride.Core.Yaml.Serialization
             return Uri.EscapeUriString(tagName);
         }
 
+        private IAttributeRegistry GetAttributeRegistry(Assembly assembly)
+        {
+            lock (lockCache)
+            {
+                if (assembly != null && assemblyAttributeRegistries.TryGetValue(assembly, out var registry))
+                    return registry;
+            }
+            return attributeRegistry;
+        }
+
         private bool IsAllowedTagType(Type type)
         {
             if (type == null)
@@ -322,7 +345,7 @@ namespace Stride.Core.Yaml.Serialization
             if (tagMappedTypes.Contains(type))
                 return true;
 
-            if (attributeRegistry.GetAttribute<DataContractAttribute>(type) != null)
+            if (GetAttributeRegistry(type.Assembly).GetAttribute<DataContractAttribute>(type) != null)
                 return true;
 
             if (type.IsArray)
