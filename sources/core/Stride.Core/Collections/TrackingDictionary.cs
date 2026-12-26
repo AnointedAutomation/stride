@@ -14,7 +14,7 @@ namespace Stride.Core.Collections;
 /// </summary>
 /// <remarks>
 /// Underlying storage is done with a <see cref="Dictionary{TKey,TValue}"/>.
-/// Events follow the timing contract of <see cref="ITrackingCollectionChanged.CollectionChanged"/>, with Index -1 and the key in Key.
+/// Events follow the timing contract of <see cref="ITrackingCollectionChanged.CollectionChanged"/>, with Index -1 and the key in Key. Unlike list collections, Clear removes each key immediately after its Remove event, so earlier keys are already absent when later handlers run.
 /// </remarks>
 /// <typeparam name="TKey">The type of the key.</typeparam>
 /// <typeparam name="TValue">The type of the value.</typeparam>
@@ -97,7 +97,7 @@ public class TrackingDictionary<TKey, TValue> : IDictionary<TKey, TValue>, IDict
     }
 
     /// <summary>
-    /// Setting an existing key raises Remove with the old value, stores the new value, then raises Add with Item = new value, OldItem = old value, CollectionChanged = false. Setting a new key raises only Add with CollectionChanged = true.
+    /// Setting an existing key raises Remove with the old value, stores the new value, then raises Add with Item = new value, OldItem = old value, CollectionChanged = false. Setting a new key raises only Add with CollectionChanged = true and OldItem = default(TValue).
     /// </summary>
     public TValue this[TKey key]
     {
@@ -135,7 +135,7 @@ public class TrackingDictionary<TKey, TValue> : IDictionary<TKey, TValue>, IDict
     }
 
     /// <summary>
-    /// Raises Remove once per key, each just before that key is removed, in key enumeration order.
+    /// Raises Remove once per key, each just before that key is removed, in key enumeration order. Keys removed by earlier handlers are already gone when later handlers run.
     /// </summary>
     public void Clear()
     {

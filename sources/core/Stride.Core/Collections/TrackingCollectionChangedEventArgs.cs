@@ -39,7 +39,7 @@ public class TrackingCollectionChangedEventArgs : EventArgs
     public object? Item { get; }
 
     /// <summary>
-    /// For Add raised by a set, the replaced item or value; null for other events.
+    /// For an Add raised by setting an existing index or key, the replaced item or value; for an Add raised by setting a new dictionary key, default(TValue); null for other events.
     /// </summary>
     public object? OldItem { get; }
 
