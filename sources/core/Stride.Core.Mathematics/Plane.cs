@@ -44,6 +44,20 @@ namespace Stride.Core.Mathematics;
 /// and the line output of PlaneIntersectsPlane use N.P = D.
 /// For the plane y = 1 with normal (0, 1, 0), D is -1 in the first form and 1 in the second.
 /// A plane built in one form gives the wrong sign to the other form's helpers; negate D to convert.
+/// 
+/// Audit table for sign convention:
+/// - N.P + D = 0 form (positive D pushes plane opposite to normal): 
+///   Three-point constructor, DotCoordinate, Project, point Intersects, BoundingFrustum,
+///   CollisionHelper.DistancePlanePoint, CollisionHelper.ClosestPointPlanePoint,
+///   CollisionHelper.LinePlaneIntersection, CollisionHelper.PlaneIntersectsPlane,
+///   CollisionHelper.FrustumContainsBox, SortModeDistance, VisibilityGroup
+/// - N.P = D form (positive D pushes plane along normal): 
+///   Point-normal constructor (Plane(Vector3, Vector3)), 
+///   CollisionHelper.Distance (plane-sphere), 
+///   PlaneIntersectsPlane line output,
+///   Plane.Distance from point, Plane.Project point onto plane,
+///   Plane.ClosestPoint on plane, Plane.Negate, Plane.Normalize,
+///   Plane.Transform, Plane.Scale, Plane.op_Division, Plane.op_Multiply
 /// </remarks>
 [DataContract]
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
