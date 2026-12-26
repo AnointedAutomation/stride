@@ -5,8 +5,6 @@
 
 #if defined(WINDOWS_DESKTOP) || defined(UWP) || defined(WINDOWS_STORE) || defined(WINDOWS_PHONE) || !defined(__clang__)
 
-#include <atomic>
-
 #include "../../../deps/NativePath/NativePath.h"
 #include "../../../deps/NativePath/NativeThreading.h"
 #include "../../../deps/NativePath/NativeDynamicLinking.h"
@@ -75,6 +73,7 @@ extern "C" {
 #define XAUDIO2_DEFAULT_SAMPLERATE      0             // Used in CreateMasteringVoice
 #define BYTE char
 #define UINT64 unsigned __int64 
+#define LONG64 __int64
 #define _In_opt_z_
 #define FAILED(hr) (((HRESULT)(hr)) < 0)
 #define _Inout_
@@ -1260,6 +1259,10 @@ extern "C" {
 			(void)listener;
 		}
 
+		// Declared rather than included: <intrin.h> is not on the include path of the native build.
+		__int64 _InterlockedExchange64(volatile __int64* target, __int64 value);
+		__int64 _InterlockedCompareExchange64(volatile __int64* target, __int64 exchange, __int64 comparand);
+
 		struct xnAudioSource : IXAudio2VoiceCallback
 		{
 			IXAudio2MasteringVoice* mastering_voice_;
@@ -1286,8 +1289,22 @@ extern "C" {
 
 			// Sample counter of the voice when the current stream (or loop) began: XAudio2 resets SamplesPlayed on a flush,
 			// so every flush resets this field too. The XAudio2 callbacks write it while xnAudioSourceGetPosition reads it
-			// on the game thread, and a 64-bit write is not atomic on x86.
-			std::atomic<UINT64> samplesAtBegin{ 0 };
+			// on the game thread, and a plain 64-bit access tears on 32-bit x86: it is read and written atomically.
+			// Signed LONG64, because the Interlocked64 intrinsics take signed operands. At 48 kHz, 2^63 samples
+			// is more than 6 million years, so the sign cannot matter.
+			volatile LONG64 samplesAtBegin = 0;
+
+			// The Win32 interlocked operations without <intrin.h>: the native build compiles with -nobuiltininc and
+			// links no C++ runtime. Clang compiles these two into the atomic instructions of each target.
+			LONG64 GetSamplesAtBegin()
+			{
+				return _InterlockedCompareExchange64(&samplesAtBegin, 0, 0);
+			}
+
+			void SetSamplesAtBegin(LONG64 value)
+			{
+				_InterlockedExchange64(&samplesAtBegin, value);
+			}
 
 			void __stdcall OnVoiceProcessingPassStart(UINT32 BytesRequired) override;
 
@@ -1467,7 +1484,7 @@ extern "C" {
 				}
 
 				source->source_voice_->FlushSourceBuffers();
-				source->samplesAtBegin.store(0);
+				source->SetSamplesAtBegin(0);
 				source->source_voice_->SubmitSourceBuffer(&source->single_buffer_, NULL);
 			}
 		}
@@ -1511,7 +1528,7 @@ extern "C" {
 			{
 				XAUDIO2_VOICE_STATE state;
 				source->GetState(&state);
-				source->samplesAtBegin.store(state.SamplesPlayed);
+				source->SetSamplesAtBegin(static_cast<LONG64>(state.SamplesPlayed));
 			}
 
 			source->pause_ = false;
@@ -1560,9 +1577,9 @@ extern "C" {
 			XAUDIO2_VOICE_STATE state;
 			source->GetState(&state);
 
-			// Subtract as signed: both counters are 64-bit unsigned, so an unsigned difference would wrap to about 1.8e19
+			// Subtract as signed: both counters are 64-bit, so an unsigned difference would wrap to about 1.8e19
 			// if the voice ever counted fewer samples than the snapshot.
-			const __int64 samplesSinceBegin = static_cast<__int64>(state.SamplesPlayed) - static_cast<__int64>(source->samplesAtBegin.load());
+			const __int64 samplesSinceBegin = static_cast<__int64>(state.SamplesPlayed) - source->GetSamplesAtBegin();
 
 			if (!source->streamed_)
 				return double(static_cast<__int64>(source->single_buffer_.PlayBegin) + samplesSinceBegin) / double(source->sampleRate_);
@@ -1659,7 +1676,7 @@ extern "C" {
 					XAUDIO2_VOICE_STATE state;
 					GetState(&state);
 
-					samplesAtBegin.store(state.SamplesPlayed);
+					SetSamplesAtBegin(static_cast<LONG64>(state.SamplesPlayed));
 				}
 			}
 		}
@@ -1692,7 +1709,7 @@ extern "C" {
 				XAUDIO2_VOICE_STATE state;
 				GetState(&state);
 
-				samplesAtBegin.store(state.SamplesPlayed);
+				SetSamplesAtBegin(static_cast<LONG64>(state.SamplesPlayed));
 			}
 		}
 
@@ -1742,7 +1759,7 @@ extern "C" {
 			source->apply3DLock_.Lock();
 
 			source->source_voice_->FlushSourceBuffers();
-			source->samplesAtBegin.store(0);
+			source->SetSamplesAtBegin(0);
 
 			source->apply3DLock_.Unlock();
 		}
@@ -1753,7 +1770,7 @@ extern "C" {
 
 			source->source_voice_->Stop();
 			source->source_voice_->FlushSourceBuffers();
-			source->samplesAtBegin.store(0);
+			source->SetSamplesAtBegin(0);
 			source->playing_ = false;
 			source->pause_ = false;
 
