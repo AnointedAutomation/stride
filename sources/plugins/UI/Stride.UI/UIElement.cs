@@ -1096,11 +1096,11 @@ namespace Stride.UI
         }
 
         /// <summary>
-        /// Finds an element that has the provided identifier name in the element children.
+        /// Finds the first element with the provided name in this element and its visual descendants.
         /// </summary>
         /// <param name="name">The name of the requested element.</param>
         /// <returns>The requested element. This can be null if no matching element was found.</returns>
-        /// <remarks>If several elements with the same name exist return the first found</remarks>
+        /// <remarks>The search is depth first: this element is checked first, then each visual child and its descendants in order. If several elements have the same name, the first one found is returned, so an element whose own name matches is returned before any child with that name.</remarks>
         public UIElement FindName(string name)
         {
             if (Name == name)
