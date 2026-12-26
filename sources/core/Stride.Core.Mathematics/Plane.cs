@@ -45,19 +45,25 @@ namespace Stride.Core.Mathematics;
 /// For the plane y = 1 with normal (0, 1, 0), D is -1 in the first form and 1 in the second.
 /// A plane built in one form gives the wrong sign to the other form's helpers; negate D to convert.
 /// 
-/// Audit table for sign convention:
-/// - N.P + D = 0 form (positive D pushes plane opposite to normal): 
-///   Three-point constructor, DotCoordinate, Project, point Intersects, BoundingFrustum,
-///   CollisionHelper.DistancePlanePoint, CollisionHelper.ClosestPointPlanePoint,
-///   CollisionHelper.LinePlaneIntersection, CollisionHelper.PlaneIntersectsPlane,
-///   CollisionHelper.FrustumContainsBox, SortModeDistance, VisibilityGroup
-/// - N.P = D form (positive D pushes plane along normal): 
-///   Point-normal constructor (Plane(Vector3, Vector3)), 
-///   CollisionHelper.Distance (plane-sphere), 
-///   PlaneIntersectsPlane line output,
-///   Plane.Distance from point, Plane.Project point onto plane,
-///   Plane.ClosestPoint on plane, Plane.Negate, Plane.Normalize,
-///   Plane.Transform, Plane.Scale, Plane.op_Division, Plane.op_Multiply
+/// Audit of the sign convention of D by member:
+/// - N.P + D = 0 form (positive D pushes the plane opposite to the normal):
+///   Plane(Vector3, Vector3, Vector3), DotCoordinate, Project,
+///   Intersects(Vector3), the Intersects(Ray) overloads,
+///   Intersects(Vector3, Vector3, Vector3), Intersects(BoundingBox),
+///   Intersects(BoundingSphere), BoundingFrustum,
+///   CollisionHelper.PlaneIntersectsPoint, RayIntersectsPlane,
+///   PlaneIntersectsTriangle, PlaneIntersectsBox, PlaneIntersectsSphere,
+///   FrustumContainsBox
+/// - N.P = D form (positive D pushes the plane along the normal):
+///   Plane(Vector3, Vector3), CollisionHelper.DistancePlanePoint,
+///   ClosestPointPlanePoint, LinePlaneIntersection,
+///   PlaneIntersectsPlane line output, Intersects(Plane, out Ray) line output,
+///   SortModeDistance, VisibilityGroup
+/// - Sign-agnostic (keep the input convention) or stored as given:
+///   Plane(float), Plane(float, float, float, float), Plane(Vector3, float),
+///   Plane(float[]), the indexer, Dot, DotNormal, Negate, Normalize,
+///   Transform, Multiply, operator *, operator -, ToArray, PlaneIntersectsPlane
+///   (bool overload)
 /// </remarks>
 [DataContract]
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
