@@ -140,6 +140,7 @@ public static class CollisionHelper
 
     /// <summary>
     /// Determines the closest point between a <see cref="Plane"/> and a point.
+    /// Assumes the N.P = D form.
     /// </summary>
     /// <param name="plane">The plane to test.</param>
     /// <param name="point">The point to test.</param>
@@ -225,6 +226,7 @@ public static class CollisionHelper
 
     /// <summary>
     /// Determines the distance between a <see cref="Plane"/> and a point.
+    /// Assumes the N.P = D form. Returns N.P - D.
     /// </summary>
     /// <param name="plane">The plane to test.</param>
     /// <param name="point">The point to test.</param>
@@ -357,6 +359,7 @@ public static class CollisionHelper
 
     /// <summary>
     /// Determines whether there is an intersection between a Line and a <see cref="Plane"/>.
+    /// Assumes the N.P = D form.
     /// </summary>
     /// <param name="plane">The plane to test.</param>
     /// <param name="point1">The first point of the line to test.</param>
@@ -511,6 +514,7 @@ public static class CollisionHelper
 
     /// <summary>
     /// Determines whether there is an intersection between a <see cref="Ray"/> and a <see cref="Plane"/>.
+    /// Assumes the N.P + D = 0 form.
     /// </summary>
     /// <param name="ray">The ray to test.</param>
     /// <param name="plane">The plane to test.</param>
@@ -549,6 +553,7 @@ public static class CollisionHelper
 
     /// <summary>
     /// Determines whether there is an intersection between a <see cref="Ray"/> and a <see cref="Plane"/>.
+    /// Assumes the N.P + D = 0 form.
     /// </summary>
     /// <param name="ray">The ray to test.</param>
     /// <param name="plane">The plane to test</param>
@@ -980,6 +985,7 @@ public static class CollisionHelper
 
     /// <summary>
     /// Determines whether there is an intersection between a <see cref="Plane"/> and a point.
+    /// Assumes the N.P + D = 0 form; a point with N.P + D greater than 0 is in front of the plane.
     /// </summary>
     /// <param name="plane">The plane to test.</param>
     /// <param name="point">The point to test.</param>
@@ -1024,6 +1030,7 @@ public static class CollisionHelper
     /// as a <see cref="Ray"/>, or a zero ray if there was no intersection.</param>
     /// <returns>Whether the two objects intersected.</returns>
     /// <remarks>
+    /// Assumes the N.P = D form for both planes.
     /// Although a ray is set to have an origin, the ray returned by this method is really
     /// a line in three dimensions which has no real origin. The ray is considered valid when
     /// both the positive direction is used and when the negative direction is used.
@@ -1060,6 +1067,7 @@ public static class CollisionHelper
 
     /// <summary>
     /// Determines whether there is an intersection between a <see cref="Plane"/> and a triangle.
+    /// Assumes the N.P + D = 0 form.
     /// </summary>
     /// <param name="plane">The plane to test.</param>
     /// <param name="vertex1">The first vertex of the triangle to test.</param>
@@ -1086,6 +1094,7 @@ public static class CollisionHelper
 
     /// <summary>
     /// Determines whether there is an intersection between a <see cref="Plane"/> and a <see cref="BoundingBox"/>.
+    /// Assumes the N.P + D = 0 form.
     /// </summary>
     /// <param name="plane">The plane to test.</param>
     /// <param name="box">The box to test.</param>
@@ -1120,6 +1129,7 @@ public static class CollisionHelper
 
     /// <summary>
     /// Determines whether there is an intersection between a <see cref="Plane"/> and a <see cref="BoundingSphere"/>.
+    /// Assumes the N.P + D = 0 form.
     /// </summary>
     /// <param name="plane">The plane to test.</param>
     /// <param name="sphere">The sphere to test.</param>
@@ -1464,6 +1474,7 @@ public static class CollisionHelper
     /// <summary>
     /// Determines whether a <see cref="BoundingFrustum" /> intersects or contains an AABB determined by its center and extent.
     /// Faster variant specific for frustum culling.
+    /// Assumes the N.P + D = 0 form for the frustum planes, with the frustum interior on the positive side.
     /// </summary>
     /// <param name="frustum">The frustum.</param>
     /// <param name="boundingBoxExt">The bounding box ext.</param>

@@ -36,6 +36,15 @@ namespace Stride.Core.Mathematics;
 /// <summary>
 /// Represents a plane in three dimensional space.
 /// </summary>
+/// <remarks>
+/// The members do not all use the same sign for <see cref="D"/>. The three-point constructor,
+/// DotCoordinate, Project, the point overload of Intersects, <see cref="BoundingFrustum"/> and the
+/// intersection tests of <see cref="CollisionHelper"/> use N.P + D = 0. The point-normal
+/// constructor, CollisionHelper.DistancePlanePoint, ClosestPointPlanePoint, LinePlaneIntersection
+/// and the line output of PlaneIntersectsPlane use N.P = D.
+/// For the plane y = 1 with normal (0, 1, 0), D is -1 in the first form and 1 in the second.
+/// A plane built in one form gives the wrong sign to the other form's helpers; negate D to convert.
+/// </remarks>
 [DataContract]
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
@@ -46,12 +55,13 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
     public Vector3 Normal;
 
     /// <summary>
-    /// The distance of the plane along its normal from the origin.
+    /// The constant term of the plane equation. Its sign depends on the member that set it; see the remarks on <see cref="Plane"/>.
     /// </summary>
     public float D;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Stride.Core.Mathematics.Plane"/> struct.
+    /// D is stored as given; no sign convention is applied.
     /// </summary>
     /// <param name="value">The value that will be assigned to all components.</param>
     public Plane(float value)
@@ -61,11 +71,12 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Stride.Core.Mathematics.Plane"/> struct.
+    /// D is stored as given; no sign convention is applied.
     /// </summary>
     /// <param name="a">The X component of the normal.</param>
     /// <param name="b">The Y component of the normal.</param>
     /// <param name="c">The Z component of the normal.</param>
-    /// <param name="d">The distance of the plane along its normal from the origin.</param>
+    /// <param name="d">The constant term of the plane equation, stored as given.</param>
     public Plane(float a, float b, float c, float d)
     {
         Normal.X = a;
@@ -76,6 +87,8 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Plane"/> struct.
+    /// Uses N.P = D: D is set to Dot(normal, point).
+    /// Example: point (0, 1, 0), normal (0, 1, 0) gives D == 1.
     /// </summary>
     /// <param name="point">Any point that lies along the plane.</param>
     /// <param name="normal">The normal vector to the plane.</param>
@@ -87,9 +100,10 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Stride.Core.Mathematics.Plane"/> struct.
+    /// D is stored as given; no sign convention is applied.
     /// </summary>
     /// <param name="value">The normal of the plane.</param>
-    /// <param name="d">The distance of the plane along its normal from the origin</param>
+    /// <param name="d">The constant term of the plane equation, stored as given.</param>
     public Plane(Vector3 value, float d)
     {
         Normal = value;
@@ -98,6 +112,9 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Stride.Core.Mathematics.Plane"/> struct.
+    /// Uses N.P + D = 0: D is set to -Dot(Normal, point1). The normal is normalized and points
+    /// toward a viewer who sees the points counter-clockwise.
+    /// Example: (-1, 1, -1), (-1, 1, 1), (1, 1, 1) gives Normal (0, 1, 0) and D == -1.
     /// </summary>
     /// <param name="point1">First point of a triangle defining the plane.</param>
     /// <param name="point2">Second point of a triangle defining the plane.</param>
@@ -123,6 +140,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Stride.Core.Mathematics.Plane"/> struct.
+    /// D is stored as given; no sign convention is applied.
     /// </summary>
     /// <param name="values">The values to assign to the A, B, C, and D components of the plane. This must be an array with four elements.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="values"/> is <c>null</c>.</exception>
@@ -142,6 +160,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Gets or sets the component at the specified index.
+    /// D is stored as given; no sign convention is applied.
     /// </summary>
     /// <value>The value of the A, B, C, or D component, depending on the index.</value>
     /// <param name="index">The index of the component to access. Use 0 for the A component, 1 for the B component, 2 for the C component, and 3 for the D component.</param>
@@ -177,6 +196,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Negates a plane by negating all its coefficients, which result in a plane in opposite direction.
+    /// Keeps the sign convention of the input plane.
     /// </summary>
     public void Negate()
     {
@@ -188,6 +208,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Changes the coefficients of the normal vector of the plane to make it of unit length.
+    /// Keeps the sign convention of the input plane.
     /// </summary>
     public void Normalize()
     {
@@ -201,6 +222,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Creates an array containing the elements of the plane.
+    /// D is stored as given; no sign convention is applied.
     /// </summary>
     /// <returns>A four-element array containing the components of the plane.</returns>
     public float[] ToArray()
@@ -210,6 +232,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Determines if there is an intersection between the current object and a point.
+    /// Assumes the N.P + D = 0 form.
     /// </summary>
     /// <param name="point">The point to test.</param>
     /// <returns>Whether the two objects intersected.</returns>
@@ -220,6 +243,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Determines if there is an intersection between the current object and a <see cref="Stride.Core.Mathematics.Ray"/>.
+    /// Assumes the N.P + D = 0 form.
     /// </summary>
     /// <param name="ray">The ray to test.</param>
     /// <returns>Whether the two objects intersected.</returns>
@@ -231,6 +255,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Determines if there is an intersection between the current object and a <see cref="Stride.Core.Mathematics.Ray"/>.
+    /// Assumes the N.P + D = 0 form.
     /// </summary>
     /// <param name="ray">The ray to test.</param>
     /// <param name="distance">When the method completes, contains the distance of the intersection,
@@ -243,6 +268,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Determines if there is an intersection between the current object and a <see cref="Stride.Core.Mathematics.Ray"/>.
+    /// Assumes the N.P + D = 0 form.
     /// </summary>
     /// <param name="ray">The ray to test.</param>
     /// <param name="point">When the method completes, contains the point of intersection,
@@ -265,6 +291,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Determines if there is an intersection between the current object and a <see cref="Stride.Core.Mathematics.Plane"/>.
+    /// Assumes the N.P = D form when it computes the line of intersection.
     /// </summary>
     /// <param name="plane">The plane to test.</param>
     /// <param name="line">When the method completes, contains the line of intersection
@@ -277,6 +304,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Determines if there is an intersection between the current object and a triangle.
+    /// Assumes the N.P + D = 0 form.
     /// </summary>
     /// <param name="vertex1">The first vertex of the triangle to test.</param>
     /// <param name="vertex2">The second vertex of the triagnle to test.</param>
@@ -289,6 +317,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Determines if there is an intersection between the current object and a <see cref="Stride.Core.Mathematics.BoundingBox"/>.
+    /// Assumes the N.P + D = 0 form.
     /// </summary>
     /// <param name="box">The box to test.</param>
     /// <returns>Whether the two objects intersected.</returns>
@@ -299,6 +328,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Determines if there is an intersection between the current object and a <see cref="Stride.Core.Mathematics.BoundingSphere"/>.
+    /// Assumes the N.P + D = 0 form.
     /// </summary>
     /// <param name="sphere">The sphere to test.</param>
     /// <returns>Whether the two objects intersected.</returns>
@@ -309,6 +339,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Scales the plane by the given scaling factor.
+    /// Keeps the sign convention of the input plane.
     /// </summary>
     /// <param name="value">The plane to scale.</param>
     /// <param name="scale">The amount by which to scale the plane.</param>
@@ -323,6 +354,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Scales the plane by the given scaling factor.
+    /// Keeps the sign convention of the input plane.
     /// </summary>
     /// <param name="value">The plane to scale.</param>
     /// <param name="scale">The amount by which to scale the plane.</param>
@@ -334,6 +366,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Calculates the dot product of the specified vector and plane.
+    /// Returns N.X*X + N.Y*Y + N.Z*Z + D*W.
     /// </summary>
     /// <param name="left">The source plane.</param>
     /// <param name="right">The source vector.</param>
@@ -345,6 +378,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Calculates the dot product of the specified vector and plane.
+    /// Returns N.X*X + N.Y*Y + N.Z*Z + D*W.
     /// </summary>
     /// <param name="left">The source plane.</param>
     /// <param name="right">The source vector.</param>
@@ -356,6 +390,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Calculates the dot product of a specified vector and the normal of the plane plus the distance value of the plane.
+    /// Returns N.P + D, the signed distance for a normalized plane in the N.P + D = 0 form.
     /// </summary>
     /// <param name="left">The source plane.</param>
     /// <param name="right">The source vector.</param>
@@ -367,6 +402,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Calculates the dot product of a specified vector and the normal of the plane plus the distance value of the plane.
+    /// Returns N.P + D, the signed distance for a normalized plane in the N.P + D = 0 form.
     /// </summary>
     /// <param name="left">The source plane.</param>
     /// <param name="right">The source vector.</param>
@@ -400,6 +436,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Projects a point onto a plane.
+    /// Assumes the N.P + D = 0 form.
     /// </summary>
     /// <param name="plane">The plane to project the point to.</param>
     /// <param name="point">The point to project.</param>
@@ -415,6 +452,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Projects a point onto a plane.
+    /// Assumes the N.P + D = 0 form.
     /// </summary>
     /// <param name="plane">The plane to project the point to.</param>
     /// <param name="point">The point to project.</param>
@@ -427,11 +465,12 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Creates a plane of unit length.
+    /// Keeps the sign convention of the input coefficients.
     /// </summary>
     /// <param name="normalX">The X component of the normal.</param>
     /// <param name="normalY">The Y component of the normal.</param>
     /// <param name="normalZ">The Z component of the normal.</param>
-    /// <param name="planeD">The distance of the plane along its normal from the origin.</param>
+    /// <param name="planeD">The constant term of the plane equation.</param>
     /// <param name="result">When the method completes, contains the normalized plane.</param>
     public static void Normalize(float normalX, float normalY, float normalZ, float planeD, out Plane result)
     {
@@ -445,6 +484,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Changes the coefficients of the normal vector of the plane to make it of unit length.
+    /// Keeps the sign convention of the input plane.
     /// </summary>
     /// <param name="plane">The source plane.</param>
     /// <param name="result">When the method completes, contains the normalized plane.</param>
@@ -460,6 +500,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Changes the coefficients of the normal vector of the plane to make it of unit length.
+    /// Keeps the sign convention of the input plane.
     /// </summary>
     /// <param name="plane">The source plane.</param>
     /// <returns>The normalized plane.</returns>
@@ -471,6 +512,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Negates a plane by negating all its coefficients, which result in a plane in opposite direction.
+    /// Keeps the sign convention of the input plane.
     /// </summary>
     /// <param name="plane">The source plane.</param>
     /// <param name="result">When the method completes, contains the flipped plane.</param>
@@ -484,6 +526,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Negates a plane by negating all its coefficients, which result in a plane in opposite direction.
+    /// Keeps the sign convention of the input plane.
     /// </summary>
     /// <param name="plane">The source plane.</param>
     /// <returns>The flipped plane.</returns>
@@ -494,6 +537,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Transforms a normalized plane by a quaternion rotation.
+    /// Keeps the sign convention of the input plane.
     /// </summary>
     /// <param name="plane">The normalized source plane.</param>
     /// <param name="rotation">The quaternion rotation.</param>
@@ -525,6 +569,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Transforms a normalized plane by a quaternion rotation.
+    /// Keeps the sign convention of the input plane.
     /// </summary>
     /// <param name="plane">The normalized source plane.</param>
     /// <param name="rotation">The quaternion rotation.</param>
@@ -559,6 +604,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Transforms an array of normalized planes by a quaternion rotation.
+    /// Keeps the sign convention of the input planes.
     /// </summary>
     /// <param name="planes">The array of normalized planes to transform.</param>
     /// <param name="rotation">The quaternion rotation.</param>
@@ -599,6 +645,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Transforms a normalized plane by a matrix.
+    /// Keeps the sign convention of the input plane.
     /// </summary>
     /// <param name="plane">The normalized source plane.</param>
     /// <param name="transformation">The transformation matrix.</param>
@@ -620,6 +667,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Transforms a normalized plane by a matrix.
+    /// Keeps the sign convention of the input plane.
     /// </summary>
     /// <param name="plane">The normalized source plane.</param>
     /// <param name="transformation">The transformation matrix.</param>
@@ -643,6 +691,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Transforms an array of normalized planes by a matrix.
+    /// Keeps the sign convention of the input planes.
     /// </summary>
     /// <param name="planes">The array of normalized planes to transform.</param>
     /// <param name="transformation">The transformation matrix.</param>
@@ -663,6 +712,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Scales a plane by the given value.
+    /// Keeps the sign convention of the input plane.
     /// </summary>
     /// <param name="scale">The amount by which to scale the plane.</param>
     /// <param name="plane">The plane to scale.</param>
@@ -674,6 +724,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Scales a plane by the given value.
+    /// Keeps the sign convention of the input plane.
     /// </summary>
     /// <param name="plane">The plane to scale.</param>
     /// <param name="scale">The amount by which to scale the plane.</param>
@@ -685,6 +736,7 @@ public struct Plane : IEquatable<Plane>, ISpanFormattable, IIntersectableWithRay
 
     /// <summary>
     /// Negates a plane by negating all its coefficients, which result in a plane in opposite direction.
+    /// Keeps the sign convention of the input plane.
     /// </summary>
     /// <returns>The negated plane.</returns>
     public static Plane operator -(Plane plane)
