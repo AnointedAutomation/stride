@@ -14,6 +14,7 @@ namespace Stride.Core.Collections;
 /// </summary>
 /// <remarks>
 /// Underlying storage is done with a <see cref="Dictionary{TKey,TValue}"/>.
+/// Events follow the timing contract of <see cref="ITrackingCollectionChanged.CollectionChanged"/>, with Index -1 and the key in Key.
 /// </remarks>
 /// <typeparam name="TKey">The type of the key.</typeparam>
 /// <typeparam name="TValue">The type of the value.</typeparam>
@@ -50,7 +51,9 @@ public class TrackingDictionary<TKey, TValue> : IDictionary<TKey, TValue>, IDict
         innerDictionary = [];
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Adds the entry, then raises Add with Key, Item = value, CollectionChanged = true.
+    /// </summary>
     public void Add(TKey key, TValue value)
     {
         innerDictionary.Add(key, value);
@@ -69,7 +72,9 @@ public class TrackingDictionary<TKey, TValue> : IDictionary<TKey, TValue>, IDict
         get { return innerDictionary.Keys; }
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// If the key exists, raises Remove with Key and Item = the value before removing it.
+    /// </summary>
     public bool Remove(TKey key)
     {
         var collectionChanged = itemRemoved;
@@ -91,7 +96,9 @@ public class TrackingDictionary<TKey, TValue> : IDictionary<TKey, TValue>, IDict
         get { return innerDictionary.Values; }
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Setting an existing key raises Remove with the old value, stores the new value, then raises Add with Item = new value, OldItem = old value, CollectionChanged = false. Setting a new key raises only Add with CollectionChanged = true.
+    /// </summary>
     public TValue this[TKey key]
     {
         get
@@ -119,13 +126,17 @@ public class TrackingDictionary<TKey, TValue> : IDictionary<TKey, TValue>, IDict
         }
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Adds the entry, then raises Add with Key, Item = value, CollectionChanged = true.
+    /// </summary>
     public void Add(KeyValuePair<TKey, TValue> item)
     {
         Add(item.Key, item.Value);
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Raises Remove once per key, each just before that key is removed, in key enumeration order.
+    /// </summary>
     public void Clear()
     {
         var collectionChanged = itemRemoved;
@@ -166,7 +177,9 @@ public class TrackingDictionary<TKey, TValue> : IDictionary<TKey, TValue>, IDict
         get { return ((IDictionary<TKey, TValue>)innerDictionary).IsReadOnly; }
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Removes the entry without raising any event.
+    /// </summary>
     public bool Remove(KeyValuePair<TKey, TValue> item)
     {
         var collectionChanged = itemRemoved;
