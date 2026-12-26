@@ -20,8 +20,8 @@ A companion states what it carries with `StridePackageKind` (which also makes it
   <StridePackageKind>Assets</StridePackageKind>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="Stride.Core.Assets" Version="4.5.0" />
-  <PackageReference Include="Stride.AssetCompiler" Version="4.5.0" IncludeAssets="build;buildTransitive" />
+  <PackageReference Include="Stride.Core.Assets" Version="..." />
+  <PackageReference Include="Stride.AssetCompiler" Version="..." />
   <ProjectReference Include="..\MyPlugin\MyPlugin.csproj" />
 </ItemGroup>
 ```
@@ -77,17 +77,44 @@ The game's executable project builds the `Assets` companions declared along its 
 
 ## Creating a plugin
 
-- **Game Studio**: *Plugin* in the session's *New project* list. Asks for the name and, when several game libraries own a `GameSettings` asset, which one references the plugin (the current project's game is proposed first). The three projects join the solution and the chosen game library gets the `ProjectReference`. *Plugin* in the startup dialog creates a solution holding only the plugin, named after it: asset editing works there (the editor's own default settings and preview compositors), there is just no game to run.
+- **Game Studio**: can be created in an existing solution or as a new Stride project. For the former, the runtime plugin (C# project without the `StridePackageKind` property) gets added as a reference to the package containing the Game Settings asset (a user can pick which one if there are multiple).
 - **Command line**: with the [`stride` CLI](../../sources/launcher/README.md) or a `dotnet new` install of `Stride.Templates.Games`:
   ```bash
   dotnet new stride-plugin -n MyPlugin -o MyPlugin
-  dotnet sln MyGame.slnx add MyPlugin/MyPlugin/MyPlugin.csproj MyPlugin/MyPlugin.Assets/MyPlugin.Assets.csproj MyPlugin/MyPlugin.Editor/MyPlugin.Editor.csproj
-  dotnet add MyGame.Game reference MyPlugin/MyPlugin/MyPlugin.csproj
+  dotnet solution add MyPlugin/MyPlugin MyPlugin/MyPlugin.Assets MyPlugin/MyPlugin.Editor
+  dotnet add MyGame.Game reference MyPlugin/MyPlugin
   ```
+
+There are two plugin templates which you can use:
+
+* `stride-plugin` - an empty plugin containing the bare necessities.
+* `stride-plugin-example` - a plugin with an example asset, a component with a custom icon and a gizmo.
 
 The name can be dotted, as NuGet package ids usually are: `Acme.Fog` gives the projects `Acme.Fog`, `Acme.Fog.Assets` and `Acme.Fog.Editor` and the namespace `Acme.Fog`, while the types and the asset file extension take the last segment (`FogComponent`, `FogAsset`, `.sdfog`).
 
-The template's content is small but complete: a component and a content type (runtime), an asset with its compiler, its asset template and the component's icon (Assets), the plugin class with a gizmo (Editor). The template source is [samples/Plugin/Plugin](../../samples/Plugin/Plugin).
+### Templates in a package of their own
+
+A plugin can also bring game templates and asset packs to the people who use it: a template package (NuGet type `Template`, tag `stride-template`, a dependency on `Stride.Core` at the engine version it is made for) that they add from the *Template packages* window of the cross-platform Game Studio or with `stride template add`. Its game templates then show on the start screen (in *Other* unless they name a group) and in `stride new list`, and its asset packs in the New Game window under the package's id. See [Third-party template packages](../../sources/templates/README.md#third-party-template-packages).
+
+The runtime package names its template package as a companion of kind `Templates`, by project or by package:
+
+```xml
+<!-- MyPlugin.csproj -->
+<ItemGroup>
+  <StrideCompanionProject Include="..\MyPlugin.Templates\MyPlugin.Templates.csproj" Kind="Templates" />
+  <!-- or, when the template package comes from a feed -->
+  <StrideCompanionPackage Include="MyPlugin.Templates" Version="1.2.0" Kind="Templates" />
+</ItemGroup>
+```
+
+A project that uses the plugin then has its templates at hand: the *Add asset pack* window of the cross-platform Game Studio (Project menu, and the context menu of a package in the solution explorer) lists the asset packs under *From this project's plugins*, at the version the plugin names, and downloads the package when it is missing. No question is asked for this download, since the project already loads the code of the plugin. Its game templates show on the start screen from then on.
+
+- `Kind="Templates"` is written on the project item too, unlike the `Assets` and `Editor` companions, whose projects say what they are. Without it, a build of the plugin would have to restore the template project to learn its kind. The template project is asked for its id and version only when the runtime is packed (`dotnet pack`), and the packed `.sdpkg` records them.
+- No host loads a `Templates` companion: the asset compiler and the sessions of Game Studio skip it, and the build of a game does not restore it. It can have no `Replaces` and no `Toolkit`.
+- Publish the template package with the runtime: the version recorded is the one that Game Studio looks for. When it finds none, the window says so and shows the other packs.
+- An asset pack that uses the plugin's asset types says so with `Requires`: the plugin is then added to the project with the pack. See [Packages a pack requires](../../sources/templates/README.md#packages-a-pack-requires).
+
+A small project that references the `Stride.Templates.Build` package makes such a package with `dotnet pack`, from the plugin's sample game and packs; a sample's reference to the plugin's own projects becomes a reference to their packages. See [Making a template package](../../sources/templates/README.md#making-a-template-package).
 
 ## Building and packing
 

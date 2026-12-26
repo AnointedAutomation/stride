@@ -12,6 +12,7 @@
                     xmlns:yaml="using:Stride.Core.Yaml"
                     xmlns:io="using:Stride.Core.IO"
                     xmlns:math="using:Stride.Core.Mathematics"
+                    xmlns:numerics="using:System.Numerics"
                     xmlns:s="using:System"
                     x:Class="Stride.Core.Assets.Editor.Avalonia.Views.DefaultPropertyTemplateProviders">
   <ResourceDictionary.MergedDictionaries>
@@ -148,7 +149,7 @@
     <Setter Property="SelectedItem" Value="{Binding NodeValue}"/>
     <Setter Property="ItemsSource" Value="{Binding Type, Converter={sd:EnumValues}, Mode=OneWay}"/>
     <Setter Property="ItemTemplate">
-      <DataTemplate DataType="cpqvm:NodeViewModel">
+      <DataTemplate x:DataType="s:Enum">
         <TextBlock Text="{Binding Converter={sd:EnumToDisplayName}}"/>
       </DataTemplate>
     </Setter>
@@ -1092,7 +1093,7 @@
   </caev:TypeMatchTemplateProvider>
 
   <!-- Provider for Vector2 -->
-  <caev:TypeMatchTemplateProvider x:Key="Vector2PropertyTemplateProvider" Type="{x:Type math:Vector2}" caev:PropertyViewHelper.TemplateCategory="PropertyEditor">
+  <caev:TypeMatchTemplateProvider x:Key="Vector2PropertyTemplateProvider" Type="{x:Type numerics:Vector2}" caev:PropertyViewHelper.TemplateCategory="PropertyEditor">
     <DataTemplate DataType="cpqvm:NodeViewModel">
       <sd:Vector2Editor x:Name="VectorEditor"
                         Value="{Binding NodeValue, Converter={caec:DifferentValuesToNull}, UpdateSourceTrigger=Explicit}"
@@ -1107,7 +1108,7 @@
   </caev:TypeMatchTemplateProvider>
 
   <!-- Provider for Vector3 -->
-  <caev:TypeMatchTemplateProvider x:Key="Vector3PropertyTemplateProvider" Type="{x:Type math:Vector3}" caev:PropertyViewHelper.TemplateCategory="PropertyEditor">
+  <caev:TypeMatchTemplateProvider x:Key="Vector3PropertyTemplateProvider" Type="{x:Type numerics:Vector3}" caev:PropertyViewHelper.TemplateCategory="PropertyEditor">
     <DataTemplate DataType="cpqvm:NodeViewModel">
       <sd:Vector3Editor x:Name="VectorEditor"
                         Value="{Binding NodeValue, Converter={caec:DifferentValuesToNull}, UpdateSourceTrigger=Explicit}"
@@ -1122,7 +1123,7 @@
   </caev:TypeMatchTemplateProvider>
 
   <!-- Provider for Vector4 -->
-  <caev:TypeMatchTemplateProvider x:Key="Vector4PropertyTemplateProvider" Type="{x:Type math:Vector4}" caev:PropertyViewHelper.TemplateCategory="PropertyEditor">
+  <caev:TypeMatchTemplateProvider x:Key="Vector4PropertyTemplateProvider" Type="{x:Type numerics:Vector4}" caev:PropertyViewHelper.TemplateCategory="PropertyEditor">
     <DataTemplate DataType="cpqvm:NodeViewModel">
       <sd:Vector4Editor x:Name="VectorEditor"
                         Value="{Binding NodeValue, Converter={caec:DifferentValuesToNull}, UpdateSourceTrigger=Explicit}"
@@ -1207,7 +1208,7 @@
   </caev:TypeMatchTemplateProvider>
 
   <!-- Provider for Quaternion -->
-  <caev:TypeMatchTemplateProvider x:Key="QuaternionPropertyTemplateProvider" Type="{x:Type math:Quaternion}" caev:PropertyViewHelper.TemplateCategory="PropertyEditor">
+  <caev:TypeMatchTemplateProvider x:Key="QuaternionPropertyTemplateProvider" Type="{x:Type numerics:Quaternion}" caev:PropertyViewHelper.TemplateCategory="PropertyEditor">
     <DataTemplate DataType="cpqvm:NodeViewModel">
       <sd:QuaternionEditor x:Name="QuaternionEditor"
                            Value="{Binding NodeValue, Converter={caec:DifferentValuesToNull}, UpdateSourceTrigger=Explicit}"
@@ -1222,7 +1223,7 @@
   </caev:TypeMatchTemplateProvider>
 
   <!-- Provider for Matrix -->
-  <caev:TypeMatchTemplateProvider x:Key="MatrixPropertyTemplateProvider" Type="{x:Type math:Matrix}" caev:PropertyViewHelper.TemplateCategory="PropertyEditor">
+  <caev:TypeMatchTemplateProvider x:Key="MatrixPropertyTemplateProvider" Type="{x:Type numerics:Matrix4x4}" caev:PropertyViewHelper.TemplateCategory="PropertyEditor">
     <DataTemplate DataType="cpqvm:NodeViewModel">
       <sd:MatrixEditor x:Name="MatrixEditor"
                        Value="{Binding NodeValue, Converter={caec:DifferentValuesToNull}, UpdateSourceTrigger=Explicit}"
@@ -1259,11 +1260,12 @@
   <caev:TypeMatchTemplateProvider x:Key="UDirectoryPropertyTemplateProvider" Type="{x:Type io:UDirectory}" caev:PropertyViewHelper.TemplateCategory="PropertyEditor">
     <DataTemplate DataType="cpqvm:NodeViewModel">
       <DockPanel>
-        <Button DockPanel.Dock="Right"
-                Content="..."
+        <Button DockPanel.Dock="Right" Theme="{StaticResource ImageButtonTheme}"
                 IsVisible="{Binding [HasCommand_BrowseDirectory], FallbackValue={x:False}}"
                 Command="{Binding [BrowseDirectory]}"
-                ToolTip.Tip="{sd:LocalizeString Browse directory, Context=Tooltip}"/>
+                ToolTip.Tip="{sd:LocalizeString Browse directory, Context=Tooltip}">
+          <Image Source="{StaticResource ImageBrowse}" Width="16" Height="16"/>
+        </Button>
         <TextBox Margin="2"
                  Text="{Binding NodeValue, Converter={sd:Chained {caec:DifferentValuesToNull}, {sd:UDirectoryToString}}, UpdateSourceTrigger=Explicit}">
           <Interaction.Behaviors>
@@ -1281,11 +1283,12 @@
   <caev:TypeMatchTemplateProvider x:Key="UFilePropertyTemplateProvider" Type="{x:Type io:UFile}" caev:PropertyViewHelper.TemplateCategory="PropertyEditor">
     <DataTemplate DataType="cpqvm:NodeViewModel">
       <DockPanel>
-        <Button DockPanel.Dock="Right"
-                Content="..."
+        <Button DockPanel.Dock="Right" Theme="{StaticResource ImageButtonTheme}"
                 IsVisible="{Binding [HasCommand_BrowseFile], FallbackValue={x:False}}"
                 Command="{Binding [BrowseFile]}"
-                ToolTip.Tip="{sd:LocalizeString Browse file, Context=Tooltip}"/>
+                ToolTip.Tip="{sd:LocalizeString Browse file, Context=Tooltip}">
+          <Image Source="{StaticResource ImageBrowse}" Width="16" Height="16"/>
+        </Button>
         <TextBox Margin="2"
                  Text="{Binding NodeValue, Converter={sd:Chained {caec:DifferentValuesToNull}, {sd:UFileToString}}, UpdateSourceTrigger=Explicit}">
           <Interaction.Behaviors>
@@ -1349,13 +1352,22 @@
                         ToolTip.Tip="{sd:LocalizeString Invert selection, Context=ToolTip}"/>
               </UniformGrid>
               <ListBox Margin="0" Padding="2"
-                       Background="Transparent" BorderThickness="0" SelectionMode="Multiple"
+                       Background="Transparent" BorderThickness="0" SelectionMode="Multiple,Toggle"
                        ItemsSource="{Binding Type, Converter={sd:EnumValues}, Mode=OneWay}">
+                <Interaction.Behaviors>
+                  <caeb:FlagEnumSelectionBehavior Value="{Binding NodeValue, Converter={caec:DifferentValuesToNull}}"/>
+                </Interaction.Behaviors>
+                <!-- No virtualization: a recycled item would write its old state to the selection, through the two-way binding of its check box -->
+                <ListBox.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel/>
+                  </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
                 <ListBox.ItemContainerTheme>
                   <ControlTheme TargetType="ListBoxItem">
                     <Setter Property="Template">
                       <ControlTemplate TargetType="ListBoxItem">
-                        <CheckBox IsChecked="{TemplateBinding IsSelected}">
+                        <CheckBox IsChecked="{TemplateBinding IsSelected, Mode=TwoWay}">
                           <ContentPresenter Content="{TemplateBinding ContentControl.Content}"
                                             ContentTemplate="{TemplateBinding ContentControl.ContentTemplate}"
                                             HorizontalAlignment="{TemplateBinding ContentControl.HorizontalAlignment}"
@@ -1417,10 +1429,13 @@
       <s:String>ImageEnum</s:String>
     </caev:EnumTemplateProvider.OverriddenProviderNames>
     <DataTemplate DataType="cpqvm:NodeViewModel">
-      <ListBox Margin="0" Padding="2" Background="Transparent" BorderThickness="0" SelectionMode="Multiple"
+      <ListBox Margin="0" Padding="2" Background="Transparent" BorderThickness="0" SelectionMode="Multiple,Toggle"
                Focusable="False"
                ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                ItemsSource="{Binding Type, Converter={sd:EnumValues}, Mode=OneWay}">
+        <Interaction.Behaviors>
+          <caeb:FlagEnumSelectionBehavior Value="{Binding NodeValue, Converter={caec:DifferentValuesToNull}}"/>
+        </Interaction.Behaviors>
         <ItemsControl.ItemTemplate>
           <DataTemplate>
             <Border Width="20" Height="20" Margin="0,0,1,0"

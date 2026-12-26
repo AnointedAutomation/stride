@@ -1,0 +1,212 @@
+// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
+// Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
+
+using System;
+using System.Linq;
+using Stride.Core;
+using Stride.Core.Diagnostics;
+using Stride.Core.Mathematics;
+using Stride.Games;
+using Stride.Graphics;
+using Stride.Input;
+using System.Numerics;
+
+namespace Stride.VirtualReality
+{
+    public class DummyDevice : VRDevice
+    {
+        private const float HalfIpd = 0.06f;
+
+        /// <summary>
+        /// Use the gyroscope of the device to simulate device orientation changes.
+        /// </summary>
+        public bool UseGyroscope = true;
+
+        public override Size2 OptimalRenderFrameSize => optimalRenderFrameSize;
+
+        public override Size2 ActualRenderFrameSize { get; protected set; }
+
+        public override Texture MirrorTexture { get; protected set; }
+
+        public override float RenderFrameScaling { get; set; }
+
+        public override DeviceState State => DeviceState.Valid;
+
+        public override Vector3 HeadPosition => Vector3.Zero;
+
+        public override Quaternion HeadRotation => headRotation;
+
+        public override Vector3 HeadLinearVelocity => Vector3.Zero;
+
+        public override Vector3 HeadAngularVelocity => angularVelocity;
+
+        public override TouchController LeftHand => null;
+
+        public override TouchController RightHand => null;
+
+        public override TrackedItem[] TrackedItems => new TrackedItem[0];
+
+        public override bool CanInitialize => true;
+
+        /// <summary>
+        /// If true, build the mirror view.
+        /// </summary>
+        public bool BuildMirror = true;
+
+        private Quaternion headRotation = Quaternion.Identity;
+
+        private Vector3 angularVelocity = Vector3.Zero;
+
+        private IOrientationSensor orientationSensor;
+        private IGyroscopeSensor gyroscopeSensor;
+
+        private bool orientationInitialized;
+        private Quaternion orientationOffset = Quaternion.Identity;
+        
+        private static readonly Quaternion LandscapeLeftSpaceChange = Quaternion.CreateFromRotationMatrix(new Matrix4x4(0, 0, 1, 0,
+                                                                                                           1, 0, 0, 0,
+                                                                                                           0, 1, 0, 0,
+                                                                                                           0, 0, 0, 1));
+
+        private static readonly Quaternion LandscapeRightSpaceChange = Quaternion.CreateFromRotationMatrix(new Matrix4x4(+0, 0, -1, 0,
+                                                                                                            -1, 0,  0, 0,
+                                                                                                            +0, 1,  0, 0,
+                                                                                                            +0, 0,  0, 1));
+
+        private static readonly Quaternion PortraitSpaceChange = Quaternion.CreateFromRotationMatrix(new Matrix4x4(1, 0,  0, 0,
+                                                                                                      0, 0, -1, 0,
+                                                                                                      0, 1,  0, 0,
+                                                                                                      0, 0,  0, 1));
+
+        private Size2 optimalRenderFrameSize;
+
+        private GameWindow window;
+
+        public static Logger Logger = GlobalLogger.GetLogger("DummyVRDevice");
+
+        public DummyDevice(IServiceRegistry services)
+        {
+            VRApi = VRApi.Dummy;
+
+            var input = services.GetService<InputManager>();
+            if (input != null)
+            {
+                orientationSensor = input.Sensors.OfType<IOrientationSensor>().FirstOrDefault();
+                gyroscopeSensor = input.Sensors.OfType<IGyroscopeSensor>().FirstOrDefault();
+            }
+
+            window = services.GetService<IGame>().Window;
+        }
+
+        public override void Enable(GraphicsDevice device, GraphicsDeviceManager graphicsDeviceManager, bool requireMirror, int mirrorWidth, int mirrorHeight)
+        {
+            ActualRenderFrameSize = optimalRenderFrameSize = new Size2(mirrorWidth, mirrorHeight);
+            MirrorTexture = Texture.New2D(device, ActualRenderFrameSize.Width, ActualRenderFrameSize.Height, PixelFormat.R8G8B8A8_UNorm_SRgb, TextureFlags.RenderTarget | TextureFlags.ShaderResource);
+        }
+
+        public override void ReadEyeParameters(Eyes eye, float near, float far, ref Vector3 cameraPosition, ref Matrix4x4 cameraRotation, bool ignoreHeadRotation, bool ignoreHeadPosition, out Matrix4x4 view, out Matrix4x4 projection)
+        {
+            // As generated by Occulus VR
+            projection = new Matrix4x4(1.19034183f, 0, 0, 0, 0, 0.999788344f, 0, 0, (eye == Eyes.Left ? -1.0f : 1.0f) * 0.148591548f, -0.110690169f, -1.0001f, -1, 0, 0, -0.10001f, 0);
+
+            // Adjust position from camera to eye
+            var eyeLocal = new Vector3((eye == Eyes.Left ? -HalfIpd : HalfIpd) * 0.5f, 0.0f, 0.0f) * ViewScaling;
+            Vector3 eyeWorld;
+            Matrix4x4 fullRotation;
+            var headRotationMatrix = ignoreHeadRotation ? Matrix4x4.Identity : Matrix4x4.CreateFromQuaternion(headRotation);
+            fullRotation = headRotationMatrix * cameraRotation;
+            eyeWorld = Vector3.Transform(eyeLocal, fullRotation);
+            var pos = cameraPosition + eyeWorld;
+
+            // Transpose ViewMatrix (rotation only, so equivalent to inversing it)
+            view = Matrix4x4.Transpose(fullRotation);
+
+            // Rotate our translation so that we can inject it in the view matrix directly
+            pos = Vector3.Transform(pos, view);
+
+            // Apply inverse of translation (equivalent to opposite)
+            view.Translation = -pos;
+        }
+
+        public override void Commit(CommandList commandList, Texture renderFrame)
+        {
+            if (BuildMirror)
+                commandList.Copy(renderFrame, MirrorTexture);
+        }
+
+        public override void Update(GameTime gameTime)
+        {
+            //nothing needed
+        }
+
+        public override void Draw(GameTime gameTime)
+        {
+            if (UseGyroscope && gyroscopeSensor != null && orientationSensor != null)
+            {
+                gyroscopeSensor.IsEnabled = true;
+                orientationSensor.IsEnabled = true;
+
+                if (!orientationInitialized)
+                {
+                    orientationInitialized = true;
+                    Recenter();
+                }
+
+                UpdateHeadRotation();
+
+                var ratePhone = gyroscopeSensor.RotationRate;
+                angularVelocity = new Vector3(ratePhone.Z, ratePhone.X, ratePhone.Y);
+            }
+            else
+            {
+                orientationInitialized = false;
+                headRotation = Quaternion.Identity;
+                angularVelocity = Vector3.Zero;
+            }
+        }
+        private void UpdateHeadRotation()
+        {
+            var spaceChangeRotation = GetSpaceChangeRotation();
+            var sensorOrientation = orientationSensor.Quaternion;
+            headRotation = Quaternion.Concatenate(spaceChangeRotation, sensorOrientation);
+            headRotation = Quaternion.Concatenate(headRotation, orientationOffset);
+        }
+
+        public override void Recenter()
+        {
+            if (orientationSensor == null || !UseGyroscope)
+            {
+                headRotation = Quaternion.Identity;
+                return;
+            }
+            
+            var unitZTransform = Vector3.Transform(Vector3.UnitZ, Quaternion.Concatenate(GetSpaceChangeRotation(), orientationSensor.Quaternion));
+            var unitZProjected = new Vector3(unitZTransform.X, 0, unitZTransform.Z);
+            var directionAdjustmentAngle = unitZProjected.Length() > MathUtil.ZeroTolerance ? -MathF.Sign(unitZProjected.X) * MathF.Acos(unitZProjected.Z / unitZProjected.Length()) : 0;
+            orientationOffset = Quaternion.CreateRotationY(directionAdjustmentAngle);
+
+            // update the head rotation immediately so that it is updated from the current of the frame.
+            UpdateHeadRotation();
+        }
+
+        public Quaternion GetSpaceChangeRotation()
+        {
+            if (window == null)
+                return Quaternion.Identity;
+
+            switch (window.CurrentOrientation)
+            {
+                case DisplayOrientation.LandscapeLeft:
+                    return LandscapeLeftSpaceChange;
+                case DisplayOrientation.LandscapeRight:
+                    return LandscapeRightSpaceChange;
+                case DisplayOrientation.Default:
+                case DisplayOrientation.Portrait:
+                    return PortraitSpaceChange;
+                default:
+                    Logger.Error($"Unknown screen orientation type [{window.CurrentOrientation}].");
+                    return Quaternion.Identity;
+            }
+        }
+    }
+}

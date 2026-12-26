@@ -36,22 +36,16 @@ namespace Stride.Input
                     var iosContext = (GameContextiOS)context;
                     return new InputSourceiOS(iosContext.Control);
 #endif
-#if STRIDE_PLATFORM_UWP
-                case AppContextType.UWPXaml:
-                    var uwpXamlContext = (GameContextUWPXaml)context;
-                    return new InputSourceUWP(Windows.UI.Xaml.Window.Current.CoreWindow);
-                case AppContextType.UWPCoreWindow:
-                    var uwpContext = (GameContextUWPCoreWindow)context;
-                    return new InputSourceUWP(uwpContext.Control);
-#endif
 #if (STRIDE_UI_WINFORMS || STRIDE_UI_WPF)
                 case AppContextType.DesktopWinForms:
                     if (GameContextFactory.WinFormsBackendEnabled)
                         return new InputSourceWinforms(((GameContextWinforms)context).Control);
                     goto default;
 #endif
+                case AppContextType.WinUI3:
+                case AppContextType.NativeSurface:
                 case AppContextType.Headless:
-                    return null; // No input source in headless mode
+                    return null; // No platform source: headless has no input, and an embedding host adds a simulated source
                 default:
                     throw new InvalidOperationException("GameContext type is not supported by the InputManager");
             }

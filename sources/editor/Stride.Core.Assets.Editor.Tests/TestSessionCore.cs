@@ -2,10 +2,13 @@
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
 using System.Diagnostics;
+using System.Xml.Linq;
 using Stride.Core.Assets.Editor.Services;
 using Stride.Core.Assets.Editor.Settings;
 using Stride.Core.Assets.Editor.Tests.Helpers;
 using Stride.Core.Assets.Editor.ViewModels;
+using Stride.Core.Assets.Tests.Helpers;
+using Stride.Core.Assets.Templates;
 using Stride.Core.CodeEditorSupport;
 using Stride.Core.IO;
 using Stride.Core.Packages;
@@ -94,6 +97,23 @@ public sealed class TestSessionCore
     }
 
     [Fact]
+    public async Task UpdatePackageCanAddBackAProjectThatItRemovedWithTheSameAssets()
+    {
+        await using var fixture = await EditorSessionFixture.OpenAsync(("Textures/Wood", "wood"));
+        var session = fixture.Session;
+        var wood = session.AllAssets.Single();
+        fixture.OnUiThread(() => fixture.Assets.SelectedLocations.Add(fixture.Package));
+
+        await session.UpdatePackageTemplateAsync(RecreateProjectGenerator.Template);
+
+        Assert.Empty(fixture.Dialogs.Messages);
+        var recreated = Assert.Single(session.AllAssets);
+        Assert.NotSame(wood, recreated);
+        Assert.Equal(wood.Id, recreated.Id);
+        Assert.Same(recreated, session.GetAssetById(wood.Id));
+    }
+
+    [Fact]
     public async Task AddDependencyTellsWhenNoPackageCanBeAdded()
     {
         await using var fixture = await EditorSessionFixture.OpenAsync(("Textures/Wood", "wood"));
@@ -123,6 +143,46 @@ public sealed class TestSessionCore
         Assert.Contains(candidates, x => x.Name == "Some.Suggested.Package" && filter(x));
         Assert.DoesNotContain(candidates, x => x.Name == fixture.Package.Name && filter(x));
         Assert.Empty(fixture.Dialogs.Messages);
+    }
+
+    [Fact]
+    public async Task ADependencyCanBeAddedByRange()
+    {
+        await using var fixture = await EditorSessionFixture.OpenAsync(("Textures/Wood", "wood"));
+        // Its folder is the one of the fixture, which deletes it
+        var feed = new LocalPackageFeed(fixture.Directory);
+        feed.AddPackage("Acme.Spin", "1.2.0", PackageKind.Runtime);
+        var config = Path.Combine(feed.Root, "nuget.config");
+        var xml = XDocument.Load(config);
+        xml.Root!.Element("packageSources")!.Add(new XElement("add", new XAttribute("key", "feed"), new XAttribute("value", feed.FeedDirectory)));
+        xml.Save(config);
+        var dependency = new DependencyRange("Acme.Spin", new PackageVersionRange(new PackageVersion("1.2.0")), DependencyType.Package);
+
+        Assert.True(await fixture.OnUiThreadAsync(() => fixture.Package.AddDependency(dependency)));
+
+        Assert.Empty(fixture.Dialogs.Messages);
+        Assert.Contains(fixture.Session.AllPackages, x => x.Name == "Acme.Spin");
+        Assert.Single(fixture.Package.Package.Container.DirectDependencies, x => x.Name == "Acme.Spin");
+        var project = Path.Combine(fixture.Directory, EditorSessionFixture.PackageName, EditorSessionFixture.PackageName + ".csproj");
+        Assert.Single(XDocument.Load(project).Descendants("PackageReference"), x => x.Attribute("Include")?.Value == "Acme.Spin");
+
+        // Whatever the version asked for, and the case of the name
+        var again = new DependencyRange("acme.spin", new PackageVersionRange(new PackageVersion("1.3.0")), DependencyType.Package);
+        Assert.False(await fixture.OnUiThreadAsync(() => fixture.Package.AddDependency(again)));
+        Assert.Single(XDocument.Load(project).Descendants("PackageReference"));
+    }
+
+    [Fact]
+    public async Task ADependencyThatCannotBeRestoredIsSaid()
+    {
+        await using var fixture = await EditorSessionFixture.OpenAsync(("Textures/Wood", "wood"));
+        // No source has the package
+        _ = new LocalPackageFeed(fixture.Directory);
+        var dependency = new DependencyRange("Acme.Spin", new PackageVersionRange(new PackageVersion("1.2.0")), DependencyType.Package);
+
+        Assert.False(await fixture.OnUiThreadAsync(() => fixture.Package.AddDependency(dependency)));
+
+        Assert.StartsWith("The dependency was added, but its packages couldn't be restored.", Assert.Single(fixture.Dialogs.Messages));
     }
 
     [Fact]
@@ -230,6 +290,39 @@ public sealed class TestSessionCore
     private sealed class TestAssetEditorViewModel(AssetViewModel asset) : AssetEditorViewModel(asset)
     {
         public void ShowProperties() => ShowAssetProperties();
+    }
+
+    /// <summary>
+    /// A package template that removes the project from the session and adds a new one back with copies of its assets, as
+    /// Update package does when it generates a platform project again.
+    /// </summary>
+    private sealed class RecreateProjectGenerator : TemplateGeneratorBase<PackageTemplateGeneratorParameters>
+    {
+        private static readonly Lazy<TemplateDescription> LazyTemplate = new(() =>
+        {
+            var template = new TemplateDescription { Id = new Guid("0D7C2B9E-4F61-4A8B-9C3D-2E5F7A1B6C84"), Name = "Recreate project", Scope = TemplateScope.Package };
+            TemplateManager.Register(new RecreateProjectGenerator());
+            return template;
+        });
+
+        public static TemplateDescription Template => LazyTemplate.Value;
+
+        public override bool IsSupportingTemplate(TemplateDescription templateDescription) => templateDescription.Id == Template.Id;
+
+        public override Task<bool> PrepareForRun(PackageTemplateGeneratorParameters parameters) => Task.FromResult(true);
+
+        public override bool Run(PackageTemplateGeneratorParameters parameters)
+        {
+            var oldPackage = parameters.Package;
+            var session = oldPackage.Session!;
+            var package = new Package { FullPath = oldPackage.FullPath };
+            package.Meta.Name = oldPackage.Meta.Name;
+            foreach (var item in oldPackage.Assets)
+                package.Assets.Add(new AssetItem(item.Location, AssetCloner.Clone(item.Asset)));
+            session.Projects.Remove(oldPackage.Container);
+            session.Projects.Add(new StandalonePackage(package));
+            return true;
+        }
     }
 
     private sealed class FakeVisualStudioService : IVisualStudioService

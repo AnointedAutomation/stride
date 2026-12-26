@@ -21,6 +21,8 @@ using D3D11Box = Silk.NET.Direct3D11.Box;
 using static System.Runtime.CompilerServices.Unsafe;
 using static Stride.Graphics.ComPtrHelpers;
 
+using System.Numerics;
+
 namespace Stride.Graphics
 {
     public unsafe partial class CommandList
@@ -52,6 +54,13 @@ namespace Stride.Graphics
 
         // What the Shader Resource View bound to each slot reads, to find the views of a resource that is to be written
         private readonly BoundResourceView[] boundShaderResources = new BoundResourceView[StageCount * ShaderResourceViewCount];
+
+        // The Shader Resource View set last in each slot, so that setting it again is skipped. The View and its native
+        // pointer are both compared: a View recreated in place gets a new pointer, and a new View can get the pointer
+        // of a disposed one. An empty entry means unknown, so a null View is always set.
+        private readonly (GraphicsResource View, nint Native)[] lastShaderResourceViews = new (GraphicsResource, nint)[StageCount * ShaderResourceViewCount];
+        // For each stage, one past the highest slot with an entry, so that forgetting them clears only those slots
+        private readonly int[] lastShaderResourceViewSlotEnds = new int[StageCount];
 
         /// <summary>
         ///   The native resource behind a bound View (identity only, no reference kept) and the sub-Resources it
@@ -117,12 +126,12 @@ namespace Stride.Graphics
         /// <param name="device">The Graphics Device.</param>
         internal CommandList(GraphicsDevice device) : base(device)
         {
-            // We just take ownership of the native device context. No need to call AddRef() on it
+            // Borrows the device's immediate context without AddRef(): the Graphics Device releases it
             nativeDeviceContext = device.NativeDeviceContext.Handle;
             SetNativeDeviceChild(NativeDeviceContext.AsDeviceChild());
 
             ComPtr<ID3DUserDefinedAnnotation> deviceProfiler = default;
-            if (device.IsDebugMode)
+            if (device.IsProfilingSupported)
             {
                 HResult result = nativeDeviceContext->QueryInterface(out deviceProfiler);
                 if (result.IsFailure)
@@ -149,10 +158,12 @@ namespace Stride.Graphics
         ///   Resets a Command List back to its initial state as if a new Command List was just created.
         /// </summary>
         /// <remarks>
-        ///   Deferred execution of Command Lists is not supported for Direct3D 11. This method does nothing.
+        ///   Deferred execution of Command Lists is not supported for Direct3D 11. This method only forgets the
+        ///   Shader Resource Views set last, so that the next frame sets all its views.
         /// </remarks>
         public unsafe partial void Reset()
         {
+            ForgetShaderResourceViews();
         }
 
         /// <summary>
@@ -163,6 +174,7 @@ namespace Stride.Graphics
         /// </remarks>
         public partial void Flush()
         {
+            AddDrawsToFrameCounters();
             nativeDeviceContext->Flush();
         }
 
@@ -178,6 +190,7 @@ namespace Stride.Graphics
         /// </remarks>
         public partial CompiledCommandList Close()
         {
+            AddDrawsToFrameCounters();
             return default;
         }
 
@@ -192,6 +205,7 @@ namespace Stride.Graphics
             Array.Clear(samplerStates);
             Array.Clear(constantBuffers);
             Array.Clear(boundShaderResources);
+            ForgetShaderResourceViews();
 
             Array.Clear(unorderedAccessViews);
             Array.Clear(boundUnorderedAccessViews);
@@ -214,6 +228,7 @@ namespace Stride.Graphics
 
             // Reset all targets
             nativeDeviceContext->OMSetRenderTargets(NumViews: 0, ppRenderTargetViews: null, pDepthStencilView: null);
+            ForgetShaderResourceViews();
         }
 
         /// <summary>
@@ -246,6 +261,7 @@ namespace Stride.Graphics
                                                         renderTargetViews.Length > 0 ? (ID3D11RenderTargetView**) renderTargetsToSet : null,
                                                         depthStencilToSet.Handle);
             }
+            ForgetShaderResourceViews();
         }
 
         /// <summary>
@@ -414,7 +430,24 @@ namespace Stride.Graphics
 
             var nativeShaderResourceView = shaderResourceView is not null ? shaderResourceView.NativeShaderResourceView : default;
 
-            boundShaderResources[((int) stage - 1) * ShaderResourceViewCount + slot] = BoundResourceView.Of(shaderResourceView);
+            int stageIndex = (int) stage - 1;
+            int slotIndex = stageIndex * ShaderResourceViewCount + slot;
+
+            ref var lastView = ref lastShaderResourceViews[slotIndex];
+            if (shaderResourceView is not null)
+            {
+                if (lastView.View == shaderResourceView && lastView.Native == (nint) nativeShaderResourceView.Handle)
+                    return;
+
+                lastView = (shaderResourceView, (nint) nativeShaderResourceView.Handle);
+                lastShaderResourceViewSlotEnds[stageIndex] = Math.Max(lastShaderResourceViewSlotEnds[stageIndex], slot + 1);
+            }
+            else
+            {
+                lastView = default;
+            }
+
+            boundShaderResources[slotIndex] = BoundResourceView.Of(shaderResourceView);
 
             switch (stage)
             {
@@ -468,6 +501,23 @@ namespace Stride.Graphics
                     UAVStartSlot: (uint) currentRenderTargetViewsActiveCount, NumUAVs: (uint) remainingSlots,
                     (ID3D11UnorderedAccessView**) uavsToSet, uavInitialCountsToSet);
             }
+            ForgetShaderResourceViews();
+        }
+
+        /// <summary>
+        ///   Forgets the Shader Resource Views set last, so that the next ones are set even when they are the same.
+        /// </summary>
+        /// <remarks>
+        ///   Called after each call that binds outputs (Render Targets, Depth-Stencil Buffer, Unordered Access Views):
+        ///   Direct3D 11 then unbinds by itself the Shader Resource Views of the resources bound as output.
+        /// </remarks>
+        private void ForgetShaderResourceViews()
+        {
+            for (int stageIndex = 0; stageIndex < StageCount; stageIndex++)
+            {
+                Array.Clear(lastShaderResourceViews, stageIndex * ShaderResourceViewCount, lastShaderResourceViewSlotEnds[stageIndex]);
+                lastShaderResourceViewSlotEnds[stageIndex] = 0;
+            }
         }
 
         /// <summary>
@@ -508,6 +558,7 @@ namespace Stride.Graphics
                     boundUnorderedAccessViews[slot] = BoundResourceView.Of(unorderedAccessView);
 
                     nativeDeviceContext->CSSetUnorderedAccessViews((uint) slot, NumUAVs: 1, ref nativeUnorderedAccessView, (uint*) &uavInitialOffset);
+                    ForgetShaderResourceViews();
                 }
             }
             else // stage == ShaderStage.Pixel
@@ -719,6 +770,7 @@ namespace Stride.Graphics
                     unorderedAccessViews[slot] = nullUav;
                     boundUnorderedAccessViews[slot] = default;
                     NativeDeviceContext.CSSetUnorderedAccessViews((uint) slot, NumUAVs: 1, ppUnorderedAccessViews: ref nullUav, pUAVInitialCounts: null);
+                    ForgetShaderResourceViews();
                 }
             }
 
@@ -841,8 +893,7 @@ namespace Stride.Graphics
 
             nativeDeviceContext->Draw((uint) vertexCount, (uint) startVertexLocation);
 
-            GraphicsDevice.FrameTriangleCount += (uint) vertexCount;
-            GraphicsDevice.FrameDrawCalls++;
+            CountDraw(vertexCount);
         }
 
         /// <summary>
@@ -855,7 +906,7 @@ namespace Stride.Graphics
 
             nativeDeviceContext->DrawAuto();
 
-            GraphicsDevice.FrameDrawCalls++;
+            CountDraw();
         }
 
         /// <summary>
@@ -870,8 +921,7 @@ namespace Stride.Graphics
 
             nativeDeviceContext->DrawIndexed((uint) indexCount, (uint) startIndexLocation, baseVertexLocation);
 
-            GraphicsDevice.FrameDrawCalls++;
-            GraphicsDevice.FrameTriangleCount += (uint) indexCount;
+            CountDraw(indexCount);
         }
 
         /// <summary>
@@ -888,8 +938,7 @@ namespace Stride.Graphics
 
             nativeDeviceContext->DrawIndexedInstanced((uint) indexCountPerInstance, (uint) instanceCount, (uint) startIndexLocation, baseVertexLocation, (uint) startInstanceLocation);
 
-            GraphicsDevice.FrameDrawCalls++;
-            GraphicsDevice.FrameTriangleCount += (uint) (indexCountPerInstance * instanceCount);
+            CountDraw(indexCountPerInstance * instanceCount);
         }
 
         /// <summary>
@@ -908,7 +957,7 @@ namespace Stride.Graphics
 
             nativeDeviceContext->DrawIndexedInstancedIndirect(argumentsBuffer.NativeBuffer, (uint) alignedByteOffsetForArgs);
 
-            GraphicsDevice.FrameDrawCalls++;
+            CountDraw();
         }
 
         /// <summary>
@@ -918,14 +967,21 @@ namespace Stride.Graphics
         /// <param name="instanceCount">The number of instances to draw.</param>
         /// <param name="startVertexLocation">The index of the first vertex in the Vertex Buffer.</param>
         /// <param name="startInstanceLocation">A value added to each index before reading per-instance data from a Vertex Buffer.</param>
+        /// <exception cref="NotSupportedException">
+        ///   The device runs at a feature level below <see cref="GraphicsProfile.Level_10_0"/>, which has no non-indexed instanced draw.
+        ///   Use <see cref="DrawIndexedInstanced(int, int, int, int, int)"/> there.
+        /// </exception>
         public void DrawInstanced(int vertexCountPerInstance, int instanceCount, int startVertexLocation = 0, int startInstanceLocation = 0)
         {
+            // Some drivers remove the device on this draw at 9_x, and the debug layer does not report it
+            if (GraphicsDevice.Features.CurrentProfile < GraphicsProfile.Level_10_0)
+                throw new NotSupportedException($"This device has no non-indexed instanced draw. {nameof(DrawInstanced)} needs {GraphicsProfile.Level_10_0} or later; the device runs {GraphicsDevice.Features.CurrentProfile}. Use {nameof(DrawIndexedInstanced)} instead.");
+
             PrepareDraw();
 
             nativeDeviceContext->DrawInstanced((uint) vertexCountPerInstance, (uint) instanceCount, (uint) startVertexLocation, (uint) startInstanceLocation);
 
-            GraphicsDevice.FrameDrawCalls++;
-            GraphicsDevice.FrameTriangleCount += (uint) (vertexCountPerInstance * instanceCount);
+            CountDraw(vertexCountPerInstance * instanceCount);
         }
 
         /// <summary>
@@ -944,7 +1000,7 @@ namespace Stride.Graphics
 
             nativeDeviceContext->DrawInstancedIndirect(argumentsBuffer.NativeBuffer, (uint) alignedByteOffsetForArgs);
 
-            GraphicsDevice.FrameDrawCalls++;
+            CountDraw();
         }
 
         /// <summary>
@@ -986,8 +1042,7 @@ namespace Stride.Graphics
             if (GraphicsDevice.IsDebugMode)
                 GraphicsDevice.ProcessInfoQueueMessages();
             GraphicsDevice.PushDebugScope(name);
-            // TODO: We only initialize `nativeDeviceProfiler` in debug mode. Should BeginProfile() check this?
-            if (IsDebugMode)
+            if (nativeDeviceProfiler is not null)
                 nativeDeviceProfiler->BeginEvent(name);
         }
 
@@ -1001,8 +1056,7 @@ namespace Stride.Graphics
             if (GraphicsDevice.IsDebugMode)
                 GraphicsDevice.ProcessInfoQueueMessages();
             GraphicsDevice.PopDebugScope();
-            // TODO: We only initialize `nativeDeviceProfiler` in debug mode. Should BeginProfile() check this?
-            if (IsDebugMode)
+            if (nativeDeviceProfiler is not null)
                 nativeDeviceProfiler->EndEvent();
         }
 
@@ -1492,7 +1546,7 @@ namespace Stride.Graphics
         /// </param>
         /// <param name="lengthInBytes">
         ///   The length in bytes of the memory to map from the sub-resource.
-        ///   Defaults to 0, which means the entire sub-resource is mapped.
+        ///   Defaults to 0, which means the rest of the sub-resource after <paramref name="offsetInBytes"/>.
         /// </param>
         /// <returns>A <see cref="MappedResource"/> structure pointing to the GPU resource mapped for CPU access.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="resource"/> is <see langword="null"/>.</exception>
@@ -1569,10 +1623,18 @@ namespace Stride.Graphics
         /// </remarks>
         public unsafe partial MappedResource MapSubResource(GraphicsResource resource, int subResourceIndex, MapMode mapMode, bool doNotWait = false, int offsetInBytes = 0, int lengthInBytes = 0)
         {
-            // TODO: D3D 11 does not support lengthInBytes, we should throw an exception if it is not 0?
-            // TODO: Also, even if not used, as we are returning it in MappedResource, shouldn't we compute it the same as in D3D 12?
-
             ArgumentNullException.ThrowIfNull(resource);
+
+            // Direct3D 11 maps the whole sub-resource: the length is the part the caller uses, reported as on the other APIs
+            if (lengthInBytes == 0)
+            {
+                lengthInBytes = resource switch
+                {
+                    Texture texture => texture.ComputeSubResourceSize(subResourceIndex) - offsetInBytes,
+                    Buffer buffer => buffer.SizeInBytes - offsetInBytes,
+                    _ => 0,
+                };
+            }
 
             // This resource has just been recycled by the GraphicsResourceAllocator, we force a rename to avoid GPU => GPU sync point
             if (resource.DiscardNextMap && mapMode == MapMode.WriteNoOverwrite)
@@ -1596,7 +1658,7 @@ namespace Stride.Graphics
             {
                 mappedSubresource.PData = (byte*) mappedSubresource.PData + offsetInBytes;
             }
-            return mappedResource;
+            return new MappedResource(resource, subResourceIndex, mappedResource.DataBox, offsetInBytes, lengthInBytes);
         }
 
         // TODO GRAPHICS REFACTOR what should we do with this?

@@ -19,6 +19,7 @@ using Stride.Rendering.Materials.ComputeColors;
 using Stride.Assets.Editor.AssetEditors.EntityHierarchyEditor.Game;
 using Stride.Assets.Editor.SceneEditor;
 using Buffer = Stride.Graphics.Buffer;
+using System.Numerics;
 
 namespace Stride.Assets.Editor.EditorGame;
 
@@ -78,23 +79,33 @@ public sealed class EditorGameLightProbeGizmoService : EditorGameServiceBase, IE
     private EntityHierarchyEditorGame Game => game ?? throw new InvalidOperationException("The service is not initialized.");
 
     /// <inheritdoc/>
-    public Task UpdateLightProbeCoefficients()
+    public Task<Dictionary<Guid, List<Color3>>> ComputeLightProbeCoefficients(int bounces)
     {
         return controller.InvokeAsync(() =>
         {
-            game?.SceneSystem.SceneInstance?.GetProcessor<LightProbeProcessor>()?.UpdateLightProbeCoefficients();
-        });
-    }
+            var result = new Dictionary<Guid, List<Color3>>();
 
-    /// <inheritdoc/>
-    public Task<Dictionary<Guid, List<Color3>>> RequestLightProbesStep()
-    {
-        return controller.InvokeAsync(() =>
-        {
             // Note: only the first light probe processor is computed
-            var runtimeData = game?.SceneSystem.SceneInstance?.GetProcessor<LightProbeProcessor>()?.VisibilityGroup.Tags.Get(LightProbeRenderer.CurrentLightProbes);
-            if (game is null || runtimeData is null)
-                return new Dictionary<Guid, List<Color3>>();
+            var sceneInstance = game?.SceneSystem.SceneInstance;
+            var processor = sceneInstance?.GetProcessor<LightProbeProcessor>();
+            if (game is null || sceneInstance is null || processor is null)
+                return result;
+
+            // The bounces start from black
+            var coefficientCount = LightProbeGenerator.LambertHamonicOrder * LightProbeGenerator.LambertHamonicOrder;
+            var previousCoefficients = new List<(LightProbeComponent LightProbe, List<Color3> Coefficients)>();
+            foreach (var entity in sceneInstance)
+            {
+                foreach (var lightProbe in entity.Components.OfType<LightProbeComponent>())
+                {
+                    previousCoefficients.Add((lightProbe, lightProbe.Coefficients));
+                    lightProbe.Coefficients = Enumerable.Repeat(default(Color3), coefficientCount).ToList();
+                }
+            }
+            processor.UpdateLightProbeCoefficients();
+
+            if (bounces == 0 || processor.VisibilityGroup.Tags.Get(LightProbeRenderer.CurrentLightProbes) is null)
+                return result;
 
             // A frame debugger capture of the computation, if the editor has one (RenderDoc in the WPF Game Studio)
             var frameCapture = editor?.ServiceProvider.TryGet<IGraphicsFrameCaptureService>();
@@ -106,11 +117,26 @@ public sealed class EditorGameLightProbeGizmoService : EditorGameServiceBase, IE
                 // The gizmos don't light the probes
                 game.EditorSceneSystem.GraphicsCompositor.Game = null;
 
-                // Render the coefficients of the light probes
-                var lightProbes = LightProbeGenerator.GenerateCoefficients(game);
-
-                // TODO: Use LightProbe Id instead of entity id once copy/paste and duplicate properly remap them
-                return lightProbes.ToDictionary(x => x.Key.Entity.Id, x => x.Value);
+                for (var bounce = 0; bounce < bounces; ++bounce)
+                {
+                    // Each bounce is lit by the coefficients of the previous one
+                    foreach (var (lightProbe, coefficients) in LightProbeGenerator.GenerateCoefficients(game))
+                    {
+                        lightProbe.Coefficients = new List<Color3>(coefficients);
+                        // TODO: Use LightProbe Id instead of entity id once copy/paste and duplicate properly remap them
+                        result[lightProbe.Entity.Id] = coefficients;
+                    }
+                    processor.UpdateLightProbeCoefficients();
+                }
+                return result;
+            }
+            catch
+            {
+                // The asset keeps its coefficients: the game shows them again
+                foreach (var (lightProbe, coefficients) in previousCoefficients)
+                    lightProbe.Coefficients = coefficients;
+                processor.UpdateLightProbeCoefficients();
+                throw;
             }
             finally
             {
@@ -262,7 +288,7 @@ public sealed class EditorGameLightProbeGizmoService : EditorGameServiceBase, IE
                 if (lightProbeRuntimeData.LightProbes[lightProbeIndex] is not LightProbeComponent lightProbe)
                     continue;
 
-                if (lightProbe.Entity.Transform.WorldMatrix.TranslationVector != lightProbeRuntimeData.Vertices[lightProbeIndex])
+                if (lightProbe.Entity.Transform.WorldMatrix.Translation != lightProbeRuntimeData.Vertices[lightProbeIndex])
                 {
                     needPositionRefresh = true;
                     needWireframeRefresh = true;
@@ -373,12 +399,12 @@ public sealed class EditorGameLightProbeGizmoService : EditorGameServiceBase, IE
 
         var boundingBox = BoundingBox.Empty;
         for (var i = 0; i < vertices.Length; i++)
-            BoundingBox.Merge(ref boundingBox, ref vertices[i].Position, out boundingBox);
+            boundingBox = BoundingBox.Merge(boundingBox, vertices[i].Position);
 
         // Compute bounding sphere
         BoundingSphere boundingSphere;
         fixed (void* verticesPtr = vertices)
-            BoundingSphere.FromPoints((IntPtr)verticesPtr, 0, vertices.Length, VertexPositionNormalTexture.Size, out boundingSphere);
+            boundingSphere = BoundingSphere.FromPoints((IntPtr)verticesPtr, 0, vertices.Length, VertexPositionNormalTexture.Size);
 
         var layout = vertices[0].GetLayout();
 

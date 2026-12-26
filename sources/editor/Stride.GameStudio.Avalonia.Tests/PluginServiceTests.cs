@@ -17,7 +17,6 @@ using Stride.Assets.Models;
 using Stride.Assets.Presentation;
 using Stride.Assets.Presentation.ViewModels;
 using Stride.Assets.Rendering;
-using Stride.Assets.Scripts;
 using Stride.Assets.Sprite;
 using Stride.Assets.Textures;
 using Stride.Core.Assets;
@@ -175,7 +174,7 @@ public sealed class PluginServiceTests
         var shared = generators.Where(x => x.GetType().Namespace == typeof(AssetTemplateGenerator).Namespace).ToList();
         Assert.All(shared, x => Assert.Equal(typeof(StrideEditorPlugin).Assembly, x.GetType().Assembly));
         Assert.Empty(Duplicates(shared, x => x.GetType(), x => x.GetType()));
-        Assert.Equal(10, shared.Count);
+        Assert.Equal(11, shared.Count);
 
         // Each kind of asset template resolves to its own generator, the specific ones before the generic ones
         foreach (var (description, expected) in AssetTemplateCases())
@@ -219,6 +218,7 @@ public sealed class PluginServiceTests
         yield return (Factory("Sprite sheet", SpriteSheetFromFileTemplateGenerator.SpriteSheetId, nameof(SpriteSheetAsset), importSource: true), typeof(SpriteSheetFromFileTemplateGenerator));
         yield return (Factory("UI sprite sheet", SpriteSheetFromFileTemplateGenerator.UISpriteSheetId, nameof(SpriteSheetAsset), importSource: true), typeof(SpriteSheetFromFileTemplateGenerator));
         yield return (new TemplateAssetDescription { Id = Guid.NewGuid(), Name = "Script", Scope = TemplateScope.Asset, AssetTypeName = "ScriptSourceFileAsset" }, typeof(ScriptTemplateGenerator));
+        yield return (new TemplateAssetDescription { Id = Guid.NewGuid(), Name = "Shader", Scope = TemplateScope.Asset, AssetTypeName = "EffectShaderAsset" }, typeof(ShaderTemplateGenerator));
     }
 
     private static string[] Duplicates<T, TKey>(IEnumerable<T> items, Func<T, TKey> key, Func<T, Type> type)
@@ -282,27 +282,6 @@ public sealed class PluginServiceTests
         Assert.Equal(typeof(StrideEditorPlugin).Assembly, editorType.Assembly);
         Assert.Equal([viewType], views.Where(x => x.EditorViewModelType == editorType).Select(x => x.View));
         Assert.Equal(editorType, fixture.Plugins.GetEditorViewModelType(assetViewModelType));
-    }
-
-    [AvaloniaFact]
-    public async Task TheVisualScriptHasOneAssetViewModelTheSharedOne()
-    {
-        using var fixture = await ShellSessionFixture.OpenAsync(("Sheet", new SpriteSheetAsset()));
-
-        // The shared asset view model (Stride.Assets.Presentation) replaced its copy; the editor stays per toolkit
-        var assemblies = fixture.Plugins.Plugins.SelectMany(x => x.ScannedAssemblies).Distinct().ToList();
-        var viewModels = assemblies
-            .SelectMany(x => AssemblyRegistry.GetScanTypes(x, typeof(AssetViewModel)))
-            .Select(x => (x.GetCustomAttribute<AssetViewModelAttribute>()?.AssetType, ViewModel: x))
-            .Where(x => x.AssetType is not null)
-            .Distinct()
-            .ToList();
-        Assert.Empty(Duplicates(viewModels, x => x.AssetType!, x => x.ViewModel));
-
-        Assert.Equal([typeof(VisualScriptViewModel)], viewModels.Where(x => x.AssetType == typeof(VisualScriptAsset)).Select(x => x.ViewModel));
-        Assert.Equal([typeof(VisualScriptViewModel).Assembly], new StrideDefaultAssetsPlugin().ScannedAssemblies);
-        Assert.Equal(typeof(VisualScriptViewModel), fixture.Plugins.GetAssetViewModelType(typeof(VisualScriptAsset)));
-        Assert.Equal(typeof(VisualScriptEditorViewModel), fixture.Plugins.GetEditorViewModelType(typeof(VisualScriptViewModel)));
     }
 
     [AvaloniaFact]

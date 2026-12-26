@@ -36,9 +36,8 @@ namespace Stride.CrashReport
 
             installed = true;
 
-            var informational = version ?? Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-            var resolvedVersion = string.IsNullOrEmpty(informational) ? "unknown" : informational;
-            var resolvedEnvironment = environment ?? CrashReportSender.BuildEnvironment ?? "local";
+            var resolvedVersion = CrashReportSender.ApplicationVersion(version);
+            var resolvedEnvironment = environment ?? CrashReportSender.BuildEnvironment;
 
             string dumpDir;
             try
@@ -58,13 +57,9 @@ namespace Stride.CrashReport
             if (reporter == null || !reporter.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 return;
 
-            try { NativeInvoke.stride_crash_install(reporter, dumpDir, CaptureTimeoutMilliseconds, applicationName, resolvedVersion, resolvedEnvironment); }
+            try { NativeInvoke.stride_crash_install(reporter, dumpDir, (uint)DumpTimeout(CrashPolicy.FullMemoryDump()).TotalMilliseconds, applicationName, resolvedVersion, resolvedEnvironment); }
             catch { return; }
         }
-
-        // The crashing thread stays frozen while the reporter captures the dump; this bounds that wait so a
-        // missing or wedged reporter can't hang the (already dying) process indefinitely.
-        private const uint CaptureTimeoutMilliseconds = 30000;
 
         /// <summary>
         /// The dedup signature for a native crash: the faulting frame (<c>module+0x&lt;rva&gt;</c>) when the handler
@@ -111,10 +106,11 @@ namespace Stride.CrashReport
         /// found (the caller then leaves the crash on disk for <c>stride crash send</c>). Fire-and-forget: the
         /// reporter is a separate GUI process that outlives the crashing one. <paramref name="ownerWindow"/>, a
         /// Win32 HWND of the live host's main window, makes the reporter an owned window of it: above the host but
-        /// not above other apps, minimized with it, never modal. Ignored when zero or off Windows.
+        /// not above other apps, minimized with it, never modal. Ignored when zero or off Windows. <paramref name="requested"/>:
+        /// the user asked for this report, so the reporter shows it also when the user chose not to see that crash again.
         /// </summary>
-        public static bool TrySpawnReporter(string runDirectory, IntPtr ownerWindow = default)
-            => StartReporter(runDirectory, hostCrash: false, ownerWindow) != null;
+        public static bool TrySpawnReporter(string runDirectory, IntPtr ownerWindow = default, bool requested = false)
+            => StartReporter(runDirectory, hostCrash: false, ownerWindow, requested) != null;
 
         /// <summary>
         /// Launches the reporter for a managed crash of the calling process itself. The caller must stay alive,
@@ -123,7 +119,7 @@ namespace Stride.CrashReport
         /// write a full-memory dump of this still-live process on demand. Null when the reporter can't be found; the
         /// crash then stays on disk for <c>stride crash send</c>.
         /// </summary>
-        public static Process TrySpawnHostCrashReporter(string runDirectory) => StartReporter(runDirectory, hostCrash: true, ownerWindow: IntPtr.Zero);
+        public static Process TrySpawnHostCrashReporter(string runDirectory) => StartReporter(runDirectory, hostCrash: true, ownerWindow: IntPtr.Zero, requested: false);
 
         /// <summary>
         /// Has the reporter write a dump of this process to <paramref name="path"/>, a scrubbed triage one or an
@@ -147,7 +143,7 @@ namespace Stride.CrashReport
                 if (fullMemory)
                     startInfo.ArgumentList.Add("--full");
                 using var process = Process.Start(startInfo);
-                if (process == null || !process.WaitForExit(fullMemory ? FullDumpTimeout : TriageDumpTimeout))
+                if (process == null || !process.WaitForExit(DumpTimeout(fullMemory)))
                     return false;
                 return process.ExitCode == 0 && File.Exists(path);
             }
@@ -157,18 +153,18 @@ namespace Stride.CrashReport
             }
         }
 
-        // A triage dump takes about a second; a full-memory one of a large host can take minutes.
-        private static readonly TimeSpan TriageDumpTimeout = TimeSpan.FromSeconds(60);
-        private static readonly TimeSpan FullDumpTimeout = TimeSpan.FromMinutes(10);
+        // How long a process waits for a reporter that may hang; one that gives up too early loses its report. A triage
+        // dump takes about a second, but over 40 on a busy machine; a full-memory one of a large host can take minutes.
+        private static TimeSpan DumpTimeout(bool fullMemory) => TimeSpan.FromMinutes(fullMemory ? 10 : 2);
 
-        private static Process StartReporter(string runDirectory, bool hostCrash, IntPtr ownerWindow)
+        private static Process StartReporter(string runDirectory, bool hostCrash, IntPtr ownerWindow, bool requested)
         {
             var reporter = ResolveCrashReporter();
             if (reporter == null)
                 return null;
 
             var startInfo = CreateReporterStartInfo(reporter);
-            AddReporterArguments(startInfo, runDirectory, hostCrash, ownerWindow);
+            AddReporterArguments(startInfo, runDirectory, hostCrash, ownerWindow, requested);
             return Process.Start(startInfo);
         }
 
@@ -192,7 +188,7 @@ namespace Stride.CrashReport
             return startInfo;
         }
 
-        private static void AddReporterArguments(ProcessStartInfo startInfo, string runDirectory, bool hostCrash, IntPtr ownerWindow)
+        private static void AddReporterArguments(ProcessStartInfo startInfo, string runDirectory, bool hostCrash, IntPtr ownerWindow, bool requested)
         {
             startInfo.ArgumentList.Add(runDirectory);
             if (ownerWindow != IntPtr.Zero && OperatingSystem.IsWindows())
@@ -207,11 +203,8 @@ namespace Stride.CrashReport
                 startInfo.ArgumentList.Add("--host-pid");
                 startInfo.ArgumentList.Add(Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
             }
-            if (!string.IsNullOrEmpty(CrashReportSender.BuildDsn))
-            {
-                startInfo.ArgumentList.Add("--dsn");
-                startInfo.ArgumentList.Add(CrashReportSender.BuildDsn);
-            }
+            if (requested)
+                startInfo.ArgumentList.Add("--requested");
         }
 
         /// <summary>

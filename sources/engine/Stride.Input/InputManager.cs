@@ -10,6 +10,7 @@ using Stride.Core.Collections;
 using Stride.Core.Diagnostics;
 using Stride.Core.Mathematics;
 using Stride.Games;
+using System.Numerics;
 
 namespace Stride.Input
 {
@@ -734,11 +735,6 @@ namespace Stride.Input
                 case AppContextType.iOS:
                     break;
 #endif
-#if STRIDE_PLATFORM_UWP
-                case AppContextType.UWPXaml:
-                case AppContextType.UWPCoreWindow:
-                    break;
-#endif
                 case AppContextType.DesktopWinForms:
 #if (STRIDE_UI_WINFORMS || STRIDE_UI_WPF)
                     // Gate on the feature switch so trimming/AOT can drop the whole Win32 controller
@@ -758,8 +754,10 @@ namespace Stride.Input
                     }
 #endif
                     break;
+                case AppContextType.WinUI3:
+                case AppContextType.NativeSurface:
                 case AppContextType.Headless:
-                    break; // No input sources in headless mode
+                    break; // No platform source: headless has no input, and an embedding host adds a simulated source
                 default:
                     throw new InvalidOperationException("GameContext type is not supported by the InputManager");
             }

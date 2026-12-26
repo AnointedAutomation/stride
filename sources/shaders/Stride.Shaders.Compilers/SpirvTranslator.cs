@@ -6,16 +6,18 @@ using Stride.Core.Diagnostics;
 using System.Linq.Expressions;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Stride.Shaders.Compilers;
 
 using Compiler = Silk.NET.SPIRV.Cross.Compiler;
 using Result = Silk.NET.SPIRV.Cross.Result;
 
-public unsafe record struct SpirvTranslator(ReadOnlyMemory<uint> Words)
+public unsafe partial record struct SpirvTranslator(ReadOnlyMemory<uint> Words)
 {
     static readonly Cross cross;
     static readonly Logger Log = GlobalLogger.GetLogger("SpirvTranslator");
+    static readonly Regex StructuredBufferOfMatrix = new(@"\b((?:RW|Append|Consume)?StructuredBuffer\s*<\s*)((?:float|half|double|int|uint|min16float|min16int|min16uint)[1-4]x[1-4])\s*>", RegexOptions.Compiled);
 
     static SpirvTranslator()
     {
@@ -69,11 +71,12 @@ public unsafe record struct SpirvTranslator(ReadOnlyMemory<uint> Words)
         Compiler* compiler = null;
         Resources* resources = null;
         byte* translated = null;
+        var words = AddIterationCounters(Words);
         if (cross.ContextCreate(&context) != Result.Success)
             throw new Exception($"{cross.ContextCreate(&context)} : Could not create spirv context");
-        fixed (uint* w = Words.Span)
-            if (cross.ContextParseSpirv(context, w, (nuint)Words.Length, &ir) != Result.Success)
-                throw new Exception($"{cross.ContextParseSpirv(context, w, (nuint)Words.Length, &ir)} : Could not parse spirv");
+        fixed (uint* w = words.Span)
+            if (cross.ContextParseSpirv(context, w, (nuint)words.Length, &ir) != Result.Success)
+                throw new Exception($"{cross.ContextParseSpirv(context, w, (nuint)words.Length, &ir)} : Could not parse spirv");
 
         cross.ContextSetErrorCallback(context, new((void* userData, byte* errorData) =>
         {
@@ -170,13 +173,31 @@ public unsafe record struct SpirvTranslator(ReadOnlyMemory<uint> Words)
             }
         }
 
-        if (cross.CompilerCompile(compiler, &translated) != Result.Success)
-            throw new Exception($"{cross.CompilerCompile(compiler, &translated)} : could not compile code");
+        var compileResult = cross.CompilerCompile(compiler, &translated);
+        if (compileResult != Result.Success)
+            throw new Exception($"{compileResult} : could not compile code: {cross.ContextGetLastErrorStringS(context)}");
 
         translatedCode = SilkMarshal.PtrToString((nint)translated);
         cross.ContextReleaseAllocations(context);
         cross.ContextDestroy(context);
-        return translatedCode ?? throw new Exception("Could not translate code");
+        if (translatedCode == null)
+            throw new Exception("Could not translate code");
+        return backend == Backend.Hlsl ? WithRowMajorStructuredBufferElements(translatedCode) : translatedCode;
+    }
+
+    // SPIRV-Cross writes no layout on a matrix that is the element of a structured buffer (always SDSL's default, row_major),
+    // and FXC then reads it column_major: only a typedef can say row_major there. Remove once SPIRV-Cross writes that layout.
+    static string WithRowMajorStructuredBufferElements(string hlsl)
+    {
+        var elementTypes = new SortedSet<string>(StringComparer.Ordinal);
+        var result = StructuredBufferOfMatrix.Replace(hlsl, match =>
+        {
+            elementTypes.Add(match.Groups[2].Value);
+            return $"{match.Groups[1].Value}RowMajor_{match.Groups[2].Value}>";
+        });
+        return elementTypes.Count == 0
+            ? hlsl
+            : string.Concat(elementTypes.Select(type => $"typedef row_major {type} RowMajor_{type};\n")) + result;
     }
 
     // SPVC_COMPILER_OPTION_HLSL_TESS_INPUT_CONTROL_POINTS, which Silk.NET's CompilerOption doesn't have yet.

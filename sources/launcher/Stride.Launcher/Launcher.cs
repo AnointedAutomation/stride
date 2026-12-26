@@ -165,12 +165,15 @@ internal static class Launcher
     /// </summary>
     internal static bool IsQuietUninstall(bool quiet, bool userInteractive) => quiet || !userInteractive;
 
-    // Keeps the installed Stride versions: the processes running from them don't matter, and nothing is shown, not
-    // even a window. Only the launcher's own leftovers are deleted.
+    // Shows nothing, not even a window, and keeps the installed Stride versions: the processes running from them don't matter.
+    // The launcher's own running processes are ended, as nobody is there to close them, and the tool's uninstall that follows
+    // can't remove files they use.
     private static LauncherErrorCode UninstallQuiet()
     {
+        var path = ToolMode.Current?.PackageDirectory ?? Program.GetExecutableDirectory();
+        UninstallHelper.EndProcessesInPaths([path], TimeSpan.FromSeconds(5), ToolUpdater.Log.Write);
         if (ToolMode.Current == null)
-            DeleteLeftoverFiles(Program.GetExecutableDirectory());
+            DeleteLeftoverFiles(path);
         return LauncherErrorCode.Success;
     }
 
@@ -263,8 +266,10 @@ internal static class Launcher
         if (releases.Count == 0)
             return null;
 
-        var packages = StridePackageReferences.FindRemovable(store, releases, [.. mainPackages.Where(store.IsDevRedirectPackage)]);
-        return ([.. releases.Select(x => x.Version).Distinct().OrderDescending()], packages, packages.Sum(x => GetDirectorySize(x.Path)));
+        // With all the Stride packages of those versions, also those nothing installed depends on
+        List<PackageVersion> versions = [.. releases.Select(x => x.Version).Distinct().OrderDescending()];
+        var packages = StridePackageReferences.FindRemovable(store, [.. releases, .. versions.SelectMany(store.GetStridePackagesInstalled)], [.. mainPackages.Where(store.IsDevRedirectPackage)]);
+        return (versions, packages, packages.Sum(x => GetDirectorySize(x.Path)));
 
         static long GetDirectorySize(string path)
         {

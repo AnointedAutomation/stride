@@ -10,12 +10,11 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Stride.Core.Assets" Version="$EngineVersion$" />
-    <PackageReference Include="Stride.AssetCompiler" Version="$EngineVersion$" IncludeAssets="build;buildTransitive" />
+    <PackageReference Include="Stride.AssetCompiler" Version="$EngineVersion$" />
     <ProjectReference Include="..\MyTemplate\MyTemplate.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Templates\**" />
-    <None Remove="Resources\*.png" />
-    <EmbeddedResource Include="Resources\*.png" />
+    <EmbeddedResource Include="EmbeddedResources\**" />
   </ItemGroup>
 </Project>

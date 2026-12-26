@@ -4,7 +4,9 @@ using CommunityToolkit.HighPerformance.Buffers;
 using Silk.NET.SPIRV;
 using Silk.NET.SPIRV.Cross;
 using System.Buffers.Binary;
+using Stride.Shaders.Compiler;
 using Stride.Shaders.Compilers;
+using Stride.Shaders.Compilers.Direct3D;
 using Stride.Shaders.Compilers.SDSL;
 using Stride.Shaders.Parsing;
 using Stride.Shaders.Parsing.Analysis;
@@ -16,7 +18,10 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using Stride.Core.Mathematics;
 using Stride.Core.Storage;
+using Stride.Graphics;
+using Stride.Rendering;
 using Spv = Stride.Shaders.Spirv.Tools.Spv;
 
 namespace Stride.Shaders.Parsers.Tests;
@@ -24,6 +29,7 @@ namespace Stride.Shaders.Parsers.Tests;
 public enum RendererBackend
 {
     Direct3D11,
+    Direct3D12,
     Vulkan,
 }
 
@@ -34,20 +40,21 @@ public partial class RenderingTests
     static int height = 1;
 
     /// <summary>
-    /// Backends testable on the current platform. D3D11 goes through SPIRV-Cross HLSL + FXC;
-    /// Vulkan consumes the mixer's SPIR-V directly (skipped at run time if no Vulkan 1.2+ device).
+    /// Backends the tests run on, on the current platform. D3D11 goes through SPIRV-Cross HLSL + FXC;
+    /// D3D12 through spirv_to_dxil (DxilCompiler); Vulkan consumes the mixer's SPIR-V directly
+    /// (skipped at run time if no Vulkan 1.2+ device).
     /// </summary>
     public static RendererBackend[] SupportedBackends { get; } = OperatingSystem.IsWindows()
-        ? [RendererBackend.Direct3D11, RendererBackend.Vulkan]
+        ? [RendererBackend.Direct3D11, RendererBackend.Direct3D12, RendererBackend.Vulkan]
         : [RendererBackend.Vulkan];
 
-    private static ShaderMixer.Options GetMixerOptions(RendererBackend backend) => backend switch
+    private static ShaderMixer.Options GetMixerOptions(RendererBackend backend) => EffectCompiler.GetMixerOptions(backend switch
     {
-        // Same per-platform choices as EffectCompiler
-        RendererBackend.Direct3D11 => new ShaderMixer.Options(ResourcesRegisterSeparate: true),
-        RendererBackend.Vulkan => new ShaderMixer.Options(ResourcesRegisterSeparate: false, StripGoogleUserType: true, Direct3DStructuredBufferLayout: true),
+        RendererBackend.Direct3D11 => GraphicsPlatform.Direct3D11,
+        RendererBackend.Direct3D12 => GraphicsPlatform.Direct3D12,
+        RendererBackend.Vulkan => GraphicsPlatform.Vulkan,
         _ => throw new NotSupportedException(),
-    };
+    });
 
     private static void SkipUnlessBackendAvailable(RendererBackend backend)
     {
@@ -83,7 +90,7 @@ public partial class RenderingTests
         shaderMixer.ShaderLoader.LoadExternalBuffer(shaderName, [], out _, out _, out _);
 
         var log = new Stride.Core.Diagnostics.LoggerResult();
-        shaderMixer.MergeSDSL(shaderSource, GetMixerOptions(backend), log, out var bytecode, out var effectReflection, out _, out _);
+        shaderMixer.MergeSDSL(shaderSource, GetMixerOptions(backend), log, out var bytecode, out var effectReflection, out _, out var mixerEntryPoints);
 
         var outputName = backend == RendererBackend.Direct3D11 ? shaderName : $"{shaderName}.{backend}";
         File.WriteAllBytes($"{outputName}.spv", bytecode);
@@ -107,6 +114,13 @@ public partial class RenderingTests
             Console.WriteLine(codeCS);
 
             renderer = new D3D11FrameRenderer((uint)width, (uint)height) { ComputeShaderSource = codeCS };
+        }
+        else if (backend == RendererBackend.Direct3D12)
+        {
+            var stages = mixerEntryPoints.Select(e => (e.Name, e.Stage)).ToList();
+            var compiled = DxilCompiler.TryCompile(bytecode, stages, out var dxil, out var error);
+            Assert.True(compiled, error);
+            renderer = new D3D12FrameRenderer((uint)width, (uint)height, dxil);
         }
         else
         {
@@ -267,8 +281,33 @@ public partial class RenderingTests
     {
         SkipUnlessBackendAvailable(backend);
 
+        var renderer = CreateRenderer(shaderName, backend);
+
+        var code = File.ReadAllLines($"./assets/SDSL/RenderTests/{shaderName}.sdsl");
+        foreach (var test in TestHeaderParser.ParseHeaders(code))
+        {
+            var parameters = TestHeaderParser.ParseParameters(test.Parameters);
+            SetupTestParameters(renderer, parameters);
+
+            using var frameBuffer = MemoryOwner<byte>.Allocate(width * height * 4);
+            renderer.SetupTest();
+            renderer.RenderFrame(frameBuffer.Span);
+            CheckExpectedBuffers(renderer, parameters);
+            // Present is useful for RenderDoc and other graphics capture programs
+            renderer.PresentAndFinish();
+            // Check output color value against expected result
+            var expectedColor = StringToRgba(parameters["ExpectedResult"]);
+            var pixel = BinaryPrimitives.ReadUInt32BigEndian(frameBuffer.Span);
+
+            Assert.Equal(expectedColor.ToString("X8"), pixel.ToString("X8"));
+        }
+    }
+
+    // Compiles the shader of a file of RenderTests, validates its SPIR-V and creates the renderer of the backend for it
+    private static FrameRenderer CreateRenderer(string shaderName, RendererBackend backend)
+    {
         // Compiler shader
-        var shaderMixer = new ShaderMixer(new ShaderLoader("./assets/SDSL/RenderTests"));
+        var shaderMixer = new ShaderMixer(new ShaderLoader("./assets/SDSL/RenderTests", "./assets/Stride/SDSL"));
         var shaderSource = ShaderMixinManager.Contains(shaderName)
             ? new ShaderMixinGeneratorSource(shaderName)
             : (ShaderSource)new ShaderClassSource(shaderName);
@@ -278,7 +317,7 @@ public partial class RenderingTests
         shaderMixer.ShaderLoader.LoadExternalBuffer(shaderName, [], out _, out _, out _);
 
         var log = new Stride.Core.Diagnostics.LoggerResult();
-        shaderMixer.MergeSDSL(shaderSource, GetMixerOptions(backend), log, out var bytecode, out var effectReflection, out _, out _);
+        shaderMixer.MergeSDSL(shaderSource, GetMixerOptions(backend), log, out var bytecode, out var effectReflection, out _, out var mixerEntryPoints);
 
         if (log.HasErrors)
             Assert.Fail(string.Join(Environment.NewLine, log.Messages.Where(m => m.Type == Stride.Core.Diagnostics.LogMessageType.Error).Select(m => m.Text)));
@@ -305,44 +344,98 @@ public partial class RenderingTests
             var codeVS = entryPoints.Any(x => x.ExecutionModel == ExecutionModel.Vertex)
                 ? translator.Translate(Backend.Hlsl, entryPoints.First(x => x.ExecutionModel == ExecutionModel.Vertex))
                 : null;
+            var codeGS = entryPoints.Any(x => x.ExecutionModel == ExecutionModel.Geometry)
+                ? translator.Translate(Backend.Hlsl, entryPoints.First(x => x.ExecutionModel == ExecutionModel.Geometry))
+                : null;
 
             if (codeVS != null)
                 Console.WriteLine(codeVS);
+            if (codeGS != null)
+                Console.WriteLine(codeGS);
             if (codePS != null)
                 Console.WriteLine(codePS);
 
             var d3d11Renderer = new D3D11FrameRenderer((uint)width, (uint)height);
             if (codeVS != null)
                 d3d11Renderer.VertexShaderSource = codeVS;
+            if (codeGS != null)
+                d3d11Renderer.GeometryShaderSource = codeGS;
             if (codePS != null)
                 d3d11Renderer.PixelShaderSource = codePS;
             renderer = d3d11Renderer;
+        }
+        else if (backend == RendererBackend.Direct3D12)
+        {
+            // spirv_to_dxil links the stages of an effect: a test without a vertex shader is merged with the passthrough one,
+            // so the pixel shader reads varyings that the vertex shader writes
+            if (!mixerEntryPoints.Any(e => e.Stage == ShaderStage.Vertex))
+            {
+                var quadMixer = new ShaderMixer(new ShaderLoader("./assets/SDSL/RenderTests", "./assets/SDSL/Common"));
+                quadMixer.ShaderLoader.LoadExternalBuffer(shaderName, [], out _, out _, out _);
+                var quadMixin = shaderSource is ShaderMixinGeneratorSource generatorSource
+                    ? (ShaderMixinSource)ShaderMixinManager.Generate(generatorSource.Name, new())
+                    : new ShaderMixinSource { Mixins = { new ShaderClassSource(shaderName) } };
+                quadMixin.Mixins.Insert(0, new ShaderClassSource("QuadVS"));
+                var quadLog = new Stride.Core.Diagnostics.LoggerResult();
+                var merged = quadMixer.MergeSDSL(quadMixin, GetMixerOptions(backend), quadLog, out bytecode, out effectReflection, out _, out mixerEntryPoints);
+                Assert.True(merged && !quadLog.HasErrors, string.Join(Environment.NewLine, quadLog.Messages.Select(m => m.Text)));
+            }
+            var stages = mixerEntryPoints.Select(e => (e.Name, e.Stage)).ToList();
+            var compiled = DxilCompiler.TryCompile(bytecode, stages, out var dxil, out var error);
+            Assert.True(compiled, error);
+            renderer = new D3D12FrameRenderer((uint)width, (uint)height, dxil);
         }
         else
         {
             renderer = new VulkanFrameRenderer((uint)width, (uint)height, bytecode.ToArray(), quadVsSpirv.Value);
         }
         renderer.EffectReflection = effectReflection;
-
-        var code = File.ReadAllLines($"./assets/SDSL/RenderTests/{shaderName}.sdsl");
-        foreach (var test in TestHeaderParser.ParseHeaders(code))
-        {
-            var parameters = TestHeaderParser.ParseParameters(test.Parameters);
-            SetupTestParameters(renderer, parameters);
-
-            using var frameBuffer = MemoryOwner<byte>.Allocate(width * height * 4);
-            renderer.SetupTest();
-            renderer.RenderFrame(frameBuffer.Span);
-            CheckExpectedBuffers(renderer, parameters);
-            // Present is useful for RenderDoc and other graphics capture programs
-            renderer.PresentAndFinish();
-            // Check output color value against expected result
-            var expectedColor = StringToRgba(parameters["ExpectedResult"]);
-            var pixel = BinaryPrimitives.ReadUInt32BigEndian(frameBuffer.Span);
-
-            Assert.Equal(expectedColor.ToString("X8"), pixel.ToString("X8"));
-        }
+        return renderer;
     }
+
+    // A bool key of a ParameterCollection fills its whole 4-byte slot of the cbuffer: the other bytes start as 0xFF here
+    [Theory]
+    [MemberData(nameof(GetBackends))]
+    public void CBufferBoolKeysFromParameterCollection(RendererBackend backend)
+    {
+        SkipUnlessBackendAvailable(backend);
+        var renderer = CreateRenderer("CBufferBools", backend);
+
+        var cbuffer = renderer.EffectReflection.ConstantBuffers.Single(x => x.Name == "Test");
+        var single = new ValueParameterKey<bool>("CBufferBools.Single");
+        var pair = new ValueParameterKey<Int2>("CBufferBools.Pair");
+        var flags = new ValueParameterKey<bool>("CBufferBools.Flags", 4);
+        for (int i = 0; i < cbuffer.Members.Length; i++)
+        {
+            cbuffer.Members[i].KeyInfo.Key = cbuffer.Members[i].RawName switch
+            {
+                "Single" => single,
+                "Pair" => pair,
+                "Flags" => flags,
+                var name => throw new InvalidOperationException($"Unexpected member {name}"),
+            };
+        }
+        var layout = new ParameterCollectionLayout();
+        layout.ProcessConstantBuffer(cbuffer);
+        var parameters = new ParameterCollection();
+        parameters.UpdateLayout(layout);
+        parameters.DataValues.AsSpan().Fill(0xFF);
+
+        parameters.Set(single, true);
+        parameters.Set(pair, new Int2(0, 1));
+        parameters.Set(flags, new[] { false, false, true, true });
+        Assert.True(parameters.Get(single));
+        Assert.Equal(new[] { false, false, true, true }, parameters.GetValues(flags));
+
+        renderer.CBufferContents["Test"] = parameters.DataValues;
+        using var frameBuffer = MemoryOwner<byte>.Allocate(width * height * 4);
+        renderer.SetupTest();
+        renderer.RenderFrame(frameBuffer.Span);
+        renderer.PresentAndFinish();
+        Assert.Equal("FF00FFFF", BinaryPrimitives.ReadUInt32BigEndian(frameBuffer.Span).ToString("X8"));
+    }
+
+    public static IEnumerable<object[]> GetBackends() => SupportedBackends.Select(backend => new object[] { backend });
 
     [Theory]
     [MemberData(nameof(GetStreamOutTestFiles))]

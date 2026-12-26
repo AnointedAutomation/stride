@@ -2,8 +2,6 @@
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
 using System.Text.RegularExpressions;
-using Avalonia;
-using Avalonia.Styling;
 using Stride.Core.Extensions;
 using Stride.Core.Presentation.Commands;
 using Stride.Core.Presentation.ViewModels;
@@ -18,15 +16,12 @@ public sealed partial class ReleaseNotesViewModel : DispatcherViewModel
 {
     private readonly MainViewModel launcher;
     private bool isActive;
-    // The release notes as downloaded, before ApplyTheme keeps the images of the current theme
-    private string? loadedMarkdown;
     private string? markdownContent;
     private bool isLoading = true;
     private bool isLoaded;
     private bool isUnavailable;
 
     private const string RootUrl = "https://doc.stride3d.net";
-    private const string ReleaseNotesFileName = "ReleaseNotes.md";
     private readonly string baseUrl;
     private readonly string releaseNotesFileName;
 
@@ -42,15 +37,14 @@ public sealed partial class ReleaseNotesViewModel : DispatcherViewModel
         baseUrl = $"{RootUrl}/en/release-notes/";
         releaseNotesFileName = $"{Version}.md";
 #if DEBUG
-        if (Environment.CommandLine.ToLowerInvariant().Contains("/previewreleasenotes"))
+        // /previewreleasenotes <file.md> shows a local file in place of the notes of every version
+        var args = Environment.GetCommandLineArgs();
+        var previewIndex = Array.FindIndex(args, x => string.Equals(x, "/previewreleasenotes", StringComparison.OrdinalIgnoreCase));
+        if (previewIndex >= 0 && previewIndex + 1 < args.Length)
         {
-            var launcherPath = AppDomain.CurrentDomain.BaseDirectory;
-            var mdPath = Path.Combine(launcherPath, @"..\..\..\..\..\doc\");
-            if (File.Exists($"{mdPath}{ReleaseNotesFileName}"))
-            {
-                baseUrl = $"file:///{mdPath.Replace("\\", "/")}";
-                releaseNotesFileName = ReleaseNotesFileName;
-            }
+            var fileUrl = new Uri(Path.GetFullPath(args[previewIndex + 1]));
+            baseUrl = new Uri(fileUrl, ".").AbsoluteUri;
+            releaseNotesFileName = fileUrl.Segments[^1];
         }
 #endif
 
@@ -103,8 +97,7 @@ public sealed partial class ReleaseNotesViewModel : DispatcherViewModel
         {
             // parse video tag
             var videoRegex = GetVideoRegex();
-            loadedMarkdown = videoRegex.Replace(releaseNotesMarkdown, "![]($2)\r\n\r\n[_Click to watch the video_]($4)");
-            ApplyTheme();
+            MarkdownContent = videoRegex.Replace(releaseNotesMarkdown, "![]($2)\r\n\r\n[_Click to watch the video_]($4)");
             IsLoading = false;
             IsLoaded = true;
         }
@@ -113,15 +106,6 @@ public sealed partial class ReleaseNotesViewModel : DispatcherViewModel
             IsLoading = false;
             IsUnavailable = true;
         }
-    }
-
-    /// <summary>
-    /// Shows the release notes with the images of the current theme only (<see cref="ThemeImages"/>).
-    /// </summary>
-    internal void ApplyTheme()
-    {
-        if (loadedMarkdown is not null)
-            MarkdownContent = ThemeImages.Keep(loadedMarkdown, Application.Current?.ActualThemeVariant != ThemeVariant.Light);
     }
 
     public void Show()

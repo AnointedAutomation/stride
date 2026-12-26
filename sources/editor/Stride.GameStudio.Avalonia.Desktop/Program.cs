@@ -18,12 +18,13 @@ using Stride.Core.Presentation.Avalonia.Windows;
 using Stride.CrashReport;
 using Stride.GameStudio.Avalonia.Helpers;
 using Stride.GameStudio.Avalonia.Services;
+using Stride.Shaders.Compiler;
 
 namespace Stride.GameStudio.Avalonia.Desktop;
 
 internal sealed class Program
 {
-    private const int MaxLogMessageCount = 10;
+    private const int MaxLogMessageCount = 50;
     private static readonly ConcurrentQueue<string> logRingbuffer = new();
     private static int terminating;
     private static bool resetGraphicsApiPreference;
@@ -42,6 +43,8 @@ internal sealed class Program
     public static void Main(string[] args)
     {
         AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
+        ShaderCorpusCapture.Enable();
+
         // Before Avalonia and Skia start, which load the system HarfBuzz on Linux
         HarfBuzzBinding.BindNow();
 
@@ -63,9 +66,13 @@ internal sealed class Program
             // The managed handlers can't see a native access violation (native interop, GPU drivers): it kills the process
             // first. The native handler captures such a crash for the reporter (Windows only; a no-op elsewhere).
             NativeCrashReporting.Install("GameStudio");
+            // The errors Game Studio recovers from are offered to the reporter too; it marks those the code of the project threw
+            NonFatalErrorReporting.Initialize("GameStudio", StrideVersion.NuGetVersion, Stride.Core.Reflection.AssemblyContainer.IsLoadedByContainer);
 
             // Listen to logger for crash report
             GlobalLogger.GlobalMessageLogged += OnGlobalMessageLogged;
+            // The warnings and errors from startup, for the Editor tab of the Output
+            GlobalLogBuffer.Instance.Start();
 
             if (GraphicsApiPreferenceInitializer.OverriddenPreference is { } overriddenApi)
                 GlobalLogger.GetLogger("GameStudio").Warning($"The graphics API '{overriddenApi}' of the Game Studio settings is not used: the Avalonia Game Studio renders with {GraphicsApiSelector.HostPreference} for now.");
@@ -189,7 +196,11 @@ internal sealed class Program
             .UsePlatformDetect()
             // Linux: Vulkan first, so that the compositor can import the memory of the Vulkan textures the editor's games
             // render into (GpuFramePresenter); then Avalonia's usual GLX, then software rendering
-            .With(new X11PlatformOptions { RenderingMode = [X11RenderingMode.Vulkan, X11RenderingMode.Glx, X11RenderingMode.Software] })
+            .With(new X11PlatformOptions
+            {
+                RenderingMode = [X11RenderingMode.Vulkan, X11RenderingMode.Glx, X11RenderingMode.Software],
+                WmClass = "stride-game-studio"
+            })
             .WithInterFont()
             .LogToTrace();
 
@@ -236,7 +247,7 @@ internal sealed class Program
 
     private static void OnGlobalMessageLogged(ILogMessage logMessage)
     {
-        if (logMessage.Type <= LogMessageType.Warning) return;
+        if (logMessage.Type < LogMessageType.Warning) return;
 
         logRingbuffer.Enqueue(logMessage.ToString()!);
         while (logRingbuffer.Count > MaxLogMessageCount)

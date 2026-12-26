@@ -11,12 +11,12 @@ public partial class SpirvContext
     // that would lose their ArrayStride decoration during type deduplication in the mixer.
     private Dictionary<int, int> runtimeArrayCache = [];
 
-    // Maps logical shader class name (e.g. "SomeMixin<3>") to the registered import ID,
+    // Maps logical shader class name (see ShaderKey) to the registered import ID,
     // to deduplicate ShaderDefinitions that represent the same logical shader but differ
     // only in their GenericArguments int[] reference (which breaks record equality).
     private Dictionary<string, int> shaderImportIds = [];
 
-    // Cache of known ShaderDefinitions by name, populated by GetOrImportShader.
+    // Cache of known ShaderDefinitions by class name (see ShaderKey), populated by GetOrImportShader.
     // Used by GetOrRegister to resolve ShaderSymbol → full import when encountering
     // shader types from cached dependency contexts.
     private Dictionary<string, ShaderDefinition> knownShaderDefs = [];
@@ -41,10 +41,11 @@ public partial class SpirvContext
         // ShaderSymbol is a lightweight placeholder — its ID is tracked in shaderImportIds, not Types
         if (type is ShaderSymbol ss)
         {
-            if (shaderImportIds.TryGetValue(ss.Name, out var importId))
+            var key = ShaderKey(ss.Name, ss.GenericArguments);
+            if (shaderImportIds.TryGetValue(key, out var importId))
                 return importId;
             // Try full import if the ShaderDefinition is known (populated by GetOrImportShader)
-            if (knownShaderDefs.TryGetValue(ss.Name, out var shaderDef))
+            if (knownShaderDefs.TryGetValue(key, out var shaderDef))
                 return GetOrImportShader(shaderDef);
             // Fallback: create a minimal import for unresolved shader symbols
             ThrowIfFrozen();
@@ -54,7 +55,7 @@ public partial class SpirvContext
                 emittedArgs[i] = ss.GenericArguments[i].Emit(this);
             Add(new OpImportShaderSDSL(id, new(ss.Name), new(emittedArgs.AsSpan())));
             AddName(id, ss.Name);
-            shaderImportIds[ss.Name] = id;
+            shaderImportIds[key] = id;
             return id;
         }
 
@@ -69,16 +70,10 @@ public partial class SpirvContext
     /// </summary>
     public int GetOrImportShader(ShaderDefinition shaderDef)
     {
-        var key = shaderDef.Name; // For non-generic shaders
-        if (shaderDef.GenericArguments.Length > 0)
-        {
-            var resolved = ResolveShaderStringKey(shaderDef.Name, shaderDef.GenericArguments);
-            if (resolved != null)
-                key = resolved;
-        }
+        var key = ShaderKey(shaderDef.Name, shaderDef.GenericArguments);
 
         // Cache the definition so GetOrRegister can resolve ShaderSymbol → full import
-        knownShaderDefs.TryAdd(shaderDef.Name, shaderDef);
+        knownShaderDefs.TryAdd(key, shaderDef);
 
         if (shaderImportIds.TryGetValue(key, out var id))
             return id;
@@ -87,18 +82,18 @@ public partial class SpirvContext
         return ImportShaderType(shaderDef, key);
     }
 
-    // Resolve a shader's generic arguments to build a string key like "Shader<3,true>".
-    // Returns null if any generic arg can't be evaluated to a concrete value.
-    private static string? ResolveShaderStringKey(string name, ConstantExpression[] genericArguments)
+    // The class name of a shader instance, such as "Shader<3,true>". An argument that isn't a constant yet, such as a generic
+    // parameter of the shader being compiled, keeps its expression: Shader<T1> and Shader<T2> are two instances.
+    private static string ShaderKey(string name, ConstantExpression[] genericArguments)
     {
         if (genericArguments.Length == 0)
             return name;
         var args = new string[genericArguments.Length];
         for (int j = 0; j < genericArguments.Length; j++)
         {
-            if (!genericArguments[j].TryEvaluate(out var value) || value is null)
-                return null;
-            args[j] = ShaderClassSource.ConvertGenericArgToString(value);
+            args[j] = genericArguments[j].TryEvaluate(out var value) && value is not null
+                ? ShaderClassSource.ConvertGenericArgToString(value)
+                : genericArguments[j].ToString();
         }
         return $"{name}<{string.Join(",", args)}>";
     }
@@ -210,10 +205,9 @@ public partial class SpirvContext
         AddName(bufferType, $"type.{(structuredBufferType.WriteAllowed ? "RW" : "")}StructuredBuffer.{structuredBufferType.BaseType.ToId()}");
         Buffer.Add(new OpMemberDecorate(bufferType, 0, Specification.Decoration.Offset, [0]));
         // A struct element gets its matrix layout on its own members; a matrix element only has this member to carry it.
-        // As for a matrix member: HLSL's default column_major is SPIR-V RowMajor, each SPIR-V row padded to its buffer alignment
         if (structuredBufferType.BaseType is MatrixType m)
         {
-            Buffer.Add(new OpMemberDecorate(bufferType, 0, Specification.Decoration.RowMajor, []));
+            Buffer.Add(new OpMemberDecorate(bufferType, 0, SpirvBuilder.MatrixLayoutDecoration(TypeModifier.None), []));
             Buffer.Add(new OpMemberDecorate(bufferType, 0, Specification.Decoration.MatrixStride, [SpirvBuilder.MatrixStride(m, TypeModifier.None, SpirvBuilder.AlignmentRules.StructuredBuffer)]));
         }
         Buffer.Add(new OpDecorate(bufferType, Specification.Decoration.Block, []));
@@ -364,10 +358,9 @@ public partial class SpirvContext
         {
             var member = structSymbol.Members[index];
             AddMemberName(id, index, member.Name);
-            // An explicit matrix layout is kept with the type, so the mixer reads it back (SPIR-V and HLSL have opposite
-            // meanings: HLSL row_major = SPIR-V ColMajor). The default layout is chosen by the mixer.
+            // An explicit matrix layout is kept with the type, so the mixer reads it back. The default layout is chosen by the mixer.
             if (member.Type is MatrixType or ArrayType { BaseType: MatrixType } && member.TypeModifier is TypeModifier.RowMajor or TypeModifier.ColumnMajor)
-                Add(new OpMemberDecorate(id, index, member.TypeModifier == TypeModifier.RowMajor ? Specification.Decoration.ColMajor : Specification.Decoration.RowMajor, []));
+                Add(new OpMemberDecorate(id, index, SpirvBuilder.MatrixLayoutDecoration(member.TypeModifier), []));
         }
 
         Types[structSymbol] = id;

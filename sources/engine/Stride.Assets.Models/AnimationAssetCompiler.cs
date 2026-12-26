@@ -16,6 +16,7 @@ using Stride.Core.Serialization.Contents;
 using Stride.Animations;
 using Stride.Assets.Materials;
 using Stride.Assets.Models.Humanoid;
+using System.Numerics;
 
 namespace Stride.Assets.Models
 {
@@ -319,7 +320,8 @@ namespace Stride.Assets.Models
                             baseTime = TimeSpan.Zero;
                             break;
                         case AdditiveAnimationBaseMode.Animation:
-                            baseTime = TimeSpan.FromTicks(time.Ticks % baseAnimation.Duration.Ticks);
+                            // A base animation of no length is a pose
+                            baseTime = baseAnimation.Duration > TimeSpan.Zero ? TimeSpan.FromTicks(time.Ticks % baseAnimation.Duration.Ticks) : TimeSpan.Zero;
                             break;
                         default:
                             throw new ArgumentOutOfRangeException();

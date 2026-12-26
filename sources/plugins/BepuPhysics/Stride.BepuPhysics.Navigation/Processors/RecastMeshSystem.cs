@@ -18,6 +18,7 @@ using System.Diagnostics;
 using Stride.BepuPhysics.Navigation.Extensions;
 using Stride.BepuPhysics.Navigation.Definitions;
 using Stride.Engine.Design;
+using System.Numerics;
 
 namespace Stride.BepuPhysics.Navigation.Processors;
 
@@ -49,7 +50,7 @@ public class RecastMeshSystem : GameSystemBase
         registry.AddService(this);
 
         _sceneSystem = registry.GetSafeServiceAs<SceneSystem>();
-        _shapeCache = registry.GetSafeServiceAs<ShapeCacheSystem>();
+        _shapeCache = registry.GetOrCreate<ShapeCacheSystem>();
 
         var gameSettings = registry.GetSafeServiceAs<IGameSettingsService>();
         _navSettings = gameSettings.Settings.GetOrCreateConfiguration<RecastNavigationConfiguration>();
@@ -141,13 +142,13 @@ public class RecastMeshSystem : GameSystemBase
         for (int collidableI = 0, shapeI = 0; collidableI < input.Matrices.Count; collidableI++)
         {
             var (collidableMatrix, shapeCount) = input.Matrices[collidableI];
-            collidableMatrix.Decompose(out _, out Matrix worldMatrix, out var translation);
-            worldMatrix.TranslationVector = translation;
+            collidableMatrix.Decompose(out _, out Matrix4x4 worldMatrix, out var translation);
+            worldMatrix.Translation = translation;
 
             for (int j = 0; j < shapeCount; j++, shapeI++)
             {
                 var transform = input.TransformsOut[shapeI];
-                Matrix.Transformation(ref transform.Scale, ref transform.RotationLocal, ref transform.PositionLocal, out var localMatrix);
+                var localMatrix = Matrix4x4.CreateTransformation(transform.Scale, transform.RotationLocal, transform.PositionLocal);
                 var finalMatrix = localMatrix * worldMatrix;
 
                 var shape = input.ShapeData[shapeI];
@@ -172,7 +173,7 @@ public class RecastMeshSystem : GameSystemBase
                 for (int l = 0; l < shape.Vertices.Length; l++)
                 {
                     var vertex = shape.Vertices[l].Position;
-                    Vector3.Transform(ref vertex, ref finalMatrix, out Vector3 transformedVertex);
+                    var transformedVertex = Vector3.Transform(vertex, finalMatrix);
                     verts.Add(new(transformedVertex));
                 }
             }
@@ -346,28 +347,23 @@ public class RecastMeshSystem : GameSystemBase
 
     public static DtStatus FindFollowPath(DtNavMeshQuery navQuery, long startRef, long endRef, RcVec3f startPt, RcVec3f endPt, IDtQueryFilter filter, bool enableRaycast, ref List<long> polys, int pathIterPolyCount, ref List<Vector3> smoothPath, PathfindingSettings navSettings)
     {
-        if (startRef == 0 || endRef == 0)
-        {
-            polys.Clear();
-            smoothPath.Clear();
-
-            return DtStatus.DT_FAILURE;
-        }
-
         polys.Clear();
         smoothPath.Clear();
-        pathIterPolyCount = 0;
 
-        var opt = new DtFindPathOption(enableRaycast ? DtFindPathOptions.DT_FINDPATH_ANY_ANGLE : 0, float.MaxValue);
-        navQuery.FindPath(startRef, endRef, startPt, endPt, filter, ref polys, opt);
-        if (0 >= polys.Count)
+        if (startRef == 0 || endRef == 0)
             return DtStatus.DT_FAILURE;
 
-        pathIterPolyCount = polys.Count;
+        // Only the sliced query of DotRecast supports any-angle paths
+        Span<long> path = stackalloc long[MaxPolys];
+        navQuery.InitSlicedFindPath(startRef, endRef, startPt, endPt, filter, enableRaycast ? DtFindPathOptions.DT_FINDPATH_ANY_ANGLE : 0);
+        navQuery.UpdateSlicedFindPath(int.MaxValue, out _);
+        navQuery.FinalizeSlicedFindPath(path, out pathIterPolyCount, path.Length);
+        if (0 >= pathIterPolyCount)
+            return DtStatus.DT_FAILURE;
 
         // Iterate over the path to find smooth path on the detail mesh surface.
         navQuery.ClosestPointOnPoly(startRef, startPt, out var iterPos, out _);
-        navQuery.ClosestPointOnPoly(polys[polys.Count - 1], endPt, out var targetPos, out _);
+        navQuery.ClosestPointOnPoly(path[pathIterPolyCount - 1], endPt, out var targetPos, out _);
 
         const float STEP_SIZE = 0.5f;
         const float SLOP = 0.01f;
@@ -380,11 +376,11 @@ public class RecastMeshSystem : GameSystemBase
 
         // Move towards target a small advancement at a time until target reached or
         // when ran out of memory to store the path.
-        while (0 < polys.Count && smoothPath.Count < MaxSmooth)
+        while (0 < pathIterPolyCount && smoothPath.Count < MaxSmooth)
         {
             // Find location to steer towards.
             if (!DtPathUtils.GetSteerTarget(navQuery, iterPos, targetPos, SLOP,
-                    polys, polys.Count, out var steerPos, out var steerPosFlag, out var steerPosRef))
+                    path, pathIterPolyCount, out var steerPos, out var steerPosFlag, out var steerPosRef))
             {
                 break;
             }
@@ -411,14 +407,14 @@ public class RecastMeshSystem : GameSystemBase
             RcVec3f moveTgt = RcVec.Mad(iterPos, delta, len);
 
             // Move
-            navQuery.MoveAlongSurface(polys[0], iterPos, moveTgt, filter, out var result, visited, out nvisited, visited.Length);
+            navQuery.MoveAlongSurface(path[0], iterPos, moveTgt, filter, out var result, visited, out nvisited, visited.Length);
 
             iterPos = result;
 
-            pathIterPolyCount = DtPathUtils.MergeCorridorStartMoved(ref polys, pathIterPolyCount, MaxPolys, visited, nvisited);
-            pathIterPolyCount = DtPathUtils.FixupShortcuts(ref polys, pathIterPolyCount, navQuery);
+            pathIterPolyCount = DtPathUtils.MergeCorridorStartMoved(path, pathIterPolyCount, MaxPolys, visited, nvisited);
+            pathIterPolyCount = DtPathUtils.FixupShortcuts(path, pathIterPolyCount, navQuery);
 
-            var status = navQuery.GetPolyHeight(polys[0], result, out var h);
+            var status = navQuery.GetPolyHeight(path[0], result, out var h);
             if (status.Succeeded())
             {
                 iterPos.Y = h;
@@ -483,6 +479,7 @@ public class RecastMeshSystem : GameSystemBase
             }
         }
 
+        polys.AddRange(path[..pathIterPolyCount]);
         return DtStatus.DT_SUCCESS;
     }
 
@@ -490,6 +487,6 @@ public class RecastMeshSystem : GameSystemBase
     {
         public readonly List<BasicMeshBuffers> ShapeData = [];
         public readonly List<ShapeTransform> TransformsOut = [];
-        public readonly List<(Matrix entity, int count)> Matrices = [];
+        public readonly List<(Matrix4x4 entity, int count)> Matrices = [];
     }
 }

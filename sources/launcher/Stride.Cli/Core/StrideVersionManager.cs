@@ -2,6 +2,9 @@
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 using System.Diagnostics;
 using System.Text.Json;
+using NuGet.Common;
+using NuGet.Packaging.Core;
+using NuGet.Protocol;
 using Stride.Assets.Templates;
 using Stride.Core;
 using Stride.Core.Packages;
@@ -20,6 +23,13 @@ public sealed class StrideVersionManager
     private const string MainPackageId = GameStudioEditors.WpfPackageId;
 
     private readonly NugetStore store = new(oldRootDirectory: null);
+
+    /// <summary>Receives the messages of the package store and of its NuGet operations.</summary>
+    public IPackagesLogger Logger
+    {
+        get => store.Logger;
+        set => store.Logger = value;
+    }
 
     /// <summary>Raised with the project file name when a NuGet restore starts (e.g. during version resolution).</summary>
     public event Action<string>? RestoreStarting;
@@ -69,14 +79,17 @@ public sealed class StrideVersionManager
 
     /// <summary>
     ///   Lists the Stride versions available from the package sources, newest first. Prereleases and nightly builds
-    ///   are excluded unless <paramref name="includePrerelease"/> and <paramref name="includeNightly"/> are set, and
-    ///   custom builds unless <paramref name="tag"/> names theirs, which then lists only them.
+    ///   are excluded unless <paramref name="includePrerelease"/> and <paramref name="includeNightly"/> are set, local
+    ///   builds unless <paramref name="includeLocalBuilds"/> is, and custom builds unless <paramref name="tag"/> names
+    ///   theirs, which then lists only them.
     /// </summary>
-    public async Task<IReadOnlyList<PackageVersion>> GetAvailable(bool includePrerelease, bool includeNightly, string? tag, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PackageVersion>> GetAvailable(bool includePrerelease, bool includeNightly, bool includeLocalBuilds, string? tag, CancellationToken cancellationToken)
     {
+        // A version on several sources is listed once
         return (await store.FindSourcePackagesById(MainPackageId, cancellationToken))
             .Select(package => package.Version)
-            .Where(version => VersionRules.IsEligible(version, includePrerelease, includeNightly, tag))
+            .Where(version => VersionRules.IsListed(version, includePrerelease, includeNightly, includeLocalBuilds, tag))
+            .Distinct()
             .OrderByDescending(version => version)
             .ToList();
     }
@@ -107,8 +120,81 @@ public sealed class StrideVersionManager
         var installed = await InstallWithProgress(target, progress)
             ?? throw new InvalidOperationException($"Failed to install Stride {target.Version}.");
         await InstallCompanions(installed.Version, progress, cancellationToken);
+        await InstallAssetCompiler(installed.Version, progress, cancellationToken);
 
         return ToStrideVersion(installed.Version);
+    }
+
+    /// <summary>
+    ///   Installs <paramref name="version"/> from the packages in <paramref name="folder"/>, such as the packages of a CI run,
+    ///   and returns it, with the packages of their own version (not <paramref name="version"/>) it installed from the
+    ///   folder. The folder is a source of this install only: the NuGet.config is left as is. A package the folder has is
+    ///   installed from it, not from another source with the same version (another build of that version in a dev feed).
+    /// </summary>
+    /// <remarks>
+    ///   <para>
+    ///     Every package of the folder at <paramref name="version"/> is installed, also those only games use (Stride.Audio):
+    ///     their restores take a package at the exact version they ask for from the global packages folder.
+    ///   </para>
+    ///   <para>
+    ///     A package of its own version (Stride.CrashReporter, the content templates) that is already installed, or that a
+    ///     configured source publishes, is deleted from the folder first: it is taken from there, as for any install.
+    ///   </para>
+    /// </remarks>
+    public async Task<(StrideVersion Version, IReadOnlyList<PackageName> OwnVersionPackages)> InstallFrom(string folder, PackageVersion version, IProgress<InstallProgress>? progress, CancellationToken cancellationToken)
+    {
+        EnsureNotInstalled(version);
+
+        var packages = LocalFolderUtility.GetPackagesV2(folder, NullLogger.Instance)
+            .Select(package => (Name: new PackageName(package.Identity.Id, package.Identity.Version.ToPackageVersion()), package.Path))
+            .ToList();
+        var fromFolder = await KeepNewOwnVersionPackages(packages, version,
+            name => !string.IsNullOrEmpty(store.GetInstalledPath(name.Id, name.Version)),
+            async name => (await store.FindSourcePackagesById(name.Id, cancellationToken)).Any(package => package.Version == name.Version));
+
+        store.AddSessionPackageSource($"Stride {version} from {folder}", folder, exclusive: true);
+        var installed = await Install(version.ToString(), includePrerelease: false, includeNightly: false, tag: null, progress, cancellationToken);
+
+        var others = packages.Where(package => package.Name.Version == version).ToList();
+        for (var i = 0; i < others.Count; i++)
+        {
+            var (name, path) = others[i];
+            progress?.Report(new InstallProgress(InstallStage.Installing, version.ToString(), name.Id, i + 1, others.Count));
+            await store.AddPackageFile(folder, new PackageIdentity(name.Id, name.Version.ToNuGetVersion()), path, cancellationToken);
+        }
+
+        // Only those an installed package depends on: the asset packs, for one, are installed when used
+        return (installed, fromFolder.Where(name => !string.IsNullOrEmpty(store.GetInstalledPath(name.Id, name.Version))).ToList());
+    }
+
+    /// <summary>
+    ///   Deletes the files of the <paramref name="packages"/> of their own version (not <paramref name="version"/>) that are
+    ///   installed or published, and returns the others: the packages of their own version only the folder has.
+    /// </summary>
+    internal static async Task<IReadOnlyList<PackageName>> KeepNewOwnVersionPackages(IEnumerable<(PackageName Name, string Path)> packages, PackageVersion version, Func<PackageName, bool> isInstalled, Func<PackageName, Task<bool>> isPublished)
+    {
+        var kept = new List<PackageName>();
+        foreach (var (name, path) in packages)
+        {
+            if (name.Version == version)
+                continue;
+
+            if (isInstalled(name) || await isPublished(name))
+                File.Delete(path);
+            else
+                kept.Add(name);
+        }
+        return kept;
+    }
+
+    /// <summary>
+    ///   Throws when <paramref name="version"/> is installed: an install from a folder would keep its packages, which may be
+    ///   another build of this version.
+    /// </summary>
+    public void EnsureNotInstalled(PackageVersion version)
+    {
+        if (GetInstalled().Any(installed => installed.Version == version))
+            throw new InvalidOperationException($"Stride {version} is already installed. Run 'stride sdk uninstall {version}' first.");
     }
 
     // Installs the other Game Studios of a version whose main package is installed, as the launcher does: each one not
@@ -126,6 +212,20 @@ public sealed class StrideVersionManager
                 && await InstallWithProgress(build, progress) is null)
                 throw new InvalidOperationException($"Failed to install the {editor.DisplayName()} Game Studio of Stride {version}.");
         }
+    }
+
+    // Installs the asset compiler of a version, which upgrade and new run: a build-only package, which no Game Studio
+    // depends on from 4.5.12. Before that, Game Studio's dependency already installed it.
+    private async Task InstallAssetCompiler(PackageVersion version, IProgress<InstallProgress>? progress, CancellationToken cancellationToken)
+    {
+        var packageId = AssetCompilerPackageId(version);
+        if (store.FindLocalPackage(packageId, version) is not null)
+            return;
+
+        var published = await store.FindSourcePackagesById(packageId, cancellationToken);
+        if (published.FirstOrDefault(package => package.Version == version) is { } build
+            && await InstallWithProgress(build, progress) is null)
+            throw new InvalidOperationException($"Failed to install the Asset Compiler of Stride {version}.");
     }
 
     // Installs a resolved package, forwarding NuGet's restore events as InstallProgress updates.
@@ -166,8 +266,9 @@ public sealed class StrideVersionManager
     }
 
     /// <summary>
-    ///   Uninstalls the given Stride version (each of its Game Studios) along with any dependencies they pulled in
-    ///   that are no longer used by another installed version. Returns false if it was not installed.
+    ///   Uninstalls the given Stride version (each of its Game Studios) along with the dependencies they pulled in and the
+    ///   other Stride packages of that version, except those another installed version still uses. Returns false if it was
+    ///   not installed.
     /// </summary>
     /// <exception cref="VersionInUseException">A program runs from the packages to remove; nothing was removed.</exception>
     public Task<bool> Uninstall(string versionSpec, IProgress<InstallProgress>? progress = null)
@@ -182,10 +283,12 @@ public sealed class StrideVersionManager
         if (locals.Count == 0)
             return false;
 
-        // Dependency closure of the version being removed.
+        // Dependency closure of the version being removed, and its packages nothing installed depends on (see InstallFrom).
         var removing = new Dictionary<string, NugetLocalPackage>();
         foreach (var local in locals)
             CollectStrideDependencies(local, removing);
+        foreach (var package in store.GetStridePackagesInstalled(version))
+            removing.TryAdd($"{package.Id}/{package.Version}", package);
 
         // Dependencies still referenced by another installed version are kept.
         var stillReferenced = new Dictionary<string, NugetLocalPackage>();
@@ -282,7 +385,7 @@ public sealed class StrideVersionManager
         var failures = new List<string>();
         foreach (var (targetLine, targetTag) in targets)
         {
-            var followsPrereleases = includePrerelease || VersionRules.FollowsPrereleases(installed, targetLine);
+            var followsPrereleases = includePrerelease || VersionRules.FollowsPrereleases(installed, targetLine, targetTag);
             if (VersionRules.ChooseNewest(available.Select(package => package.Version), targetLine, followsPrereleases, includeNightly, targetTag) is not { } newestVersion)
                 continue;
             var newest = available.First(package => package.Version == newestVersion);
@@ -410,6 +513,23 @@ public sealed class StrideVersionManager
         return projectFiles.Count == 0 ? null : ReadProjectVersion(projectFiles);
     }
 
+    /// <summary>
+    ///   The oldest version the upgrades of Stride recorded in the projects of <paramref name="location"/> (their
+    ///   <c>StrideUpgradeRecord</c>), or null when none has one. Best-effort: it reads the project files, not
+    ///   the files they import.
+    /// </summary>
+    public static PackageVersion? FindOldestUpgradeRecord(string location)
+    {
+        PackageVersion? oldest = null;
+        foreach (var record in GetProjectFiles(location).SelectMany(UpgradeRecord.Read))
+        {
+            if (string.Equals(record.Upgrader, UpgradeRecord.StrideUpgrader, StringComparison.OrdinalIgnoreCase)
+                && PackageVersion.TryParse(record.Version, out var version) && (oldest is null || version.Version < oldest.Version))
+                oldest = version;
+        }
+        return oldest;
+    }
+
     // Restores then reads the Stride version from the first project that pins one. Always restores first so a
     // stale project.assets.json (e.g. after editing or reverting the csproj or a Directory.Packages.props) can't
     // report an out-of-date version. A no-op restore is ~0.7s; a real restore runs only when an input changed.
@@ -442,14 +562,6 @@ public sealed class StrideVersionManager
             ? Directory.EnumerateFiles(workingDirectory, "*.csproj").FirstOrDefault()
             : null;
 
-    // Template packages carry a Stride.Core dependency stamping the engine version they were built against
-    // (see Stride.Templates.Common.targets).
-    private const string TemplateMarkerDependencyId = "Stride.Core";
-
-    // Discovery is scoped to packages carrying this tag (set by Stride.Templates.Common.targets), so a
-    // template package from an unrelated local source (e.g. the VS offline packages folder) is not picked up.
-    private const string TemplateTag = "stride-template";
-
     // The asset packs are the one template package nothing depends on: Stride.GameStudio deliberately declares no
     // dependency on it, since the packs are optional content nobody should pay for at install time. Installing a
     // Stride version therefore never puts it in the store, which is why discovery alone never finds it.
@@ -458,15 +570,27 @@ public sealed class StrideVersionManager
     // Template packages versioned with the engine, which Stride.GameStudio depends on at its own version.
     private static readonly string[] EngineTemplatePackageIds = ["Stride.Templates.Games"];
 
+    // All of Stride's own template packages: never added, removed nor discovered as a third party's
+    private static readonly IReadOnlySet<string> BuiltInTemplatePackageIds =
+        new HashSet<string>([.. EngineTemplatePackageIds, .. ContentTemplateResolver.PackageIds], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///   Adds and removes the third-party template packages for <paramref name="version"/> (`stride template`), with the
+    ///   checks and texts of Game Studio's Template packages window. Stride's own template packages are never touched.
+    /// </summary>
+    public TemplatePackageInstaller CreateTemplatePackageInstaller(PackageVersion version)
+        => new(NugetTemplatePackageStore.For(store), version, BuiltInTemplatePackageIds);
+
     /// <summary>
     ///   Opens a template registry over the installed template packages compatible with the given version,
     ///   plus any explicitly requested <paramref name="extraPackages"/> (a package id or a local .nupkg path).
     ///   Content packages (Samples, Starters, AssetPacks) resolve at the content version the engine names, and
-    ///   are fetched when the store has no copy. Returns null if none could be installed. The caller owns the
-    ///   returned registry and must dispose it.
+    ///   are fetched when the store has no copy. A discovered third-party package with a template whose identity an
+    ///   earlier package already serves is left out, with a line in <paramref name="warnings"/>. Returns null if none
+    ///   could be installed. The caller owns the returned registry and must dispose it.
     /// </summary>
     public async Task<DotNetNewTemplateRegistry?> OpenTemplateRegistry(
-        PackageVersion version, IEnumerable<string>? extraPackages = null, CancellationToken cancellationToken = default)
+        PackageVersion version, IEnumerable<string>? extraPackages = null, CancellationToken cancellationToken = default, ICollection<string>? warnings = null)
     {
         // Keep template-engine state under a CLI-owned, per-version directory so it stays isolated
         // from the user's global `dotnet new` installation and is deterministic regardless of whether
@@ -476,15 +600,24 @@ public sealed class StrideVersionManager
             "stride", "cli", "templates", version.ToString());
 
         var registry = new DotNetNewTemplateRegistry(version.ToString(), profileDir);
-        var packageDirs = await ResolveTemplatePackages(version, extraPackages, cancellationToken);
+        var (packageDirs, discovered) = await ResolveTemplatePackages(version, extraPackages, cancellationToken);
         // The profile holds exactly this run's packages: a version resolved by an earlier run would offer the same
         // templates with other content.
-        await registry.RemovePackagesExceptAsync(packageDirs, cancellationToken);
+        await registry.RemovePackagesExceptAsync([.. packageDirs, .. discovered.Select(candidate => candidate.InstallSource)], cancellationToken);
         var installedAny = false;
+        // Stride's packages and the explicit ones first, so a third-party package never shadows one of their templates.
         foreach (var packageDir in packageDirs)
         {
             var (success, _) = await registry.InstallPackageAsync(packageDir);
             installedAny |= success;
+        }
+        var taken = DotNetNewTemplateRegistry.TakenBy(packageDirs);
+        foreach (var candidate in discovered)
+        {
+            var result = await registry.InstallThirdPartyPackageAsync(candidate.InstallSource, taken, cancellationToken);
+            installedAny |= result.Installed;
+            if (result.ConflictIdentity is not null)
+                warnings?.Add($"Skipped {candidate.Id} {candidate.Version}: its template {result.ConflictIdentity} is also in {DotNetNewTemplateRegistry.PackageIdOf(result.ConflictSource!, discovered, BuiltInTemplatePackageIds)}.");
         }
 
         if (!installedAny)
@@ -569,13 +702,13 @@ public sealed class StrideVersionManager
             // Check the installed store first, with the same compatibility rule discovery applies, so an
             // installed copy discovery would accept is never downloaded again.
             if (store.GetLocalPackages(AssetPacksPackageId)
-                .Any(package => IsCompatible(package.GetDependencyFloor(TemplateMarkerDependencyId), version)))
+                .Any(package => TemplatePackageRule.IsCompatible(package.GetDependencyFloor(TemplatePackageRule.MarkerDependencyId), version)))
                 return;
 
             // Filter by the rule discovery applies, so a download is never spent on a package that would then be
             // skipped for targeting a newer engine.
             var candidate = (await store.FindSourcePackagesById(AssetPacksPackageId, cancellationToken))
-                .Where(package => IsCompatible(MarkerFloor(package), version))
+                .Where(package => TemplatePackageRule.IsCompatible(TemplatePackageRule.MarkerFloor(package.Dependencies), version))
                 .OrderByDescending(package => package.Version)
                 .FirstOrDefault();
             if (candidate is not null)
@@ -589,21 +722,11 @@ public sealed class StrideVersionManager
         }
     }
 
-    // A template package suits the requested engine when its marker names an engine no newer. An unmarked package
-    // has unknown compatibility, so it never qualifies here; discovery keeps its own last-resort fallback.
-    private static bool IsCompatible(PackageVersion? markerFloor, PackageVersion version)
-        => markerFloor is { } floor && floor.CompareTo(version) <= 0;
-
-    // The engine version a package from a source was built against. The installed counterpart is
-    // NugetLocalPackage.GetDependencyFloor, which reads the same marker from the extracted nuspec.
-    private static PackageVersion? MarkerFloor(NugetServerPackage package)
-        => package.Dependencies
-            .FirstOrDefault(dependency => string.Equals(dependency.Item1, TemplateMarkerDependencyId, StringComparison.OrdinalIgnoreCase))
-            ?.Item2.MinVersion;
-
-    // The directories to install into the registry: the content packages at the engine's content version, one per
-    // discovered engine-versioned template package, plus any explicit extra packages.
-    private async Task<List<string>> ResolveTemplatePackages(PackageVersion version, IEnumerable<string>? extraPackages, CancellationToken cancellationToken)
+    // What to install into the registry: the directories of the packages the engine pins (content packages at the
+    // engine's content version, engine-versioned ones at Game Studio's) and of any explicit extra packages, then the
+    // discovered third-party template packages, in id order.
+    private async Task<(List<string> Paths, IReadOnlyList<TemplatePackageCandidate> Discovered)> ResolveTemplatePackages(
+        PackageVersion version, IEnumerable<string>? extraPackages, CancellationToken cancellationToken)
     {
         var paths = new List<string>();
 
@@ -623,28 +746,17 @@ public sealed class StrideVersionManager
         if (contentVersion is not null)
             pinnedIds.UnionWith(ContentTemplateResolver.PackageIds);
 
-        // Discover the other template packages by package type + tag, then per id pick the newest version whose
-        // Stride.Core marker floor is <= the requested version. Unmarked (legacy) packages have unknown
-        // engine compatibility, so they are a last resort: any marked match wins over a newer unmarked one
-        // (otherwise a co-installed newer dev package without the marker silently hijacks the request).
-        var discovered = store.GetAllPackagesInstalled()
-            .Where(package => package.IsTemplatePackage && package.HasTag(TemplateTag))
-            .Where(package => !pinnedIds.Contains(package.Id))
-            .GroupBy(package => package.Id, StringComparer.OrdinalIgnoreCase)
-            .Select(group =>
-                group.Where(package => IsCompatible(package.GetDependencyFloor(TemplateMarkerDependencyId), version))
-                    .OrderByDescending(package => package.Version)
-                    .FirstOrDefault()
-                ?? group.Where(package => package.GetDependencyFloor(TemplateMarkerDependencyId) is null)
-                    .OrderByDescending(package => package.Version)
-                    .FirstOrDefault())
-            .OfType<NugetLocalPackage>();
+        // Discover the other template packages by the rule Game Studio applies too (see TemplatePackageRule).
+        var localFolderSources = store.LocalFolderSources;
+        var discovered = TemplatePackageRule.Select(
+            store.GetAllPackagesInstalled().Select(package => TemplatePackageRule.FromLocalPackage(package, localFolderSources)),
+            version, pinnedIds);
 
-        foreach (var package in pinned.Concat(discovered))
+        // Prefer the extracted directory (the registry replaces its entry on reinstall); fall back to the loose .nupkg
+        // of a not-yet-mirrored local source. An extracted package reports the .nupkg inside its folder too, so tell
+        // them apart by NuGet's extraction marker.
+        foreach (var package in pinned)
         {
-            // Prefer the extracted directory (the registry replaces its entry on reinstall); fall back to the loose
-            // .nupkg of a not-yet-mirrored local source. An extracted package reports the .nupkg inside its folder
-            // too, so tell them apart by NuGet's extraction marker.
             var path = File.Exists(Path.Combine(package.Path, ".nupkg.metadata")) ? package.Path : package.NupkgPath ?? package.Path;
             if (!string.IsNullOrEmpty(path))
                 paths.Add(path);
@@ -666,7 +778,13 @@ public sealed class StrideVersionManager
                 paths.Add(resolved);
         }
 
-        return paths;
+        // An explicit package is installed as asked, not a second time as a discovered one.
+        var extras = (extraPackages ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var thirdParty = discovered
+            .Where(candidate => !string.IsNullOrEmpty(candidate.InstallSource))
+            .Where(candidate => !extras.Contains(candidate.Id) && !paths.Contains(candidate.InstallSource, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+        return (paths, thirdParty);
     }
 
     /// <summary>
@@ -686,10 +804,33 @@ public sealed class StrideVersionManager
     /// </summary>
     public string? LocateAssetCompiler(PackageVersion version)
     {
-        var packageId = version.Version >= new Version(4, 4, 0) ? "Stride.AssetCompiler" : "Stride.Core.Assets.CompilerApp";
+        var packageId = AssetCompilerPackageId(version);
         // Tools.Run starts the apphost next to it when there is one, else the .dll via `dotnet`.
         return LocateExecutable(packageId, version, packageId + ".dll");
     }
+
+    /// <summary>
+    ///   Locates the asset compiler of an installed version, installing its package first when it's missing (a version
+    ///   installed by the launcher, which installs only the Game Studios). Null if the sources don't have it either.
+    /// </summary>
+    public async Task<string?> LocateOrInstallAssetCompiler(PackageVersion version, IProgress<InstallProgress>? progress, CancellationToken cancellationToken)
+    {
+        if (LocateAssetCompiler(version) is { } compiler)
+            return compiler;
+
+        try
+        {
+            await InstallAssetCompiler(version, progress, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return null;
+        }
+        return LocateAssetCompiler(version);
+    }
+
+    private static string AssetCompilerPackageId(PackageVersion version)
+        => version.Version >= new Version(4, 4, 0) ? "Stride.AssetCompiler" : "Stride.Core.Assets.CompilerApp";
 
     // The csproj files referenced by a solution file, or those in a folder plus those referenced by any
     // .sln/.slnx/.slnf there. Mirrors how `dotnet build` finds its target: the folder only, not a recursive scan.
@@ -798,8 +939,8 @@ public sealed class StrideVersionManager
             return null;
 
         List<string> directories = [Path.Combine(installPath, "tools"), Path.Combine(installPath, "lib")];
-        // A dev-redirect stub of a tool (build/redirect-packages.cs) has no tools/ closure, only its own DLL in lib/,
-        // which can't start alone: run the checkout's build instead, as the stub's build redirect does.
+        // A dev-redirect stub of a tool (build/redirect-packages.cs) has no tools/ closure, so nothing in it can start:
+        // run the checkout's build instead, as the stub's build redirect does.
         if (!Directory.Exists(directories[0]) && NugetStore.TryGetDevRedirectOutputDirectory(installPath, packageId) is { } devOutputDirectory)
             directories.Insert(0, devOutputDirectory);
 

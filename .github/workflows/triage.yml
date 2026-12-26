@@ -5,7 +5,8 @@ name: Triage
 #
 # Uses pull_request_target so the GITHUB_TOKEN can label fork PRs. Safe because the tool comes from the
 # base branch and only reads PRs through the API: it never checks out or runs PR code. Claude only
-# returns values from fixed lists, and the tool builds every comment from fixed sentences.
+# returns values from fixed lists, and the tool builds every comment from fixed sentences (a draft of an
+# upgrade guide section is the one free text, posted on its own PR as a code block).
 #
 # The repo variable TRIAGE_DRY_RUN=true makes every run report what it would do in the job summary
 # and change nothing.
@@ -104,9 +105,21 @@ jobs:
           fi
           echo "command=$command" >> "$GITHUB_OUTPUT"
 
+      # The CI suite labels must start PR Label Suites, and labels set with GITHUB_TOKEN start no workflow: the
+      # Stride Bot app's labels do. Only for the command that picks them, and only to set labels.
+      - name: Get the Stride Bot token
+        id: bot
+        if: startsWith(steps.command.outputs.command, 'pr ') && !contains(steps.command.outputs.command, '--dry-run')
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.STRIDE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.STRIDE_BOT_PRIVATE_KEY }}
+          permission-pull-requests: write
+
       - name: Triage
         env:
           GH_TOKEN: ${{ github.token }}
+          SUITE_LABELS_TOKEN: ${{ steps.bot.outputs.token }}
           # Its own key, in its own Anthropic workspace with its own spend limit. Without it: path areas and status labels only.
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY_TRIAGE }}
           ACTOR: ${{ github.actor }}

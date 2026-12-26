@@ -11,7 +11,6 @@ AssetViewModelTypes:
   Stride.Assets.Models.SkeletonAsset -> Stride.Assets.Presentation.ViewModels.SkeletonViewModel
   Stride.Assets.Rendering.GraphicsCompositorAsset -> Stride.Assets.Presentation.ViewModels.GraphicsCompositorViewModel
   Stride.Assets.Scripts.ScriptSourceFileAsset -> Stride.Assets.Presentation.ViewModel.ScriptSourceFileAssetViewModel
-  Stride.Assets.Scripts.VisualScriptAsset -> Stride.Assets.Presentation.ViewModels.VisualScriptViewModel
   Stride.Assets.Skyboxes.SkyboxAsset -> Stride.Assets.Presentation.ViewModels.SkyboxViewModel
   Stride.Assets.Sprite.SpriteSheetAsset -> Stride.Assets.Presentation.ViewModels.SpriteSheetViewModel
   Stride.Assets.SpriteFont.PrecompiledSpriteFontAsset -> Stride.Assets.Presentation.ViewModels.PrecompiledSpriteFontViewModel
@@ -23,7 +22,6 @@ AssetEditorViewModelTypes:
   Stride.Assets.Presentation.ViewModels.PrefabViewModel -> Stride.Assets.Editor.ViewModels.PrefabEditorViewModel
   Stride.Assets.Presentation.ViewModels.SceneViewModel -> Stride.Assets.Editor.ViewModels.SceneEditorViewModel
   Stride.Assets.Presentation.ViewModels.SpriteSheetViewModel -> Stride.Assets.Editor.ViewModels.SpriteSheetEditorViewModel
-  Stride.Assets.Presentation.ViewModels.VisualScriptViewModel -> Stride.Assets.Presentation.AssetEditors.VisualScriptEditor.VisualScriptEditorViewModel
 AssetEditorViewTypes:
   Stride.Assets.Editor.ViewModels.GraphicsCompositorEditorViewModel -> Stride.Assets.Presentation.AssetEditors.GraphicsCompositorEditor.Views.GraphicsCompositorEditorView
   Stride.Assets.Editor.ViewModels.PrefabEditorViewModel -> Stride.Assets.Presentation.AssetEditors.PrefabEditor.Views.PrefabEditorView
@@ -98,10 +96,10 @@ TemplateProviders:
   Stride.Assets.Presentation.TemplateProviders.AnimationFrameTemplateProvider AnimationFrameTemplateProvider
   Stride.Assets.Presentation.TemplateProviders.ComputeCurveColor4TemplateProvider IComputeCurve<Stride.Core.Mathematics.Color4>
   Stride.Assets.Presentation.TemplateProviders.ComputeCurveFloatTemplateProvider IComputeCurve<System.Single>
-  Stride.Assets.Presentation.TemplateProviders.ComputeCurveQuaternionTemplateProvider IComputeCurve<Stride.Core.Mathematics.Quaternion>
-  Stride.Assets.Presentation.TemplateProviders.ComputeCurveVector2TemplateProvider IComputeCurve<Stride.Core.Mathematics.Vector2>
-  Stride.Assets.Presentation.TemplateProviders.ComputeCurveVector3TemplateProvider IComputeCurve<Stride.Core.Mathematics.Vector3>
-  Stride.Assets.Presentation.TemplateProviders.ComputeCurveVector4TemplateProvider IComputeCurve<Stride.Core.Mathematics.Vector4>
+  Stride.Assets.Presentation.TemplateProviders.ComputeCurveQuaternionTemplateProvider IComputeCurve<System.Numerics.Quaternion>
+  Stride.Assets.Presentation.TemplateProviders.ComputeCurveVector2TemplateProvider IComputeCurve<System.Numerics.Vector2>
+  Stride.Assets.Presentation.TemplateProviders.ComputeCurveVector3TemplateProvider IComputeCurve<System.Numerics.Vector3>
+  Stride.Assets.Presentation.TemplateProviders.ComputeCurveVector4TemplateProvider IComputeCurve<System.Numerics.Vector4>
   Stride.Assets.Presentation.TemplateProviders.EntityComponentCollectionTemplateProvider EntityComponentCollection
   Stride.Assets.Presentation.TemplateProviders.EntityComponentCollectionTemplateProvider EntityComponentCollection
   Stride.Assets.Presentation.TemplateProviders.EntityComponentReferenceTemplateProvider EntityComponentReference
@@ -113,8 +111,6 @@ TemplateProviders:
   Stride.Assets.Presentation.TemplateProviders.ModelNodeNameTemplateProvider ModelNodeNameTemplateProvider
   Stride.Assets.Presentation.TemplateProviders.MorphWeightTemplateProvider MorphWeight
   Stride.Assets.Presentation.TemplateProviders.MorphWeightsTemplateProvider MorphWeights
-  Stride.Assets.Presentation.TemplateProviders.ScriptTextEditorTemplateProvider ScriptTextEditor
-  Stride.Assets.Presentation.TemplateProviders.ScriptVariableReferenceTemplateProvider ScriptVariableReferenceTemplateProvider
   Stride.Assets.Presentation.TemplateProviders.ShaderClassNodeMixinReferenceTemplateProvider ShaderClassNodeMixinReference
   Stride.Assets.Presentation.TemplateProviders.SkeletonModelPropertyTemplateProvider SkeletonHumanoidBoneMappingList
   Stride.Assets.Presentation.TemplateProviders.SkeletonModelPropertyTemplateProvider SkeletonNodeInformationList

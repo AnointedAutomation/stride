@@ -1,4 +1,3 @@
-using Stride.BepuPhysics.Definitions;
 using Stride.BepuPhysics.Navigation.Components;
 using Stride.Core;
 using Stride.Core.Threading;
@@ -23,7 +22,6 @@ public sealed class RecastNavigationProcessor : EntityProcessor<RecastNavigation
 
     protected override void OnSystemAdd()
     {
-        ServicesHelper.LoadBepuServices(Services, out _, out _, out _);
         if (Services.GetService<RecastMeshSystem>() is { } recastMeshProcessor)
         {
             _recastMeshSystem = recastMeshProcessor;
@@ -79,7 +77,7 @@ public sealed class RecastNavigationProcessor : EntityProcessor<RecastNavigation
 
     public bool SetNewPath(RecastNavigationComponent pathfinder)
     {
-        if (_recastMeshSystem.TryFindPath(pathfinder.Entity.Transform.WorldMatrix.TranslationVector, pathfinder.Target, ref pathfinder.Polys, ref pathfinder.Path))
+        if (_recastMeshSystem.TryFindPath(pathfinder.Entity.Transform.WorldMatrix.Translation, pathfinder.Target, ref pathfinder.Polys, ref pathfinder.Path))
         {
             pathfinder.State = NavigationState.PathIsReady;
             return true;

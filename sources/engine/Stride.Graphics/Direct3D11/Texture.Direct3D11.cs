@@ -42,8 +42,6 @@ namespace Stride.Graphics
         private const int TextureRowPitchAlignment = 1;
         private const int TextureSubresourceAlignment = 1;
 
-        private int TexturePixelSize => Format.SizeInBytes;
-
         private ID3D11RenderTargetView* renderTargetView;
         private ID3D11DepthStencilView* depthStencilView;
 
@@ -75,7 +73,7 @@ namespace Stride.Graphics
 
                 depthStencilView = value.Handle;
 
-                if (IsDebugMode && depthStencilView is not null)
+                if (GraphicsDevice is { IsProfilingSupported: true } && depthStencilView is not null)
                 {
                     NativeDepthStencilView.SetDebugName(Name is null ? null : $"{Name} DSV");
                 }
@@ -105,7 +103,7 @@ namespace Stride.Graphics
 
                 renderTargetView = value.Handle;
 
-                if (IsDebugMode && renderTargetView is not null)
+                if (GraphicsDevice is { IsProfilingSupported: true } && renderTargetView is not null)
                 {
                     NativeRenderTargetView.SetDebugName(Name is null ? null : $"{Name} RTV");
                 }

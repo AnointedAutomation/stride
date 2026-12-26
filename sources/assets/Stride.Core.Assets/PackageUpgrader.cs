@@ -2,6 +2,7 @@
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
 using Stride.Core.Diagnostics;
+using Stride.Core.IO;
 
 namespace Stride.Core.Assets;
 
@@ -14,6 +15,22 @@ public abstract class PackageUpgrader
     public PackageUpgraderAttribute Attribute { get; internal set; } = null!; // note: set right after being intialized
 
     /// <summary>
+    /// Gets what opening a project that references the upgraded package at <paramref name="version"/> does with this upgrader.
+    /// </summary>
+    public ProjectVersionStatus CheckVersion(PackageVersion version)
+    {
+        var editorVersion = Attribute.UpdatedVersionRange!.MinVersion!;
+        if (version == editorVersion)
+            return ProjectVersionStatus.Current;
+        // A local build's label (dev15) compares as text with the other's (beta, nightly.20261216.59): no build is newer
+        if (version.Version == editorVersion.Version && (version.IsLocalBuild || editorVersion.IsLocalBuild))
+            return ProjectVersionStatus.Switch;
+        if (version > editorVersion)
+            return PackageSession.IsVersionSwitch(version, editorVersion) ? ProjectVersionStatus.Downgrade : ProjectVersionStatus.TooNew;
+        return version < Attribute.PackageMinimumVersion ? ProjectVersionStatus.TooOld : ProjectVersionStatus.Upgrade;
+    }
+
+    /// <summary>
     /// The MSBuild item in which a project records, for each upgrader, the version it last moved the project to: its
     /// <c>Include</c> is the <see cref="PackageUpgraderAttribute.Name"/> of the upgrader, its <c>Version</c> the version.
     /// </summary>
@@ -21,7 +38,7 @@ public abstract class PackageUpgrader
     /// The session writes the record of an upgrader when it saves a project whose upgrade by that upgrader completed,
     /// after everything else of the upgrade.
     /// </remarks>
-    public const string UpgradeRecordItem = "StridePackageUpgradeRecord";
+    public const string UpgradeRecordItem = "StrideUpgradeRecord";
 
     /// <summary>
     /// The metadata of an <see cref="UpgradeRecordItem"/> that lists, separated by <c>;</c>, the IDs of the steps an upgrade
@@ -63,6 +80,71 @@ public abstract class PackageUpgrader
     /// </summary>
     /// <param name="id">The ID of a step, e.g. <c>Stride-4.5.0-P2</c>.</param>
     public virtual bool CanRetryStep(string id) => false;
+
+    /// <summary>
+    /// Puts back to <paramref name="fromVersion"/> the references of a project raised by hand above the version its last upgrade
+    /// recorded (a NuGet update), before its restore, so that the upgrade from that version runs its code steps against the packages
+    /// the code was written for. Returns false by default: the upgrade then runs on the references as they are, and its code steps
+    /// between the two versions don't run.
+    /// </summary>
+    /// <param name="projectFullPath">The project file.</param>
+    /// <param name="fromVersion">The version the record names, suffix included, e.g. <c>4.5.4-beta</c>.</param>
+    /// <param name="backup">The upgrade backup, which gets the project file before it is written; <c>null</c> for none.</param>
+    /// <param name="log">The log.</param>
+    /// <returns>Whether every reference of the upgrader's packages that the project file names is now at <paramref name="fromVersion"/>; nothing is written otherwise.</returns>
+    public virtual bool DowngradeProjectReferences(UFile projectFullPath, string fromVersion, UpgradeBackup? backup, ILogger log) => false;
+
+    /// <summary>
+    /// Sets to <paramref name="version"/> the references of a project to the upgrader's packages that name
+    /// <paramref name="fromVersion"/>, which no feed has, so that the code steps of its upgrade run against a published build.
+    /// </summary>
+    /// <param name="projectFullPath">The project file.</param>
+    /// <param name="fromVersion">The version the references name, suffix included, e.g. <c>4.5.4-dev14</c>.</param>
+    /// <param name="version">The published build, e.g. <c>4.5.4-nightly.20261117.80</c>.</param>
+    /// <param name="backup">The upgrade backup, which gets the project file before it is written; <c>null</c> for none.</param>
+    /// <param name="log">The log.</param>
+    /// <returns>Whether references were set; false when the project file names none, or one is set in an imported file.</returns>
+    public virtual bool PinProjectReferences(UFile projectFullPath, string fromVersion, string version, UpgradeBackup? backup, ILogger log)
+        => SetPackageReferences(projectFullPath, x => Attribute.PackageNames.Contains(x, StringComparer.OrdinalIgnoreCase), fromVersion, version, backup, log);
+
+    /// <summary>
+    /// Sets to <paramref name="version"/> the references of a project to the packages <paramref name="isPackage"/> takes that
+    /// name <paramref name="fromVersion"/>, as <see cref="PinProjectReferences"/> does.
+    /// </summary>
+    protected static bool SetPackageReferences(UFile projectFullPath, Func<string, bool> isPackage, string fromVersion, string version, UpgradeBackup? backup, ILogger log)
+    {
+        var from = new PackageVersion(fromVersion);
+        var projectPath = projectFullPath.ToOSPath();
+        try
+        {
+            var project = VSProjectHelper.LoadProject(projectPath);
+            try
+            {
+                var references = project.GetItems("PackageReference")
+                    .Where(x => isPackage(x.EvaluatedInclude) && PackageVersion.TryParse(x.GetMetadataValue("Version"), out var referenceVersion) && referenceVersion == from)
+                    .ToList();
+                // A reference set in an imported file (Directory.Build.props) is shared with other projects
+                if (references.Count == 0 || references.Any(x => x.IsImported || x.GetMetadata("Version").IsImported))
+                    return false;
+
+                foreach (var reference in references)
+                    reference.SetMetadataValue("Version", version).Xml.ExpressedAsAttribute = true;
+                backup?.Snapshot(projectPath);
+                VSProjectHelper.Save(project);
+                return true;
+            }
+            finally
+            {
+                project.ProjectCollection.UnloadAllProjects();
+                project.ProjectCollection.Dispose();
+            }
+        }
+        catch (Exception e)
+        {
+            log.Error($"Unable to set the package references of [{Path.GetFileName(projectPath)}] from version [{fromVersion}] to [{version}]", e);
+            return false;
+        }
+    }
 
     /// <summary>
     /// Performs a preprocessing step of package migration, before assembly references are loaded.

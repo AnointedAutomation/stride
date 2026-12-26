@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\plugins\UI\Stride.UI.Assets\Stride.UI.Assets.csproj" />
     <!-- The particle types of the asset upgrade fixtures -->
     <ProjectReference Include="..\..\plugins\Particles\Stride.Particles\Stride.Particles.csproj" />
+    <ProjectReference Include="..\..\plugins\VirtualReality\Stride.VirtualReality\Stride.VirtualReality.csproj" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
     <!-- The project upgrade tests load project files: MSBuild itself comes from the locator -->
     <PackageReference Include="Microsoft.Build" ExcludeAssets="runtime" PrivateAssets="all" />
@@ -39,8 +40,14 @@
     <Compile Include="TestPluginPackageUpgrade.cs" />
     <Compile Include="TestUpgraderGates.cs" />
     <Compile Include="TestUpgradeSteps.cs" />
+    <Compile Include="TestDiagnosticPages.cs" />
+    <Compile Include="TestUpgradeBuildGuard.cs" />
+    <Compile Include="TestDowngradeProjectReferences.cs" />
     <Compile Include="TestEffectShaderKeywordUpgrade.cs" />
+    <Compile Include="TestResourcesInCBuffersUpgrade.cs" />
+    <Compile Include="TestSamplerTypesUpgrade.cs" />
     <Compile Include="TestAudioProjectUpgrade.cs" />
+    <Compile Include="TestVirtualRealityProjectUpgrade.cs" />
     <Compile Include="TestMacOSProjectUpgrade.cs" />
     <Compile Include="TestTargetFrameworkUpgrade.cs" />
     <Compile Include="TestAndroidProjectUpgrade.cs" />
@@ -59,6 +66,15 @@
     <Compile Include="TestAssetCompilerExecutableTargets.cs" />
     <Compile Include="TestCodeUpgrade.cs" />
     <Compile Include="TestContentTemplateResolver.cs" />
+    <Compile Include="TemplatePackageFolder.cs" />
+    <Compile Include="TestDotNetNewTemplateRegistry.cs" />
+    <Compile Include="TestThirdPartyTemplatePackages.cs" />
+    <Compile Include="TestProjectTemplatePackages.cs" />
+    <Compile Include="TestOpenProjectAssetPacks.cs" />
+    <Compile Include="TemplatePackageFixtures.cs" />
+    <Compile Include="TestTemplatePackageRule.cs" />
+    <Compile Include="TestTemplatePackageInstaller.cs" />
+    <Compile Include="TestNugetTemplatePackageStore.cs" />
     <Compile Include="TestDotNetNewTemplateGenerator.cs" />
     <Compile Include="TestStrideCorePlatformTargets.cs" />
     <Compile Include="TestRenderFeatureProviders.cs" />
@@ -68,6 +84,7 @@
     <Compile Include="AssetImportTests.cs" />
     <Compile Include="TestModelImport.cs" />
     <Compile Include="TestModelMaterialSlots.cs" />
+    <Compile Include="TestMeshParameterComparison.cs" />
     <Compile Include="TestModelBones.cs" />
     <Compile Include="TestHumanoidAutoMap.cs" />
     <Compile Include="TestHumanoidRetarget.cs" />
@@ -80,15 +97,16 @@
     <Compile Include="TestModelAssetMorphTargetNames.cs" />
     <Compile Include="TestDependencyResolver.cs" />
     <Compile Include="TestEffectLogStore.cs" />
+    <Compile Include="TestParameterKeyDictionaryYaml.cs" />
     <Compile Include="TestShaderSourceFileProvider.cs" />
     <Compile Include="TestSkyboxAssetCompiler.cs" />
     <Compile Include="TestPrefabAsset.cs" />
     <Compile Include="TestGraphicsCompositorUpgrader.cs" />
+    <Compile Include="TestNodeNameUpgraders.cs" />
     <Compile Include="TestAssetUpgrade.cs" />
     <Compile Include="TestSystemFontProvider.cs" />
     <Compile Include="TestSpriteFontBitmaps.cs" />
     <Compile Include="TestSignedDistanceFieldFont.cs" />
-    <Compile Include="TestVisualScriptCompiler.cs" />
     <Compile Include="TexturePackerTests.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -104,7 +122,7 @@
       <Link>app_data\Stride.Assets.Tests\bones\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="..\..\data\tests\knight\scenes\Walk.fbx;retarget\mannequinModel Skeleton.sdskel">
+    <Content Include="..\..\data\tests\knight\scenes\Walk.fbx;..\..\data\tests\knight\scenes\he03_run.fbx;retarget\mannequinModel Skeleton.sdskel">
       <Link>app_data\Stride.Assets.Tests\retarget\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

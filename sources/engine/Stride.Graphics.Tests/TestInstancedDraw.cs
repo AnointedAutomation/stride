@@ -8,6 +8,7 @@ using Xunit;
 using Stride.Core.Mathematics;
 using Stride.Graphics.Regression;
 using Stride.Rendering;
+using System.Numerics;
 
 namespace Stride.Graphics.Tests;
 
@@ -35,6 +36,12 @@ public class TestInstancedDraw : GameTestBase
 #else
     private static bool IsSimulator => false;
 #endif
+
+    public TestInstancedDraw()
+    {
+        // Feature levels 9_x have no non-indexed instanced draw
+        GraphicsDeviceManager.PreferredGraphicsProfile = [ GraphicsProfile.Level_10_0 ];
+    }
 
     [SkippableFact]
     public void DrawInstancedStartsAtTheStartInstance()

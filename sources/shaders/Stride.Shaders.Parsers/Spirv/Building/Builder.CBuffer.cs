@@ -11,6 +11,13 @@ partial class SpirvBuilder
 {
     public enum AlignmentRules
     {
+        /// <summary>
+        /// HLSL's cbuffer packing (a member goes into the free space at the end of the member before it, as FXC and DXC place it), except
+        /// that a member after an array of structs starts after the array's whole last element (<see cref="CBufferMemberEnd"/>), and a
+        /// struct that holds a matrix, or an array of scalars or vectors, at any depth, ends on a 16-byte boundary. SPIRV-Cross can't
+        /// translate HLSL's packing of these cases to Metal (MoltenVK). For Direct3D 11, the members of <see cref="CBufferPadding"/>
+        /// make FXC place the members of a struct so.
+        /// </summary>
         CBuffer,
         /// <summary>std430: 3- and 4-element vectors aligned to 16 bytes.</summary>
         StructuredBuffer,
@@ -22,18 +29,40 @@ partial class SpirvBuilder
         StructuredBufferTight,
     }
 
+    /// <summary>
+    /// The layout of a matrix declared without <c>row_major</c> or <c>column_major</c>: <c>row_major</c>, the memory order of
+    /// <see cref="System.Numerics.Matrix4x4"/> and Stride's <c>Matrix</c>, so C# data is copied to buffers as it is.
+    /// </summary>
+    public const TypeModifier DefaultMatrixLayout = TypeModifier.RowMajor;
+
+    /// <summary>The layout of a matrix declared with <paramref name="typeModifier"/>: <see cref="DefaultMatrixLayout"/> when it names none.</summary>
+    public static TypeModifier MatrixLayout(TypeModifier typeModifier)
+        => typeModifier is TypeModifier.RowMajor or TypeModifier.ColumnMajor ? typeModifier : DefaultMatrixLayout;
+
+    /// <summary>
+    /// The SPIR-V decoration of a matrix declared with <paramref name="typeModifier"/>. SPIR-V and HLSL name it the opposite
+    /// way (a HLSL row is a SPIR-V column): HLSL <c>row_major</c> is SPIR-V <c>ColMajor</c>.
+    /// </summary>
+    public static Specification.Decoration MatrixLayoutDecoration(TypeModifier typeModifier)
+        => MatrixLayout(typeModifier) == TypeModifier.RowMajor ? Specification.Decoration.ColMajor : Specification.Decoration.RowMajor;
+
     public static (int Size, int Alignment) TypeSizeInBuffer(SymbolType symbol, TypeModifier typeModifier, AlignmentRules alignmentRules)
     {
         // Helper to multiply size without changing alignment
         static (int Size, int Alignment) MultiplySize((int Size, int Alignment) current, int count) => (current.Size * count, current.Alignment);
 
-        static (int Size, int Alignment) Array((int Size, int Alignment) current, int count, AlignmentRules alignmentRules) => alignmentRules switch
+        static (int Size, int Alignment) Array(ArrayType a, TypeModifier typeModifier, AlignmentRules alignmentRules)
         {
-            // HLSL array size: last element is not padded to stride
-            AlignmentRules.CBuffer => ((current.Size + 15) / 16 * 16 * (count - 1) + current.Size, 16),
-            AlignmentRules.StructuredBuffer or AlignmentRules.StructuredBufferTight => (current.Size * count, current.Alignment),
-            _ => throw new NotSupportedException($"Unsupported AlignmentRules value: {alignmentRules}"),
-        };
+            var element = TypeSizeInBuffer(a.BaseType, typeModifier, alignmentRules);
+            return alignmentRules switch
+            {
+                // HLSL array size: last element is not padded to stride
+                AlignmentRules.CBuffer => ((element.Size + 15) / 16 * 16 * (a.Size - 1) + element.Size, 16),
+                // The elements are at the ArrayStride of the decorations
+                AlignmentRules.StructuredBuffer or AlignmentRules.StructuredBufferTight => (StorageBufferArrayStride(a.BaseType, typeModifier, alignmentRules) * a.Size, element.Alignment),
+                _ => throw new NotSupportedException($"Unsupported AlignmentRules value: {alignmentRules}"),
+            };
+        }
         return (symbol) switch
         {
             ScalarType { Type: Scalar.Int or Scalar.UInt or Scalar.Float or Scalar.Boolean } => (4, 4),
@@ -48,7 +77,6 @@ partial class SpirvBuilder
                     TypeSizeInBuffer(v.BaseType, typeModifier, alignmentRules).Alignment * (v.Size == 2 ? 2 : 4)),
             VectorType v => MultiplySize(TypeSizeInBuffer(v.BaseType, typeModifier, alignmentRules), v.Size),
             // Note: this is HLSL-style so Rows/Columns meaning is swapped
-            // Note: HLSL default is ColumnMajor
             // StructuredBuffer uses std430 strict matrix layout: each column (ColumnMajor) or row
             // (RowMajor) is padded to its std430 base alignment, matching how the Vulkan validator
             // expects matrix layout under relaxed block layout.
@@ -57,25 +85,23 @@ partial class SpirvBuilder
             // Tight: the matrix vectors follow each other with no padding
             MatrixType m when alignmentRules == AlignmentRules.StructuredBufferTight
                 => (MatrixStride(m, typeModifier, alignmentRules) * MatrixLayoutVectors(m, typeModifier).Count, TypeSizeInBuffer(m.BaseType, typeModifier, alignmentRules).Alignment),
-            MatrixType m when typeModifier == TypeModifier.ColumnMajor || typeModifier == TypeModifier.None
+            MatrixType m when MatrixLayout(typeModifier) == TypeModifier.ColumnMajor
                 => MultiplySize(TypeSizeInBuffer(m.BaseType, typeModifier, alignmentRules), (4 * (m.Rows - 1)) + m.Columns),
-            MatrixType m when typeModifier == TypeModifier.RowMajor
+            MatrixType m
                 => MultiplySize(TypeSizeInBuffer(m.BaseType, typeModifier, alignmentRules), (4 * (m.Columns - 1)) + m.Rows),
-            // Round up to 16 bytes (size of float4)
-            ArrayType a => Array(TypeSizeInBuffer(a.BaseType, typeModifier, alignmentRules), a.Size, alignmentRules),
-            // TODO: StructureType
+            ArrayType a => Array(a, typeModifier, alignmentRules),
             _ => throw new NotSupportedException($"Unsupported type for buffer layout: {symbol}"),
         };
     }
 
     /// <summary>
-    /// The vectors a matrix is stored as in a buffer, as its layout decoration says (<c>ShaderMixer.DecorateMember</c>):
-    /// HLSL <c>column_major</c> (the default) is SPIR-V <c>RowMajor</c>, <c>Rows</c> vectors of <c>Columns</c> elements;
-    /// HLSL <c>row_major</c> is SPIR-V <c>ColMajor</c>, <c>Columns</c> vectors of <c>Rows</c> elements.
+    /// The vectors a matrix is stored as in a buffer, as its layout decoration says (<see cref="MatrixLayoutDecoration"/>):
+    /// HLSL <c>row_major</c> (the default) is SPIR-V <c>ColMajor</c>, <c>Columns</c> vectors of <c>Rows</c> elements;
+    /// HLSL <c>column_major</c> is SPIR-V <c>RowMajor</c>, <c>Rows</c> vectors of <c>Columns</c> elements.
     /// (A HLSL row is a SPIR-V column, so <c>Columns</c> counts the HLSL rows.)
     /// </summary>
     public static (int VectorSize, int Count) MatrixLayoutVectors(MatrixType m, TypeModifier typeModifier)
-        => typeModifier == TypeModifier.RowMajor ? (m.Rows, m.Columns) : (m.Columns, m.Rows);
+        => MatrixLayout(typeModifier) == TypeModifier.RowMajor ? (m.Rows, m.Columns) : (m.Columns, m.Rows);
 
     /// <summary>
     /// The <c>MatrixStride</c> decoration of a matrix in a buffer: a float4 register in a cbuffer, the std430 stride of
@@ -101,28 +127,90 @@ partial class SpirvBuilder
 
     private static (int, int) StructSizeInBuffer(StructuredType s, AlignmentRules alignmentRules)
     {
+        // A struct starts a new float4 register in a cbuffer
+        var alignment = alignmentRules == AlignmentRules.CBuffer
+            ? 16
+            : s.Members.Aggregate(0, (max, member) => Math.Max(max, TypeSizeInBuffer(member.Type, member.TypeModifier, alignmentRules).Alignment));
+        var size = StructLayout(s, alignmentRules).Size;
+        // std430 rounds a struct up to its alignment; Direct3D's tight layout puts the next member right after it
+        if (alignmentRules == AlignmentRules.StructuredBuffer && alignment > 0)
+            size = (size + alignment - 1) / alignment * alignment;
+        return (size, alignment);
+    }
+
+    /// <summary>
+    /// The size of a struct laid out with <paramref name="alignmentRules"/>, and the offsets of its members.
+    /// </summary>
+    public static (int Size, int[] Offsets) StructLayout(StructuredType s, AlignmentRules alignmentRules)
+    {
         var offset = 0;
-        var maxAlignment = 0;
-
-        // Apply same rules as inside a cbuffer
-        foreach (var member in s.Members)
+        var offsets = new int[s.Members.Count];
+        for (var i = 0; i < s.Members.Count; i++)
         {
-            var memberSizeAndAlignment = ComputeBufferOffset(member.Type, member.TypeModifier, ref offset, alignmentRules);
-            offset += memberSizeAndAlignment.Size;
-            // SPIR-V/spirv-cross requires that no field falls within stride*count of an array.
-            // Pad offset past the full array stride range so subsequent fields don't overlap.
-            PadOffsetAfterArray(member.Type, member.TypeModifier, offset - memberSizeAndAlignment.Size, ref offset, alignmentRules);
-            maxAlignment = Math.Max(memberSizeAndAlignment.Alignment, maxAlignment);
+            var member = s.Members[i];
+            var size = ComputeBufferOffset(member.Type, member.TypeModifier, ref offset, alignmentRules).Size;
+            offsets[i] = offset;
+            offset = alignmentRules == AlignmentRules.CBuffer ? CBufferMemberEnd(member.Type, offset, size) : offset + size;
         }
+        if (alignmentRules == AlignmentRules.CBuffer && IsAlignedTo16InMetal(s))
+            offset = (offset + 15) / 16 * 16;
+        return (offset, offsets);
+    }
 
-        var alignment = alignmentRules switch
+    // Metal aligns a matrix, and an array of scalars or vectors (whose elements are padded to 16 bytes), to 16 bytes, and so a struct
+    // that holds one: its size is a multiple of 16
+    static bool IsAlignedTo16InMetal(SymbolType type) => type switch
+    {
+        MatrixType => true,
+        ArrayType a => a.BaseType is ScalarType or VectorType || IsAlignedTo16InMetal(a.BaseType),
+        StructuredType s => s.Members.Any(member => IsAlignedTo16InMetal(member.Type)),
+        _ => false,
+    };
+
+    /// <summary>
+    /// The members a struct of a cbuffer gets for Direct3D 11, so that FXC places its members at the offsets of <see cref="StructLayout"/>:
+    /// before a member, a float, float2 or float3 that fills the free space where HLSL would pack it.
+    /// </summary>
+    /// <remarks>
+    /// The padding is in the struct that holds the member which needs it: HLSL ends a struct after its last member, so the struct
+    /// that holds it pads after it. A padding never crosses a 16-byte boundary: it ends where the next member can start.
+    /// </remarks>
+    /// <returns>The index of the member each padding goes before, its offset and its size in bytes.</returns>
+    public static List<(int Before, int Offset, int Size)> CBufferPadding(StructuredType s)
+    {
+        var offsets = StructLayout(s, AlignmentRules.CBuffer).Offsets;
+        var padding = new List<(int Before, int Offset, int Size)>();
+        for (var i = 1; i < s.Members.Count; i++)
         {
-            AlignmentRules.CBuffer => 16,
-            AlignmentRules.StructuredBuffer or AlignmentRules.StructuredBufferTight => maxAlignment,
-            _ => throw new NotSupportedException($"Unsupported AlignmentRules value: {alignmentRules}"),
-        };
+            var member = s.Members[i - 1];
+            var hlslEnd = offsets[i - 1] + HlslSize(member.Type, member.TypeModifier);
+            var end = CBufferMemberEnd(member.Type, offsets[i - 1], TypeSizeInBuffer(member.Type, member.TypeModifier, AlignmentRules.CBuffer).Size);
+            if (end > hlslEnd)
+                padding.Add((i, hlslEnd, end - hlslEnd));
+        }
+        return padding;
+    }
 
-        return (offset, alignment);
+    // The size HLSL gives a type in a cbuffer, with the padding of its structs: a struct ends after its last member
+    static int HlslSize(SymbolType type, TypeModifier typeModifier) => type switch
+    {
+        StructuredType { Members.Count: 0 } => 0,
+        StructuredType s => StructLayout(s, AlignmentRules.CBuffer).Offsets[^1] + HlslSize(s.Members[^1].Type, s.Members[^1].TypeModifier),
+        ArrayType a => (TypeSizeInBuffer(a.BaseType, typeModifier, AlignmentRules.CBuffer).Size + 15) / 16 * 16 * (a.Size - 1) + HlslSize(a.BaseType, typeModifier),
+        _ => TypeSizeInBuffer(type, typeModifier, AlignmentRules.CBuffer).Size,
+    };
+
+    /// <summary>
+    /// The offset after a cbuffer member, where the next member can start: after the whole last element of an array of structs,
+    /// else right after the member, where HLSL packs the next one. See <see cref="AlignmentRules.CBuffer"/>.
+    /// </summary>
+    public static int CBufferMemberEnd(SymbolType type, int offset, int size)
+    {
+        var elementType = type;
+        while (elementType is ArrayType a)
+            elementType = a.BaseType;
+        // An array in a cbuffer starts a float4 register, and so does each of its elements
+        return type is ArrayType && elementType is StructuredType ? offset + (size + 15) / 16 * 16 : offset + size;
     }
 
     //
@@ -144,23 +232,6 @@ partial class SpirvBuilder
         constantBufferOffset = (constantBufferOffset + alignment - 1) / alignment * alignment;
 
         return (size, alignment);
-    }
-
-    /// <summary>
-    /// After advancing past an array member, ensure the offset is past stride*count of the array.
-    /// SPIR-V/spirv-cross cannot express fields that fall within an array's stride*count range,
-    /// even if those bytes are padding in the last element (which HLSL allows).
-    /// </summary>
-    public static void PadOffsetAfterArray(SymbolType type, TypeModifier typeModifier, int memberOffset, ref int constantBufferOffset, AlignmentRules alignmentRules)
-    {
-        if (alignmentRules == AlignmentRules.CBuffer && type is ArrayType a)
-        {
-            var elementSize = TypeSizeInBuffer(a.BaseType, typeModifier, alignmentRules).Size;
-            var stride = (elementSize + 15) / 16 * 16;
-            var paddedEnd = memberOffset + stride * a.Size;
-            if (constantBufferOffset < paddedEnd)
-                constantBufferOffset = paddedEnd;
-        }
     }
 
     /// <summary>
@@ -219,7 +290,7 @@ partial class SpirvBuilder
     }
 
     // The byte offset of every scalar of a value laid out with these rules, as the decorations place it
-    // (struct members as ShaderMixer.EmitStructDecorations, arrays at StorageBufferArrayStride)
+    // (struct members as ShaderMixer.StructLayout, arrays at StorageBufferArrayStride)
     static void ComponentOffsets(SymbolType type, TypeModifier typeModifier, AlignmentRules alignmentRules, int offset, List<int> offsets)
     {
         switch (type)
@@ -244,13 +315,9 @@ partial class SpirvBuilder
                     ComponentOffsets(a.BaseType, typeModifier, alignmentRules, offset + i * arrayStride, offsets);
                 break;
             case StructuredType s:
-                var memberOffset = 0;
-                foreach (var member in s.Members)
-                {
-                    var size = ComputeBufferOffset(member.Type, member.TypeModifier, ref memberOffset, alignmentRules).Size;
-                    ComponentOffsets(member.Type, member.TypeModifier, alignmentRules, offset + memberOffset, offsets);
-                    memberOffset += size;
-                }
+                var memberOffsets = StructLayout(s, alignmentRules).Offsets;
+                for (var i = 0; i < s.Members.Count; i++)
+                    ComponentOffsets(s.Members[i].Type, s.Members[i].TypeModifier, alignmentRules, offset + memberOffsets[i], offsets);
                 break;
             default:
                 throw new NotSupportedException($"Unsupported type for structured buffer layout: {type}");

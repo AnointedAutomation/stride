@@ -204,7 +204,7 @@ namespace Stride.GameStudio.Tests
             var shared = generators.Where(x => x.GetType().Namespace == typeof(AssetTemplateGenerator).Namespace).ToList();
             Assert.All(shared, x => Assert.Equal(typeof(GizmoBase).Assembly, x.GetType().Assembly));
             Assert.Empty(Duplicates(shared, x => x.GetType(), x => x.GetType()));
-            Assert.Equal(10, shared.Count);
+            Assert.Equal(11, shared.Count);
             // No WPF copy is left
             Assert.DoesNotContain(generators, x => x.GetType().Namespace == "Stride.Assets.Presentation.Templates" && x is AssetTemplateGenerator);
 
@@ -331,26 +331,6 @@ namespace Stride.GameStudio.Tests
             return (editors, views);
         }
 
-        [Fact]
-        public void TheVisualScriptHasOneAssetViewModelTheSharedOneInTheWpfEditor()
-        {
-            // The shared asset view model (Stride.Assets.Presentation) replaced the WPF one; the WPF editor stays, and the
-            // cross-platform one is not registered
-            var viewModels = WpfRegisteredTypes(typeof(Stride.Core.Assets.Presentation.ViewModels.AssetViewModel))
-                .Select(x => (x.GetCustomAttribute<Stride.Core.Assets.Presentation.Annotations.AssetViewModelAttribute>()?.AssetType, ViewModel: x))
-                .Where(x => x.AssetType is not null)
-                .Distinct()
-                .ToList();
-            Assert.Empty(Duplicates(viewModels, x => x.AssetType, x => x.ViewModel));
-            Assert.Equal(new[] { typeof(Stride.Assets.Presentation.ViewModels.VisualScriptViewModel) }, viewModels.Where(x => x.AssetType == typeof(Stride.Assets.Scripts.VisualScriptAsset)).Select(x => x.ViewModel));
-            Assert.Equal(typeof(MaterialViewModel).Assembly, typeof(Stride.Assets.Presentation.ViewModels.VisualScriptViewModel).Assembly);
-
-            var editors = WpfRegisteredTypes(typeof(IAssetEditorViewModel))
-                .Where(x => x.GetCustomAttribute<AssetEditorViewModelAttribute>()?.ViewModelType == typeof(Stride.Assets.Presentation.ViewModels.VisualScriptViewModel))
-                .Distinct();
-            Assert.Equal(new[] { typeof(Stride.Assets.Presentation.AssetEditors.VisualScriptEditor.VisualScriptEditorViewModel) }, editors);
-        }
-
         private static System.Collections.Generic.IEnumerable<(TemplateDescription Description, Type Generator)> AssetTemplateCases()
         {
             static TemplateAssetFactoryDescription Factory(string name, Guid id, string assetTypeName, bool importSource = false)
@@ -369,6 +349,7 @@ namespace Stride.GameStudio.Tests
             yield return (Factory("Sprite sheet", SpriteSheetFromFileTemplateGenerator.SpriteSheetId, nameof(Stride.Assets.Sprite.SpriteSheetAsset), importSource: true), typeof(SpriteSheetFromFileTemplateGenerator));
             yield return (Factory("UI sprite sheet", SpriteSheetFromFileTemplateGenerator.UISpriteSheetId, nameof(Stride.Assets.Sprite.SpriteSheetAsset), importSource: true), typeof(SpriteSheetFromFileTemplateGenerator));
             yield return (new TemplateAssetDescription { Id = Guid.NewGuid(), Name = "Script", Scope = TemplateScope.Asset, AssetTypeName = "ScriptSourceFileAsset" }, typeof(ScriptTemplateGenerator));
+            yield return (new TemplateAssetDescription { Id = Guid.NewGuid(), Name = "Shader", Scope = TemplateScope.Asset, AssetTypeName = "EffectShaderAsset" }, typeof(ShaderTemplateGenerator));
         }
 
         /// <summary>

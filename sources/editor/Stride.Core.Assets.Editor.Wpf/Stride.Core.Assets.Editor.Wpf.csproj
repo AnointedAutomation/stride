@@ -15,14 +15,11 @@
     <PackageReference Include="Dirkster.AvalonDock" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\..\assets\Stride.Core.Assets\PackageSessionHelper.Solution.cs">
-      <Link>Packages\PackageSessionHelper.Solution.cs</Link>
-    </Compile>
-    <Compile Include="..\..\shared\Stride.NuGetResolver\ProjectVersionReader.cs">
-      <Link>Packages\ProjectVersionReader.cs</Link>
-    </Compile>
     <Compile Include="..\..\shared\SharedAssemblyInfo.cs">
       <Link>Properties\SharedAssemblyInfo.cs</Link>
+    </Compile>
+    <Compile Include="..\..\shared\GameStudioSession.cs">
+      <Link>ViewModel\GameStudioSession.cs</Link>
     </Compile>
     <Page Include="**\*.xaml" SubType="Designer" Generator="MSBuild:Compile" />
     <Compile Update="**\*.xaml.cs" SubType="Code" DependentUpon="%(Filename)" />

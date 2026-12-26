@@ -4,6 +4,7 @@
 using Stride.Core.Assets.Editor.Components.TemplateDescriptions;
 using Stride.Core.Assets.Editor.Settings;
 using Stride.Core.Assets.Editor.Tests.Helpers;
+using Stride.Core.Assets.Templates;
 using Stride.Core.IO;
 using Stride.Core.Presentation.Services;
 using Stride.Core.Presentation.ViewModels;
@@ -42,14 +43,14 @@ public sealed class TemplateDescriptionTests
             Assert.Equal(TestTemplatePackage.GameId, game.Id);
             Assert.Equal("A game for the tests", game.Description);
             Assert.Same(TestTemplatePackage.Game, game.GetTemplate());
-            // A plugin can start a session, a code library only adds to one; the asset templates are not projects
-            Assert.Contains(general.Templates, x => x.Id == TestTemplatePackage.PluginId);
+            // Plugin template is available when creating a new project or package
+            // Code library and asset templates are only available in the package creation dialogue
+            Assert.Contains(templates.NewProjectGroup.GetTemplatesRecursively(), x => x.Id == TestTemplatePackage.PluginExampleId);
             Assert.DoesNotContain(templates.NewProjectGroup.GetTemplatesRecursively(), x => x.Id == TestTemplatePackage.LibraryId);
             Assert.DoesNotContain(templates.NewProjectGroup.GetTemplatesRecursively(), x => x.Id == TestTemplatePackage.AssetId);
 
             // The list shows the templates of the selected group and of its sub-groups
             Assert.Contains(templates.Templates, x => x.Id == TestTemplatePackage.GameId);
-            Assert.Contains(templates.Templates, x => x.Id == TestTemplatePackage.PluginId);
             templates.SelectedGroup = games;
             Assert.Equal([game], templates.Templates);
             templates.SelectedGroup = general;
@@ -71,7 +72,6 @@ public sealed class TemplateDescriptionTests
         {
             templates.Location = new UDirectory(location.Path);
             var game = templates.NewProjectGroup.GetTemplatesRecursively().Single(x => x.Id == TestTemplatePackage.GameId);
-            var plugin = templates.NewProjectGroup.GetTemplatesRecursively().Single(x => x.Id == TestTemplatePackage.PluginId);
 
             templates.SelectedTemplate = game;
             Assert.True(templates.HasSelectedTemplate);
@@ -80,9 +80,6 @@ public sealed class TemplateDescriptionTests
             Assert.StartsWith(TestTemplatePackage.GameDefaultOutputName, templates.Name);
             Assert.NotEqual(TestTemplatePackage.GameDefaultOutputName, templates.Name);
             Assert.False(Directory.Exists(Path.Combine(location.Path, templates.Name)));
-
-            templates.SelectedTemplate = plugin;
-            Assert.Equal("MyTestPlugin", templates.Name);
 
             // A name typed by the user is kept when the selection changes
             templates.Name = "Adventure";
@@ -239,7 +236,7 @@ public sealed class TemplateDescriptionTests
 
             // The code library and the plugin templates, not the game (a session of its own) nor the asset template
             Assert.Contains(templates.Templates, x => x.Id == TestTemplatePackage.LibraryId);
-            Assert.Contains(templates.Templates, x => x.Id == TestTemplatePackage.PluginId);
+            Assert.Contains(templates.Templates, x => x.Id == TestTemplatePackage.PluginExampleId);
             Assert.DoesNotContain(templates.Templates, x => x.Id == TestTemplatePackage.GameId);
             Assert.DoesNotContain(templates.Templates, x => x.Id == TestTemplatePackage.AssetId);
             Assert.Null(templates.GetNewPackageParameters());
@@ -258,6 +255,56 @@ public sealed class TemplateDescriptionTests
         finally
         {
             templates.Destroy();
+        }
+    }
+
+    [Fact]
+    public void TheProjectSelectionDropsATemplateWhosePackageWasRemoved()
+    {
+        // A package of its own, so the templates of the other tests stay as they are
+        var directory = Path.Combine(Path.GetTempPath(), "Stride.Core.Assets.Editor.Tests", "Templates", Guid.NewGuid().ToString("N"));
+        var package = new Package { FullPath = new UFile(Path.Combine(directory, "Removable" + Package.PackageFileExtension)) };
+        var leaving = new TemplateDescription
+        {
+            Id = Guid.NewGuid(),
+            Name = "Leaving game",
+            Scope = TemplateScope.Session,
+            TemplateType = TemplateType.Sample,
+            TemplateOffer = TemplateOffer.NewSolution,
+            Group = "Removable " + Guid.NewGuid().ToString("N"),
+            FullPath = new UFile(Path.Combine(directory, "Leaving.sdtpl")),
+        };
+        package.Templates.Add(leaving);
+        TemplateManager.RegisterPackage(package);
+        var templates = new NewOrOpenSessionTemplateCollectionViewModel(CreateServices(), [], _ => { });
+        try
+        {
+            var group = Assert.Single(templates.NewProjectGroup.SubGroups, x => x.Name == leaving.Group);
+            var listed = Assert.Single(group.Templates);
+            templates.SelectedTemplate = listed;
+            Assert.Contains(listed, templates.Templates);
+
+            package.Templates.Remove(leaving);
+            TemplateManager.RegisterPackage(package);
+
+            Assert.DoesNotContain(templates.NewProjectGroup.GetTemplatesRecursively(), x => x.Id == leaving.Id);
+            Assert.DoesNotContain(templates.NewProjectGroup.SubGroups, x => x.Name == leaving.Group);
+            Assert.DoesNotContain(templates.Templates, x => x.Id == leaving.Id);
+            Assert.Null(templates.SelectedTemplate);
+            // The other templates stay, and so does the General group
+            Assert.Contains(templates.NewProjectGroup.GetTemplatesRecursively(), x => x.Id == TestTemplatePackage.GameId);
+            Assert.Single(templates.NewProjectGroup.SubGroups, x => x.Name == "General");
+
+            // A template that comes back is listed again
+            package.Templates.Add(leaving);
+            TemplateManager.RegisterPackage(package);
+            Assert.Contains(templates.NewProjectGroup.GetTemplatesRecursively(), x => x.Id == leaving.Id);
+        }
+        finally
+        {
+            templates.Destroy();
+            package.Templates.Clear();
+            TemplateManager.RegisterPackage(package);
         }
     }
 

@@ -9,7 +9,7 @@ using Stride.Cli.Core;
 // No native crash capture (NativeCrashReporting.Install): the CLI ships neither libstridecrash nor the reporter.
 // Managed crashes go through CliCrashHandler.
 
-var manager = new StrideVersionManager();
+var manager = new StrideVersionManager { Logger = new ConsolePackagesLogger() };
 
 // Version resolution restores the project first (so a stale project.assets.json can't report an out-of-date
 // version); surface a spinner if a restore is slow.
@@ -47,6 +47,7 @@ versionCommand.SetAction(_ =>
 var root = new RootCommand("Stride command-line tool.");
 root.Subcommands.Add(SdkCommand.Create(manager));
 root.Subcommands.Add(NewCommand.Create(manager));
+root.Subcommands.Add(TemplateCommand.Create(manager));
 root.Subcommands.Add(UpgradeCommand.Create(manager));
 root.Subcommands.Add(ToolCommands.CreateStudio(manager));
 root.Subcommands.Add(LauncherCommand.Create());

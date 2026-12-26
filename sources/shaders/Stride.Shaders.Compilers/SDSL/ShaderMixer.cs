@@ -30,17 +30,48 @@ public partial class ShaderMixer(IExternalShaderLoader shaderLoader)
     /// For the APIs that read the SPIR-V layout (Vulkan, Direct3D 12): structured buffers whose std430 layout differs from Direct3D's
     /// (3-element vectors...) use Direct3D's tight layout, so they read the same CPU data as on Direct3D 11.
     /// </param>
-    public record struct Options(bool ResourcesRegisterSeparate, bool StripGoogleUserType = false, bool Direct3DStructuredBufferLayout = false);
+    /// <param name="CBufferStructPadding">
+    /// For Direct3D 11, whose HLSL FXC packs itself: the structs of cbuffers get padding members, so that FXC places their members at
+    /// the offsets of the other APIs (<see cref="SpirvBuilder.CBufferPadding"/>). Metal can't take them: it rounds up the size of some structs.
+    /// </param>
+    public record struct Options(bool ResourcesRegisterSeparate, bool StripGoogleUserType = false, bool Direct3DStructuredBufferLayout = false, bool CBufferStructPadding = false);
 
     public IExternalShaderLoader ShaderLoader { get; } = shaderLoader;
 
+    /// <summary>
+    /// Mixes a shader source into one SPIR-V module, and returns <c>false</c> with the errors in <paramref name="log"/> when it fails.
+    /// </summary>
     public bool MergeSDSL(ShaderSource shaderSource, Options options, ILogger log, out Span<byte> bytecode, [MaybeNullWhen(false)] out EffectReflection effectReflection, [MaybeNullWhen(false)] out HashSourceCollection usedHashSources, [MaybeNullWhen(false)] out List<InterfaceProcessor.EntryPointInfo> entryPoints)
+    {
+        // Some steps throw the error they find, such as SDSL0194 in the interface analysis
+        try
+        {
+            return Merge(shaderSource, options, log, out bytecode, out effectReflection, out usedHashSources, out entryPoints);
+        }
+        catch (ShaderErrorsLoggedException e)
+        {
+            e.CopyTo(log);
+        }
+        catch (Exception e)
+        {
+            log.Error(e.Message, e);
+        }
+
+        bytecode = default;
+        effectReflection = default;
+        usedHashSources = default;
+        entryPoints = default;
+        return false;
+    }
+
+    private bool Merge(ShaderSource shaderSource, Options options, ILogger log, out Span<byte> bytecode, [MaybeNullWhen(false)] out EffectReflection effectReflection, [MaybeNullWhen(false)] out HashSourceCollection usedHashSources, [MaybeNullWhen(false)] out List<InterfaceProcessor.EntryPointInfo> entryPoints)
     {
         bytecode = default;
         effectReflection = default;
         usedHashSources = default;
         entryPoints = default;
         Explanation = null;
+        layoutTypes = new();
 
         // Create new buffer for the merged result
         using var temp = new SpirvBuffer();
@@ -51,8 +82,6 @@ public partial class ShaderMixer(IExternalShaderLoader shaderLoader)
         context.Add(new OpExtension("SPV_GOOGLE_user_type"));
         context.Add(new OpMemoryModel(AddressingModel.Logical, MemoryModel.GLSL450));
         using var compilationLog = (ShaderLoader as ShaderLoaderBase)?.UseLog(log);
-        var shaderLoader = new CaptureLoadedShaders(ShaderLoader);
-        var table = new SymbolTable(context, shaderLoader);
 
         //var effectEvaluator = new EffectEvaluator(shaderLoader);
         // We basically put the shader we want to merge through the EffectEvaluator to resolve all mixins/compositions first
@@ -61,6 +90,12 @@ public partial class ShaderMixer(IExternalShaderLoader shaderLoader)
         if (shaderSource is ShaderMixinGeneratorSource mixinGeneratorSource)
             shaderSource = ShaderMixinManager.Generate(mixinGeneratorSource.Name, new());
 
+        if (!EffectClasses.TryCollect(shaderSource, log, out var effectClasses))
+            return false;
+        using var compilationClasses = (ShaderLoader as ShaderLoaderBase)?.UseClasses(effectClasses);
+        var shaderLoader = new CaptureLoadedShaders(ShaderLoader) { EffectClasses = effectClasses };
+        var table = new SymbolTable(context, shaderLoader);
+
         // Propgate macros to child
         if (shaderSource is ShaderMixinSource mixinSource)
             PropagateMacrosRecursively(mixinSource, null);
@@ -68,35 +103,21 @@ public partial class ShaderMixer(IExternalShaderLoader shaderLoader)
         // Root shader
         var globalContext = new MixinGlobalContext(table, log);
 
-        MixinNode rootMixin;
-        try
-        {
-            var shaderSource2 = EvaluateInheritanceAndCompositions(shaderLoader, context, null, shaderSource);
+        var shaderSource2 = EvaluateInheritanceAndCompositions(shaderLoader, context, null, shaderSource);
 
-            // Process name and types imported by constants due to generics instantiation
-            ShaderClass.ProcessNameAndTypes(context);
+        // Process name and types imported by constants due to generics instantiation
+        ShaderClass.ProcessNameAndTypes(context);
 
-            // The classes are loaded: make room for all their words at once, instead of growing the buffers as they are merged
-            var size = default(MergedSize);
-            AddMergedSize(shaderSource2, ref size);
-            temp.Reserve(size.BufferWords, size.BufferInstructions);
-            context.GetBuffer().Reserve(size.ContextWords, size.ContextInstructions);
+        // The classes are loaded: make room for all their words at once, instead of growing the buffers as they are merged
+        var size = default(MergedSize);
+        AddMergedSize(shaderSource2, ref size);
+        temp.Reserve(size.BufferWords, size.BufferInstructions);
+        context.GetBuffer().Reserve(size.ContextWords, size.ContextInstructions);
 
-            rootMixin = MergeMixinNode(globalContext, context, temp, shaderSource2);
+        var rootMixin = MergeMixinNode(globalContext, context, temp, shaderSource2);
 
-            if (CollectExplanation)
-                Explanation = Explain(rootMixin);
-        }
-        catch (ShaderErrorsLoggedException e)
-        {
-            e.CopyTo(log);
-            return false;
-        }
-        catch (Exception e)
-        {
-            log.Error(e.Message, e);
-            return false;
-        }
+        if (CollectExplanation)
+            Explanation = Explain(rootMixin);
 
         // If any semantic errors were collected during shader compilation, stop mixing
         if (table.Errors.Count > 0)
@@ -115,6 +136,10 @@ public partial class ShaderMixer(IExternalShaderLoader shaderLoader)
 
         // Before the interface processing, which then analyzes the copies like any method
         if (!SpecializeBufferParameters(context, temp, rootMixin, log))
+            return false;
+
+        // Before the interface processing, which turns the streams into variables
+        if (!ValidateStaticInitializers(context, temp, log))
             return false;
 
         // Process streams and remove unused code/cbuffer/variable/resources
@@ -138,13 +163,11 @@ public partial class ShaderMixer(IExternalShaderLoader shaderLoader)
 
         // Merge cbuffers and rgroups
         MergeCBuffers(globalContext, context, temp);
+        if (options.CBufferStructPadding)
+            AddCBufferPadding(context, temp);
         ComputeCBufferReflection(globalContext, context, temp);
 
         // From this point, assume ShaderInfo.StartInstruction/EndInstruction are not valid anymore, as we add instructions without updating them
-
-        // SPIR-V doesn't allow OpTypeBool in uniform blocks; convert bool cbuffer members to uint
-        // (must run after ComputeCBufferReflection so reflection still reports the original bool type)
-        ConvertBoolCBufferMembers(context, temp);
 
         // Try to give variables more sensible names
         // Note: since we mutate OpName and globalContext.Names, try to do that as late as possible because some code earlier use names to match variables/types
@@ -184,6 +207,8 @@ public partial class ShaderMixer(IExternalShaderLoader shaderLoader)
 
         CleanupUnnecessaryInstructions(globalContext, context, temp, options);
 
+        UseLayoutTypes(context, temp);
+
         temp.Sort();
 
         bytecode = SpirvBytecode.CreateBytecodeFromBuffers(temp);
@@ -219,14 +244,19 @@ public partial class ShaderMixer(IExternalShaderLoader shaderLoader)
 
     private static void AddRequiredCapabilities(SpirvContext context, SpirvBuffer temp)
     {
+        var (float16, float64) = (false, false);
         foreach (var i in context)
         {
-            if (i.Op == Op.OpTypeFloat && ((OpTypeFloat)i).Width == 16)
+            if (i.Op == Op.OpTypeFloat)
             {
-                context.Add(new OpCapability(Capability.Float16));
-                break;
+                float16 |= ((OpTypeFloat)i).Width == 16;
+                float64 |= ((OpTypeFloat)i).Width == 64;
             }
         }
+        if (float16)
+            context.Add(new OpCapability(Capability.Float16));
+        if (float64)
+            context.Add(new OpCapability(Capability.Float64));
         foreach (var i in context)
         {
             if (i.Op == Op.OpTypeImage && (OpTypeImage)i is { } typeImage && typeImage.Dim == Dim.Buffer && typeImage.Sampled is 0 or 1)
@@ -843,6 +873,7 @@ public partial class ShaderMixer(IExternalShaderLoader shaderLoader)
 
         // Build ShaderInfo
         var shaderInfo = new ShaderInfo(mixinNode.Shaders.Count, shaderClass.ClassName, shaderStart, buffer.Count);
+        shaderInfo.DispatchIndex = isRootMixin && shaderClass.DispatchIndex >= 0 ? shaderClass.DispatchIndex : mixinNode.Shaders.Count;
         shaderInfo.Symbol = shaderClass.Symbol;
         foreach (var structType in structTypes)
             shaderInfo.StructTypes.Add(structType.Key, structType.Value);
@@ -898,14 +929,14 @@ public partial class ShaderMixer(IExternalShaderLoader shaderLoader)
                     // Check if it has a parent (and if yes, share the MethodGroup)
                     if (!methodMixinGroup.MethodGroups.TryGetValue(functionInfo.Parent, out var methodGroup))
                         methodGroup = new MethodGroup(functionName, functionType, currentShader);
+                    // Two overrides of Base<T1>.M() and Base<T2>.M() replace one method when T1 and T2 have the same value
+                    else if (methodGroup.Methods.Exists(x => x.Shader == currentShader))
+                        throw new InvalidOperationException($"{currentShader.ShaderName} overrides {methodGroup.Shader.ShaderName}.{functionName}() twice: two of the shaders it inherits are {methodGroup.Shader.ShaderName}. Give their generic arguments different values, or override the method once.");
 
-                    methodGroup.Methods.Add((Shader: currentShader, MethodId: function.ResultId, Flags: functionInfo.Flags));
+                    // In the order of the override chains, which at the root can differ from the merge order
+                    methodGroup.Methods.Insert(methodGroup.Methods.FindLastIndex(x => x.Shader.DispatchIndex < currentShader.DispatchIndex) + 1, (Shader: currentShader, MethodId: function.ResultId, Flags: functionInfo.Flags));
 
                     methodMixinGroup.MethodGroups[function.ResultId] = methodGroup;
-
-                    // Also add lookup by name
-                    if (!methodMixinGroup.MethodGroupsByName.TryGetValue(new(functionName, functionType), out var methodGroups))
-                        methodMixinGroup.MethodGroupsByName.Add(new(functionName, functionType), function.ResultId);
 
                     // If abstract, let's erase the whole function
                     if ((functionInfo.Flags & FunctionFlagsMask.Abstract) != 0)
@@ -1056,6 +1087,28 @@ public partial class ShaderMixer(IExternalShaderLoader shaderLoader)
         throw new InvalidOperationException($"No shader of the mixin node holds instruction {index}");
     }
 
+    // The method that a shader of the node declares, or of its stage node for a stage method
+    private static bool TryFindMethod(MixinNode mixinNode, string shaderName, string name, FunctionType functionType, out int methodId)
+    {
+        for (var node = mixinNode; node != null; node = node.Stage)
+        {
+            if (node.ShadersByName.TryGetValue(shaderName, out var shader) && shader.Functions.TryGetValue(name, out var functions))
+            {
+                foreach (var function in functions)
+                {
+                    if (function.Type == functionType)
+                    {
+                        methodId = function.Id;
+                        return true;
+                    }
+                }
+            }
+        }
+
+        methodId = 0;
+        return false;
+    }
+
     private static void ProcessMemberAccessAndForeach(MixinGlobalContext globalContext, SpirvContext context, SpirvBuffer temp, MixinNode mixinNode)
     {
         var memberAccesses = new Dictionary<int, int>();
@@ -1137,10 +1190,12 @@ public partial class ShaderMixer(IExternalShaderLoader shaderLoader)
                     var functionId = memberAccess.Member;
                     if (globalContext.ExternalFunctions.TryGetValue(memberAccess.Member, out var function))
                     {
-                        // Process member call (composition)
-                        if (!instanceMixinGroup.MethodGroupsByName.TryGetValue((function.Name, functionType), out functionId)
-                            && (instanceMixinGroup.Stage == null || !instanceMixinGroup.Stage.MethodGroupsByName.TryGetValue((function.Name, functionType), out functionId)))
-                            throw new InvalidOperationException($"Can't find function {function.Name} in current mixin");
+                        // The method of the shader the import names: another shader of the instance with a method of that name and signature has a method of its own
+                        var shaderName = globalContext.ExternalShaders[function.ShaderId];
+                        if (!TryFindMethod(instanceMixinGroup, shaderName, function.Name, functionType, out functionId))
+                            throw new InvalidOperationException(instanceMixinGroup.CompositionPath != null && !instanceMixinGroup.ShadersByName.ContainsKey(shaderName)
+                                ? $"The composition {instanceMixinGroup.CompositionPath} doesn't mix {shaderName}, so it has no method {shaderName}.{function.Name}. A shader composed into a variable must inherit the shader the variable is declared as: mixed shaders are [{string.Join(", ", instanceMixinGroup.ShadersByName.Keys)}]."
+                                : $"Can't find method {shaderName}.{function.Name} in the mixin node {instanceMixinGroup.CompositionPath ?? "<root>"}");
                     }
 
                     bool foundInStage = false;
@@ -1159,7 +1214,7 @@ public partial class ShaderMixer(IExternalShaderLoader shaderLoader)
                     if (isBase)
                     {
                         // We currently do not allow calling base stage method from a non-stage method
-                        // (if we were to allow them later, we would need to tweak following detection code as ShaderIndex comparison is only valid for items within the same MixinNode)
+                        // (if we were to allow them later, we would need to tweak following detection code as DispatchIndex comparison is only valid for items within the same MixinNode)
                         if (foundInStage)
                             throw new InvalidOperationException($"Method {methodGroupEntry.Name} was found but a base call can't be performed on a stage method from a non-stage method");
 
@@ -1168,7 +1223,7 @@ public partial class ShaderMixer(IExternalShaderLoader shaderLoader)
                         bool baseMethodFound = false;
                         for (int j = methodGroupEntry.Methods.Count - 1; j >= 0; --j)
                         {
-                            if (methodGroupEntry.Methods[j].Shader.ShaderIndex < currentShader.ShaderIndex)
+                            if (methodGroupEntry.Methods[j].Shader.DispatchIndex < currentShader.DispatchIndex)
                             {
                                 selectedMethod = methodGroupEntry.Methods[j];
                                 baseMethodFound = true;
@@ -1452,6 +1507,11 @@ public sealed partial record FunctionTypeWithIds(int ReturnType, int[] Parameter
 
 public class CaptureLoadedShaders(IExternalShaderLoader inner) : IExternalShaderLoader
 {
+    /// <summary>
+    /// The classes the effect gives as code: their code is in the effect, so they are not sources to watch.
+    /// </summary>
+    internal EffectClasses? EffectClasses { get; init; }
+
     public bool IsCachedBufferCurrent(ShaderBuffers buffer) => inner.IsCachedBufferCurrent(buffer);
 
     /// <summary>
@@ -1471,6 +1531,8 @@ public class CaptureLoadedShaders(IExternalShaderLoader inner) : IExternalShader
     public bool LoadExternalBuffer(string name, ReadOnlySpan<ShaderMacro> defines, out ShaderBuffers bytecode, out ObjectId hash, out bool isFromCache)
     {
         var result = inner.LoadExternalBuffer(name, defines, out bytecode, out hash, out isFromCache);
+        if (EffectClasses?.Contains(name) == true)
+            return result;
         // A file-backed shader always carries a source hash. A zero here means it was compiled or cached
         // without its OpSourceHashSDSL, which would make its effect obsolete (recompiled) on every run.
         if (hash == ObjectId.Empty)

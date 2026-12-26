@@ -10,6 +10,7 @@ using Stride.Core;
 using Stride.Core.Annotations;
 using Stride.Core.Mathematics;
 using NRigidPose = BepuPhysics.RigidPose;
+using System.Numerics;
 
 namespace Stride.BepuPhysics.Definitions.Colliders;
 
@@ -64,7 +65,7 @@ public sealed class ConvexHullCollider : ColliderBase
         foreach (var (hull, center) in _cache.Hulls)
         {
             var poseForThisHull = localPose;
-            poseForThisHull.Position += center;
+            poseForThisHull.Position += System.Numerics.Vector3.Transform(center, localPose.Orientation);
             builder.Add(hull, poseForThisHull, Mass);
         }
     }

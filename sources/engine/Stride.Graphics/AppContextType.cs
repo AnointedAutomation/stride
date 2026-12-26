@@ -61,17 +61,6 @@ public enum AppContextType
     /// </summary>
     Android,
 
-    /// <summary>
-    ///   The <c>Game</c> runs on UWP (<em>Universal Windows Platform</em>) in a <em>Xaml</em>
-    ///   <c>SwapChainPanel</c>.
-    /// </summary>
-    UWPXaml,
-
-    /// <summary>
-    ///   The <c>Game</c> runs on UWP (<em>Universal Windows Platform</em>) in a <c>CoreWindow</c>.
-    /// </summary>
-    UWPCoreWindow,
-
 #pragma warning disable SA1300 // Element must begin with upper-case letter
     /// <summary>
     ///   The <c>Game</c> runs on an iOS device in an <c>iPhoneOSGameView</c>.
@@ -84,4 +73,14 @@ public enum AppContextType
     ///   Used for automated testing with software renderers (e.g. Lavapipe).
     /// </summary>
     Headless,
+
+    /// <summary>
+    ///   The <c>Game</c> runs in a WinUI 3 <c>SwapChainPanel</c>.
+    /// </summary>
+    WinUI3,
+
+    /// <summary>
+    ///   The <c>Game</c> runs in a native platform view that exposes an <see cref="INativeSurfaceProvider"/>.
+    /// </summary>
+    NativeSurface,
 }

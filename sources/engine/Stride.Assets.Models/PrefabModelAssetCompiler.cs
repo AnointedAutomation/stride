@@ -21,6 +21,7 @@ using Stride.Rendering;
 using Stride.Rendering.Materials;
 using Stride.Rendering.Materials.ComputeColors;
 using Buffer = Stride.Graphics.Buffer;
+using System.Numerics;
 
 namespace Stride.Assets.Models
 {
@@ -90,6 +91,8 @@ namespace Stride.Assets.Models
             protected override void ComputeParameterHash(BinarySerializationWriter writer)
             {
                 base.ComputeParameterHash(writer);
+                // The output holds ParameterCollections, written in their binary format
+                writer.Write(ParameterCollection.BinaryFormatVersion);
 
                 var prefabAsset = AssetFinder.FindAssetFromProxyObject(Parameters.Prefab);
                 if (prefabAsset != null)
@@ -392,14 +395,14 @@ namespace Stride.Assets.Models
                     if (vertexBuffers.Length > 0)
                     {
                         // Compute local mesh bounding box (no node transformation)
-                        var matrix = Matrix.Identity;
+                        var matrix = Matrix4x4.Identity;
                         mesh.BoundingBox = vertexBuffers[0].ComputeBounds(ref matrix, out mesh.BoundingSphere);
 
                         // Compute model bounding box (includes node transformation)
                         BoundingSphere meshBoundingSphere;
                         var meshBoundingBox = vertexBuffers[0].ComputeBounds(ref matrix, out meshBoundingSphere);
-                        BoundingBox.Merge(ref modelBoundingBox, ref meshBoundingBox, out modelBoundingBox);
-                        BoundingSphere.Merge(ref modelBoundingSphere, ref meshBoundingSphere, out modelBoundingSphere);
+                        modelBoundingBox = BoundingBox.Merge(modelBoundingBox, meshBoundingBox);
+                        modelBoundingSphere = BoundingSphere.Merge(modelBoundingSphere, meshBoundingSphere);
                     }
 
                     mesh.Draw.CompactIndexBuffer();

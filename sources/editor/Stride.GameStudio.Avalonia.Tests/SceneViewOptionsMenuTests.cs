@@ -22,6 +22,7 @@ using Stride.Editor.EditorGame.ViewModels;
 using Stride.Editor.Engine;
 using Stride.GameStudio.Avalonia.Tests.Helpers;
 using static Stride.GameStudio.Avalonia.Tests.SceneViewContextMenuTests;
+using System.Numerics;
 
 namespace Stride.GameStudio.Avalonia.Tests;
 
@@ -136,9 +137,7 @@ public sealed class SceneViewOptionsMenuTests
     {
         public bool IsLightProbeVolumesVisible { get; set; }
 
-        public Task<Dictionary<Guid, List<Color3>>> RequestLightProbesStep() => Task.FromResult(new Dictionary<Guid, List<Color3>>());
-
-        public Task UpdateLightProbeCoefficients() => Task.CompletedTask;
+        public Task<Dictionary<Guid, List<Color3>>> ComputeLightProbeCoefficients(int bounces) => Task.FromResult(new Dictionary<Guid, List<Color3>>());
     }
 
     private sealed class FakeCameraService : IEditorGameCameraViewModelService

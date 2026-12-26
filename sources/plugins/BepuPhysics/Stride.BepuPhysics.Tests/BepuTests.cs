@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Linq;
 using BepuPhysics.Collidables;
 using BepuPhysics.CollisionDetection;
+using BufferPool = BepuUtilities.Memory.BufferPool;
+using NRigidPose = BepuPhysics.RigidPose;
 using Stride.BepuPhysics.Components;
 using Stride.BepuPhysics.Constraints;
 using Stride.BepuPhysics.Debug;
@@ -23,6 +25,7 @@ using Stride.Rendering.Lights;
 using Stride.Rendering.ProceduralModels;
 using System.Threading.Tasks;
 using System.Threading;
+using System.Numerics;
 
 namespace Stride.BepuPhysics.Tests
 {
@@ -83,6 +86,44 @@ namespace Stride.BepuPhysics.Tests
             collisions.Set(CollisionLayer.Layer3, CollisionLayer.Layer8, false);
 
             Assert.Equal(new CollisionMatrix(), collisions);
+        }
+
+        [Fact]
+        public static void ConvexHullRotationLocalAppliesToRecenteringOffset()
+        {
+            Vector3[] points =
+            [
+                new(0, 0, 0),
+                new(2, 0, 0),
+                new(0, 2, 0),
+                new(0, 0, 2),
+            ];
+            var hull = new DecomposedHulls([new DecomposedHulls.DecomposedMesh([new DecomposedHulls.Hull(points, [])])]);
+            var collider = new ConvexHullCollider { Hull = hull };
+            var pool = new BufferPool();
+            var shapes = new Shapes(pool, 1);
+            var builder = new CompoundBuilder(pool, shapes, 1);
+
+            try
+            {
+                var position = new System.Numerics.Vector3(1, 2, 3);
+                var orientation = System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitY, MathF.PI / 2);
+                var localPose = new NRigidPose(position, orientation);
+
+                collider.AddToCompoundBuilder(null!, pool, ref builder, localPose);
+
+                var center = new System.Numerics.Vector3(0.5f);
+                var expected = position + System.Numerics.Vector3.Transform(center, orientation);
+                var actual = builder.Children[0].LocalPose.Position;
+                Assert.True((actual - expected).Length() < 0.0001f, $"Expected hull center {expected}, got {actual}");
+            }
+            finally
+            {
+                builder.Dispose();
+                shapes.Dispose();
+                collider.OnDetach(pool);
+                pool.Clear();
+            }
         }
 
         [Fact]
@@ -280,7 +321,7 @@ namespace Stride.BepuPhysics.Tests
                 killTrigger.StoppedTouching += (_, _) => passedGoal++;
 
                 sphere.Transform.Position.Y = 3;
-                slope.Transform.Rotation = Quaternion.RotationZ(10);
+                slope.Transform.Rotation = Quaternion.CreateRotationZ(10);
                 goal.Transform.Position.Y = -10;
 
                 game.SceneSystem.SceneInstance.RootScene.Entities.AddRange(new[] { sphere, slope, goal });
@@ -700,8 +741,8 @@ namespace Stride.BepuPhysics.Tests
                 simulation.PoseGravity = Vector3.Zero;
                 simulation.PoseAngularDamping = 0f;
 
-                var start = Quaternion.RotationYawPitchRoll(0.3f, 0.2f, 0.1f);
-                var target = start * Quaternion.RotationAxis(Vector3.Normalize(new Vector3(axisX, axisY, axisZ)), angle);
+                var start = Quaternion.CreateFromYawPitchRoll(0.3f, 0.2f, 0.1f);
+                var target = Quaternion.Concatenate(start, Quaternion.CreateFromAxisAngle(Vector3.Normalize(new Vector3(axisX, axisY, axisZ)), angle));
                 body.Teleport(Vector3.Zero, start);
 
                 body.SetTargetPose(target);

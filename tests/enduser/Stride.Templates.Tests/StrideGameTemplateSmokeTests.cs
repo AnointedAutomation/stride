@@ -1,9 +1,6 @@
 // Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
-using System.Diagnostics;
-using System.Text;
-using Stride.Tests;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -55,25 +52,11 @@ public class StrideGameTemplateSmokeTests
         var nupkgs = new List<string>();
         foreach (var (packageId, _, _) in packagesToPack)
         {
-            var csproj = Path.Combine(repoRoot, "sources", "templates", packageId, $"{packageId}.csproj");
-            Assert.True(File.Exists(csproj), $"Templates csproj not found at {csproj}");
-
-            // Stride.Templates.Common.targets sets PackageOutputPath=$(StrideRoot)bin\packages\,
-            // so all Stride.Templates.* pack outputs land in the engine's shared package feed
-            // dir (same one consumers will restore from). Building this test project packs
-            // Stride.Templates.Games; the content packs exist only after a build with
-            // StridePackContentTemplates on (CI), so locally the build below makes them.
-            string? nupkg = FindNupkg(enginePackagesDir, packageId);
-            if (nupkg == null)
-            {
-                output.WriteLine($"No pre-built nupkg for {packageId}; building it.");
-                // These projects pack on build ('dotnet pack' would skip building the preprocessor they use). The
-                // content packs (Starters, Samples, AssetPacks) only pack when opted in; Games ignores the flag.
-                var packResult = RunDotnet(repoRoot, "build", csproj, "-c", "Debug", "--nologo", "-v", "minimal", "-p:StridePackContentTemplates=true");
-                Assert.True(packResult.exitCode == 0, $"dotnet build {packageId} failed:\n{packResult.output}");
-                nupkg = FindNupkg(enginePackagesDir, packageId);
-            }
-            Assert.NotNull(nupkg);
+            // Stride.Templates.Common.targets sets PackageOutputPath=$(StrideRoot)bin\packages\, so all
+            // Stride.Templates.* pack outputs land in the engine's shared package feed dir (same one consumers will
+            // restore from). A package that is not there yet (a build with StrideSkipAutoPack, or without
+            // StridePackContentTemplates for the content packs) is built here.
+            var nupkg = TemplatePackages.FindOrBuild(output, packageId);
             output.WriteLine($"Using nupkg: {nupkg}");
             nupkgs.Add(nupkg);
         }
@@ -110,7 +93,8 @@ public class StrideGameTemplateSmokeTests
                 InstantiateUpdateOnlyAndValidate(workspace, projectName: "SmokeUpdateOnly");
                 InstantiateSpacedNameAndValidate(workspace, projectName: "Smoke Spaced Game");
                 InstantiateSkipSolutionAndValidate(workspace, projectName: "SmokeSkipSolution");
-                InstantiateDottedPluginNameAndValidate(workspace, pluginName: "Smoke.Fog", typeName: "Fog");
+                InstantiatePluginExampleDottedNameAndValidate(workspace, pluginName: "Smoke.Fog", typeName: "Fog");
+                InstantiateEmptyPluginAndValidate(workspace, pluginName: "SmokeEmptyPlugin");
                 InstantiateAssetPackAndValidate(workspace, gameProjectName: "SmokeBlankGame");
             }
             finally
@@ -212,7 +196,7 @@ public class StrideGameTemplateSmokeTests
             .FirstOrDefault();
         foreach (var (path, project) in projects)
         {
-            var record = (string?)project.Descendants("StridePackageUpgradeRecord").SingleOrDefault(x => (string?)x.Attribute("Include") == "Stride")?.Attribute("Version");
+            var record = (string?)project.Descendants("StrideUpgradeRecord").SingleOrDefault(x => (string?)x.Attribute("Include") == "Stride")?.Attribute("Version");
             Assert.True(!string.IsNullOrEmpty(record) && !record.Contains('$'), $"{Path.GetFileName(path)} records no Stride version:\n{project}");
             // A sample moved to the build that packs it keeps the version its content is written for
             if (engineVersion is not null)
@@ -262,14 +246,14 @@ public class StrideGameTemplateSmokeTests
     }
 
     /// <summary>
-    /// stride-plugin with a dotted name (the NuGet convention): project names and namespaces keep the dots, the types
+    /// stride-plugin-example with a dotted name (the NuGet convention): project names and namespaces keep the dots, the types
     /// are named after the last segment, so <c>Smoke.Fog</c> declares <c>Smoke.Fog.FogComponent</c> (not the invalid
     /// <c>Smoke.FogComponent</c>) and its asset file extension is <c>.sdfog</c>.
     /// </summary>
-    private void InstantiateDottedPluginNameAndValidate(string workspace, string pluginName, string typeName)
+    private void InstantiatePluginExampleDottedNameAndValidate(string workspace, string pluginName, string typeName)
     {
-        var newResult = RunDotnet(workspace, "new", "stride-plugin", "-n", pluginName);
-        Assert.True(newResult.exitCode == 0, $"dotnet new stride-plugin -n {pluginName} failed:\n{newResult.output}");
+        var newResult = RunDotnet(workspace, "new", "stride-plugin-example", "-n", pluginName);
+        Assert.True(newResult.exitCode == 0, $"dotnet new stride-plugin-example -n {pluginName} failed:\n{newResult.output}");
 
         var instantiated = Path.Combine(workspace, pluginName);
         AssertSolutionAndGitIgnore(instantiated, isSample: false);
@@ -282,6 +266,23 @@ public class StrideGameTemplateSmokeTests
         Assert.True(File.Exists(Path.Combine(instantiated, $"{pluginName}.Assets", $"{pluginName}.Assets.csproj")), "Expected the Assets project to keep the dotted name");
         Assert.Contains($"public class {typeName}Asset ", File.ReadAllText(Path.Combine(instantiated, $"{pluginName}.Assets", $"{typeName}Asset.cs")));
         Assert.Contains($"public sealed class {typeName}EditorPlugin ", File.ReadAllText(Path.Combine(instantiated, $"{pluginName}.Editor", $"{typeName}EditorPlugin.cs")));
+        AssertRecordsStrideVersion(instantiated);
+    }
+
+    /// <summary>
+    /// stride-plugin: check if all three projects are created, there are no C# files, solution + gitignore and engine version.
+    /// </summary>
+    private void InstantiateEmptyPluginAndValidate(string workspace, string pluginName)
+    {
+        var newResult = RunDotnet(workspace, "new", "stride-plugin", "-n", pluginName);
+        Assert.True(newResult.exitCode == 0, $"dotnet new stride-plugin -n {pluginName} failed:\n{newResult.output}");
+
+        var instantiated = Path.Combine(workspace, pluginName);
+        Assert.True(File.Exists(Path.Combine(instantiated, pluginName, $"{pluginName}.csproj")));
+        Assert.True(File.Exists(Path.Combine(instantiated, $"{pluginName}.Assets", $"{pluginName}.Assets.csproj")));
+        Assert.True(File.Exists(Path.Combine(instantiated, $"{pluginName}.Editor", $"{pluginName}.Editor.csproj")));
+        Assert.Empty(Directory.EnumerateFiles(instantiated, "*.cs", SearchOption.AllDirectories));
+        AssertSolutionAndGitIgnore(instantiated, isSample: false);
         AssertRecordsStrideVersion(instantiated);
     }
 
@@ -355,7 +356,7 @@ public class StrideGameTemplateSmokeTests
             "Template-engine machinery (.template.config) leaked into the game library");
     }
 
-    private static string? FindNupkg(string dir, string packageId)
+    internal static string? FindNupkg(string dir, string packageId)
     {
         // Glob `{packageId}.*.nupkg` would also match longer-prefix packages (e.g. searching
         // for "Stride.Templates.Games" matches "Stride.Templates.Games.Starters.<ver>.nupkg"
@@ -374,40 +375,7 @@ public class StrideGameTemplateSmokeTests
             .FirstOrDefault();
     }
 
-    private (int exitCode, string output) RunDotnet(string workingDir, params string[] args)
-    {
-        var psi = new ProcessStartInfo("dotnet") { WorkingDirectory = workingDir };
-        // No node kept for reuse and no MSBuild server: they would outlive the test, with the DLLs they loaded locked
-        psi.Environment["MSBUILDDISABLENODEREUSE"] = "1";
-        psi.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
-        foreach (var a in args)
-            psi.ArgumentList.Add(a);
+    private (int exitCode, string output) RunDotnet(string workingDir, params string[] args) => DotnetCommand.Run(output, workingDir, args);
 
-        var stdout = new StringBuilder();
-        var stderr = new StringBuilder();
-        using var proc = RedirectedProcess.Start(psi, line => stdout.AppendLine(line), line => stderr.AppendLine(line));
-        proc.WaitForExit(Timeout.InfiniteTimeSpan, output.WriteLine);
-        var combined = (stdout.ToString() + stderr).Trim();
-        output.WriteLine($"$ dotnet {string.Join(' ', args)}");
-        output.WriteLine($"  → exit {proc.Process.ExitCode}");
-        if (combined.Length > 0)
-            output.WriteLine(combined);
-        return (proc.Process.ExitCode, combined);
-    }
-
-    /// <summary>
-    /// Walk up from the test's bin dir looking for Stride.slnx as the repo root marker.
-    /// The test is launched from tests/enduser/Stride.Templates.Tests/bin/.../ so a few hops up.
-    /// </summary>
-    private static string FindRepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "Stride.slnx")))
-                return dir.FullName;
-            dir = dir.Parent;
-        }
-        throw new InvalidOperationException("Could not locate repo root (no Stride.slnx found walking up from test bin dir)");
-    }
+    private static string FindRepoRoot() => DotnetCommand.FindRepoRoot();
 }

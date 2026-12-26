@@ -4,6 +4,7 @@
 using System;
 using Stride.Core;
 using Stride.Core.Mathematics;
+using System.Numerics;
 
 namespace Stride.Audio
 {
@@ -48,10 +49,11 @@ namespace Stride.Audio
             }
             set
             {
-                if (value == Vector3.Zero)
+                var length = value.Length();
+                if (length == 0)
                     throw new InvalidOperationException("The value of the Up vector can not be (0,0,0)");
 
-                up = Vector3.Normalize(value);
+                up = value / length;
             }
         }
 
@@ -76,14 +78,15 @@ namespace Stride.Audio
             }
             set
             {
-                if (value == Vector3.Zero)
+                var length = value.Length();
+                if (length == 0)
                     throw new InvalidOperationException("The value of the Forward vector can not be (0,0,0)");
 
-                forward = Vector3.Normalize(value);
+                forward = value / length;
             }
         }
 
-        internal Matrix WorldTransform;
+        internal Matrix4x4 WorldTransform => AudioTransform.Create(Position, forward, up);
 
         /// <summary>
         /// Initializes a new instance of the <see cref="AudioEmitter"/> class.
@@ -96,7 +99,8 @@ namespace Stride.Audio
 
         internal void Apply3D(AudioLayer.Source source)
         {
-            AudioLayer.SourcePush3D(source, ref Position, ref forward, ref up, ref Velocity, ref WorldTransform);
+            var worldTransform = WorldTransform;
+            AudioLayer.SourcePush3D(source, ref Position, ref forward, ref up, ref Velocity, ref worldTransform);
         }
     }
 }

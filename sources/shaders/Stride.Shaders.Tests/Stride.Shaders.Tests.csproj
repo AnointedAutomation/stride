@@ -29,12 +29,16 @@
     <!-- Vulkan test renderer uses Vortice, like the engine's Vulkan backend -->
     <PackageReference Include="Vortice.Vulkan" />
     <PackageReference Include="Silk.NET.Direct3D11" />
+    <PackageReference Include="Silk.NET.Direct3D12" />
     <!-- Direct reference so Vulkan-only builds keep the DLL (Stride's graphics API filter strips
          it as D3D-only otherwise); xunit v3 discovery force-loads it through GetExportedTypes
          because FrameRenderer.D3D11 exposes DXGI types. -->
     <PackageReference Include="Silk.NET.DXGI" />
     <PackageReference Include="Silk.NET.Direct3D.Compilers" />
     <PackageReference Include="Silk.NET.SPIRV.Cross" />
+    <!-- Direct reference so builds for another API keep spirv_to_dxil (Direct3D12 only for the graphics API filter):
+         the tests compile Direct3D12 effects and call it directly -->
+    <PackageReference Include="Stride.Dependencies.SpirvToDxil" />
     <!-- Native spirv-cross.dll comes from Stride.Dependencies.SpirvCross (via Stride.Shaders.Compilers), not Silk -->
     <PackageReference Include="Silk.NET.SPIRV.Cross.Native" ExcludeAssets="all" PrivateAssets="all" />
     <!-- Software Vulkan for GPU-less CI runners and reproducible rasterization (see Module) -->
@@ -70,6 +74,8 @@
     <Content Include="..\..\engine\Stride.Rendering\**\*.sdfx" Exclude="**\obj\**;**\bin\**" CopyToOutputDirectory="PreserveNewest" Link="assets\Stride\SDFX\%(Filename)%(Extension)" />
     <Content Include="..\..\engine\Stride.Engine\**\*.sdsl" Exclude="**\obj\**;**\bin\**" CopyToOutputDirectory="PreserveNewest" Link="assets\Stride\SDSL\%(Filename)%(Extension)" />
     <Content Include="..\..\engine\Stride.Engine\**\*.sdfx" Exclude="**\obj\**;**\bin\**" CopyToOutputDirectory="PreserveNewest" Link="assets\Stride\SDFX\%(Filename)%(Extension)" />
+    <!-- ShaderTemplateTests: the shaders of Game Studio's asset templates -->
+    <Content Include="..\..\editor\Stride.Assets.Templates\Templates\**\*.sdsl" CopyToOutputDirectory="PreserveNewest" Link="assets\Templates\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -147,6 +147,7 @@ public sealed partial class SessionViewModel : DirtiableEditableViewModel, IAsse
                 await directory.Package.Properties.GenerateSelectionPropertiesAsync(directory.Package.Yield());
         });
         OpenInIDECommand = new AnonymousTaskCommand<IDEInfo?>(ServiceProvider, x => CodeEditorOpenerService.StartOrToggle(this, x));
+        AddAssetPackCommand = new AnonymousTaskCommand<object>(ServiceProvider, AddAssetPackAsync) { IsEnabled = false };
         AddDependencyCommand = new AnonymousTaskCommand(ServiceProvider, AddDependencyAsync);
         NewDirectoryCommand = new AnonymousTaskCommand<IEnumerable<object>>(ServiceProvider, CreateNewFolderInDirectoriesAsync);
         RenameDirectoryOrPackageCommand = new AnonymousCommand<IEnumerable>(ServiceProvider, x => RenameDirectoryOrPackage(x.Cast<object>().LastOrDefault()));
@@ -328,6 +329,9 @@ public sealed partial class SessionViewModel : DirtiableEditableViewModel, IAsse
 
     public UFile SolutionPath => session.SolutionPath;
 
+    /// <inheritdoc cref="PackageSession.RootDirectory"/>
+    public string? RootDirectory => session.RootDirectory;
+
     public AssetSourceTrackerViewModel? SourceTracker { get; private set; }
 
     public IObservableCollection<PackageViewModel> StorePackages => PackageCategories[StorePackageCategoryName].Content;
@@ -345,6 +349,12 @@ public sealed partial class SessionViewModel : DirtiableEditableViewModel, IAsse
     public UpdatePackageTemplateCollectionViewModel UpdatePackageViewModel { get; }
 
     public ICommandBase ActivatePackagePropertiesCommand { get; }
+
+    /// <summary>
+    /// Shows the <em>Add asset pack</em> window (<see cref="IAssetPackService"/>). Its parameter is the items of the solution
+    /// explorer it starts on, whose package the window proposes, or null.
+    /// </summary>
+    public ICommandBase AddAssetPackCommand { get; }
 
     /// <summary>
     /// Adds dependencies to the selected package, picked in the package picker (<see cref="IEditorDialogService.ShowPackagePickerDialogAsync"/>).
@@ -388,6 +398,19 @@ public sealed partial class SessionViewModel : DirtiableEditableViewModel, IAsse
     /// Brings into the session the changes made to its asset files outside of the editor; the tests replace it, and the session disposes it.
     /// </summary>
     internal ExternalAssetChangeTracker? ExternalAssetChanges { get => externalAssetChanges; set => externalAssetChanges = value; }
+
+    /// <summary>
+    /// Adds to the session the assets of the given files, which are in asset folders of its editable packages, as a file created
+    /// outside of the editor is added: they are not dirty, and there is nothing to undo.
+    /// </summary>
+    /// <param name="files">The full paths of the asset files.</param>
+    /// <returns>What became of each file, in the order of <paramref name="files"/>.</returns>
+    internal async Task<IReadOnlyList<AddedAssetFile>> AddAssetFilesAsync(IReadOnlyCollection<string> files)
+    {
+        if (ExternalAssetChanges is { } tracker)
+            return await tracker.AddFiles(files);
+        return [.. files.Select(x => new AddedAssetFile(x, null, $"[{x}] cannot be added: the session is not open."))];
+    }
 
     /// <summary>
     /// The processing of the packages the session opened with: the references of their assets, then the queueing of their
@@ -1250,12 +1273,54 @@ public sealed partial class SessionViewModel : DirtiableEditableViewModel, IAsse
             }
         }
 
+        // Every question is asked before the transaction opens: a transaction held across an await can end while a later one is still open
+        FixAssetReferencesViewModel? fixReferences = null;
+        if (allAssetsToDelete.Count > 0)
+        {
+            var hashIds = new HashSet<AssetId>();
+            hashIds.AddRange(allAssetsToDelete.Select(x => x.Id));
+            var hasReferencesToFix =
+                allAssetsToDelete
+                    .SelectMany(x => DependencyManager.ComputeDependencies(x.AssetItem.Id, AssetDependencySearchOptions.In, ContentLinkType.Reference)?.LinksIn ?? [])
+                    .Where(x => !hashIds.Contains(x.Item.Id))
+                    .Any(x => GetAssetById(x.Item.Id) != null);
+            if (hasReferencesToFix)
+            {
+                fixReferences = new FixAssetReferencesViewModel(ServiceProvider, this, allAssetsToDelete, DependencyManager);
+                fixReferences.Initialize(allAssetsToDelete);
+                if (!fixReferences.IsCompleted && !await ServiceProvider.Get<IEditorDialogService>().ShowFixAssetReferencesDialogAsync(fixReferences))
+                    return false;
+            }
+        }
+
+        // Note: a system package should never be selected. UI rules should ensure that the user cannot attempt a system package deletion.
+        if (packagesToDelete.Any(x => x.Package.IsReadOnly))
+        {
+            await Dialogs.MessageBoxAsync(Tr._p("Message", "Stride can't delete the system package."), MessageBoxButton.OK, MessageBoxImage.Information);
+            packagesToDelete.RemoveAll(x => x.Package.IsReadOnly);
+        }
+        if (packagesToDelete.Count > 0 && !await ConfirmAsync(Tr._p("Message", "Are you sure you want to delete this package? The package files will remain on the disk.")))
+            packagesToDelete.Clear();
+
+        // The references to the deleted packages are deleted with them, without a question
+        var referencesToDeletedPackages = AllPackages.Except(packagesToDelete)
+            .SelectMany(p => p.Dependencies.Content)
+            .Where(r => packagesToDelete.Contains(r.Target)).ToList();
+        dependenciesToDelete.RemoveAll(referencesToDeletedPackages.Contains);
+        if (dependenciesToDelete.Count > 0 && !await ConfirmAsync(Tr._p("Message", "Are you sure you want to delete this dependency?")))
+            dependenciesToDelete.Clear();
+
+        if (locations.OfType<AssetMountPointViewModel>().Any())
+        {
+            // We can't delete a root directory
+            await Dialogs.MessageBoxAsync(Tr._p("Message", "Asset root folders can't be deleted."), MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        if (projectsToDelete.Count > 0 && !await ConfirmAsync(Tr._p("Message", "Are you sure you want to delete these projects?")))
+            projectsToDelete.Clear();
+
         using (var transaction = undoRedoService.CreateTransaction())
         {
-            var systemPackageWarningDisplayed = false;
-            var confirmationPackageDisplayed = false;
-            var confirmationProjectDisplayed = false;
-            var confirmationDependencyDisplayed = false;
             var packagesDeleted = 0;
             var assetsDeleted = 0;
             var directoriesDeleted = 0;
@@ -1263,75 +1328,19 @@ public sealed partial class SessionViewModel : DirtiableEditableViewModel, IAsse
             var dependencyDeleted = 0;
             var message = string.Empty;
 
-            // Fix asset references
-            if (allAssetsToDelete.Count > 0)
-            {
-                var hashIds = new HashSet<AssetId>();
-                hashIds.AddRange(allAssetsToDelete.Select(x => x.Id));
-                var hasReferencesToFix =
-                    allAssetsToDelete
-                        .SelectMany(x => DependencyManager.ComputeDependencies(x.AssetItem.Id, AssetDependencySearchOptions.In, ContentLinkType.Reference)?.LinksIn ?? [])
-                        .Where(x => !hashIds.Contains(x.Item.Id))
-                        .Any(x => GetAssetById(x.Item.Id) != null);
-                if (hasReferencesToFix)
-                {
-                    var fixReferences = new FixAssetReferencesViewModel(ServiceProvider, this, allAssetsToDelete, DependencyManager);
-                    fixReferences.Initialize(allAssetsToDelete);
-                    if (!fixReferences.IsCompleted && !await ServiceProvider.Get<IEditorDialogService>().ShowFixAssetReferencesDialogAsync(fixReferences))
-                        return false;
+            fixReferences?.ProcessFixes();
 
-                    fixReferences.ProcessFixes();
-                }
-            }
-
-            // Delete selected packages
             foreach (var selectedPackage in packagesToDelete)
             {
-                // Note: this should never happen. UI rules should ensure that the user cannot attempt a system package deletion.
-                if (selectedPackage.Package.IsReadOnly && !systemPackageWarningDisplayed)
-                {
-                    await Dialogs.MessageBoxAsync(Tr._p("Message", "Stride can't delete the system package."), MessageBoxButton.OK, MessageBoxImage.Information);
-                    systemPackageWarningDisplayed = true;
-                    continue;
-                }
-
-                if (!confirmationPackageDisplayed)
-                {
-                    var buttons = DialogButtons.Create([Tr._p("Button", "Delete"), Tr._p("Button", "Cancel")], 1, 2);
-                    var result = await Dialogs.MessageBoxAsync(Tr._p("Message", "Are you sure you want to delete this package? The package files will remain on the disk."), buttons, MessageBoxImage.Question);
-                    if (result != 1)
-                        break;
-                }
-                confirmationPackageDisplayed = true;
                 message = $"Delete package '{selectedPackage.Name}'";
                 selectedPackage.Delete();
                 ++packagesDeleted;
             }
 
-            // Delete package dependencies for deleted package in first pass
-            var referencesToDeletedPackages = AllPackages.Except(packagesToDelete)
-                .SelectMany(p => p.Dependencies.Content)
-                .Where(r => packagesToDelete.Contains(r.Target)).ToList();
-            foreach (var dependency in referencesToDeletedPackages)
+            foreach (var dependency in referencesToDeletedPackages.Concat(dependenciesToDelete))
             {
                 message = $"Delete dependency '{dependency.Name}'";
                 dependency.Delete();
-                ++dependencyDeleted;
-            }
-
-            // Delete selected package dependencies
-            foreach (var selectedDependency in dependenciesToDelete.Except(referencesToDeletedPackages))
-            {
-                if (!confirmationDependencyDisplayed)
-                {
-                    var buttons = DialogButtons.Create([Tr._p("Button", "Delete"), Tr._p("Button", "Cancel")], 1, 2);
-                    var result = await Dialogs.MessageBoxAsync(Tr._p("Message", "Are you sure you want to delete this dependency?"), buttons, MessageBoxImage.Question);
-                    if (result != 1)
-                        break;
-                }
-                confirmationDependencyDisplayed = true;
-                message = $"Delete dependency '{selectedDependency.Name}'";
-                selectedDependency.Delete();
                 ++dependencyDeleted;
             }
 
@@ -1362,24 +1371,9 @@ public sealed partial class SessionViewModel : DirtiableEditableViewModel, IAsse
                 ++directoriesDeleted;
             }
 
-            // Delete asset mount points
-            if (locations.OfType<AssetMountPointViewModel>().Any())
-            {
-                // We can't delete a root directory
-                await Dialogs.MessageBoxAsync(Tr._p("Message", "Asset root folders can't be deleted."), MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-
             // Delete projects
             foreach (var project in projectsToDelete)
             {
-                if (!confirmationProjectDisplayed)
-                {
-                    var buttons = DialogButtons.Create([Tr._p("Button", "Delete"), Tr._p("Button", "Cancel")], 1, 2);
-                    var result = await Dialogs.MessageBoxAsync(Tr._p("Message", "Are you sure you want to delete these projects?"), buttons, MessageBoxImage.Question);
-                    if (result != 1)
-                        break;
-                }
-                confirmationProjectDisplayed = true;
                 message = $"Delete project '{project.Name}'";
                 project.Delete();
                 ++projectsDeleted;
@@ -1407,6 +1401,12 @@ public sealed partial class SessionViewModel : DirtiableEditableViewModel, IAsse
         CheckConsistency();
 
         return true;
+
+        async Task<bool> ConfirmAsync(string question)
+        {
+            var buttons = DialogButtons.Create([Tr._p("Button", "Delete"), Tr._p("Button", "Cancel")], 1, 2);
+            return await Dialogs.MessageBoxAsync(question, buttons, MessageBoxImage.Question) == 1;
+        }
     }
 
     /// <summary>
@@ -1785,6 +1785,7 @@ public sealed partial class SessionViewModel : DirtiableEditableViewModel, IAsse
         NewProjectCommand.IsEnabled = !string.IsNullOrWhiteSpace(SolutionPath);
         IsUpdatePackageEnabled = projectSelected;
         AddDependencyCommand.IsEnabled = canAddDependency;
+        AddAssetPackCommand.IsEnabled = ServiceProvider.TryGet<IAssetPackService>() is not null && AssetPackTargets.Any();
         SetCurrentProjectCommand.IsEnabled = projectSelected;
         DeleteSelectedSolutionItemsCommand.IsEnabled = canDelete;
         RenameDirectoryOrPackageCommand.IsEnabled = canRename;
@@ -1906,10 +1907,29 @@ public sealed partial class SessionViewModel : DirtiableEditableViewModel, IAsse
         // Errors might occur when generating the template. For the moment we consider them non-fatal and allow to open the project anyway.
         await TemplateGeneratorHelper.RunTemplateGeneratorSafe(generator, parameters, workProgress);
 
-        ProcessAddedProjects(loggerResult, workProgress, true);
+        // A template can remove a project and add it back: its assets keep their ids, so the old view models go first
         ProcessRemovedProjects();
+        ProcessAddedProjects(loggerResult, workProgress, true);
 
         await workProgress.NotifyWorkFinished(false, loggerResult.HasErrors);
+    }
+
+    /// <summary>
+    /// The packages that can get an asset pack: the editable ones that have a project.
+    /// </summary>
+    internal IEnumerable<PackageViewModel> AssetPackTargets => LocalPackages.Where(x => x is { IsEditable: true, PackageContainer: SolutionProject });
+
+    private Task AddAssetPackAsync(object? items)
+    {
+        // The context menu of the solution explorer passes the selected locations
+        var target = ((items as IEnumerable)?.Cast<object>().LastOrDefault() ?? items) switch
+        {
+            PackageViewModel package => package,
+            DependencyCategoryViewModel dependencies => dependencies.Parent,
+            PackageReferenceViewModel reference => reference.Referencer,
+            _ => null,
+        };
+        return ServiceProvider.TryGet<IAssetPackService>()?.ShowAddAssetPackAsync(this, target) ?? Task.CompletedTask;
     }
 
     private async Task AddDependencyAsync()

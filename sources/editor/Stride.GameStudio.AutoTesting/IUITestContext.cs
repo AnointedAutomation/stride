@@ -147,7 +147,7 @@ public interface IUITestContext
     /// <paramref name="modelAssetId"/>, at <paramref name="position"/>. Goes through
     /// <c>CreateEntityInRootCommand</c> with a custom <c>IEntityFactory</c>.
     /// </summary>
-    Task<bool> AddEntityToScene(string entityName, Guid modelAssetId, Stride.Core.Mathematics.Vector3 position);
+    Task<bool> AddEntityToScene(string entityName, Guid modelAssetId, System.Numerics.Vector3 position);
 
     /// <summary>
     /// Waits until the preview panel shows the initialized preview of the asset <paramref name="assetId"/>. Returns false on
@@ -174,6 +174,12 @@ public interface IUITestContext
     /// assemblies/assets have built so a correct reference resolves and only a genuine break counts.
     /// </summary>
     Task<int> CountUnloadable();
+
+    /// <summary>
+    /// Returns the warnings and errors that the Asset errors panel shows (its count is in the panel's title), one line each,
+    /// and writes them to the log.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetAssetLogMessages();
 
     /// <summary>Sets the process exit code; the editor shuts down when the test returns.</summary>
     void Exit(int exitCode = 0);

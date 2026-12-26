@@ -39,7 +39,8 @@ public record struct ShaderBuffers(SpirvContext Context, SpirvBuffer Buffer)
         while (wid < span.Length && (Op)(span[wid] & 0xFFFF) != Op.OpShaderSDSL)
             wid += span[wid] >> 16;
 
-        var context = new SpirvContext(new SpirvBuffer(span[SpirvHeader.IntSpanSize..wid]));
+        // The ids of the context and of the buffer share the bound of the header: new ids start above them
+        var context = new SpirvContext(new SpirvBuffer(span[SpirvHeader.IntSpanSize..wid])) { Bound = SpirvHeader.Read(span).Bound };
         return new(context, new SpirvBuffer(span[wid..]));
     }
 }
@@ -59,6 +60,11 @@ public record class ShaderClassInstantiation(string ClassName, ConstantExpressio
     public ConstantExpression[] GenericArguments { get; set; } = GenericArguments;
 
     public ShaderDefinition? Symbol { get; set; }
+
+    /// <summary>
+    /// The position of the class in the override chains of the root mixin node, or -1 for its position in the merge.
+    /// </summary>
+    public int DispatchIndex { get; set; } = -1;
 
     public string ToClassNameWithGenerics()
     {
@@ -250,7 +256,7 @@ public partial class SpirvBuilder
     /// <summary>
     /// Instantiate generics using string values (they will be imported in the generic shader being specialized).
     /// </summary>
-    class GenericResolverFromValues(string[] genericValues) : GenericResolver
+    class GenericResolverFromValues(string className, string[] genericValues) : GenericResolver
     {
         public override int GenericArgumentCount => genericValues.Length;
         public override string ResolveGenericAsString(int genericIndex) => genericValues[genericIndex];
@@ -273,7 +279,7 @@ public partial class SpirvBuilder
                     value = genericValue;
                     return true;
                 default:
-                    throw new NotImplementedException();
+                    throw UnsupportedValue(genericParameterType, genericParameterName, genericValue);
             }
         }
 
@@ -287,10 +293,14 @@ public partial class SpirvBuilder
                 case ScalarType or VectorType:
                     var scanner = new Scanner(textValue);
                     ParseResult pr = new ParseResult();
-                    if (!ExpressionParser.Expression(ref scanner, pr, out var expression))
-                        throw new InvalidOperationException("Can't parse generic value");
                     var localContext = new SpirvContext();
-                    var result = expression.CompileConstantValue(new SymbolTable(localContext, null!), localContext, genericParameterType);
+                    var table = new SymbolTable(localContext, null!);
+                    // The value is compiled on its own: a name in it, such as a parameter key, has nothing to refer to
+                    if (!ExpressionParser.Expression(ref scanner, pr, out var expression)
+                        || NameFinder.HasName(expression)
+                        || !expression.TryCompileConstantValue(table, localContext, out _, genericParameterType)
+                        || table.Errors.Count > 0)
+                        throw UnsupportedValue(genericParameterType, genericParameterName, genericValue);
                     context.RemoveAt(instructionIndex);
                     context.InsertWithoutDuplicates(ref instructionIndex, genericParameter.ResultId, localContext.GetBuffer());
                     return true;
@@ -298,8 +308,27 @@ public partial class SpirvBuilder
                     context.Replace(instructionIndex++, new OpConstantStringSDSL(genericParameter.ResultId, genericValue));
                     return true;
                 default:
-                    throw new NotImplementedException();
+                    throw UnsupportedValue(genericParameterType, genericParameterName, genericValue);
             }
+        }
+
+        private InvalidOperationException UnsupportedValue(SymbolType genericParameterType, string genericParameterName, string genericValue)
+            => new(string.Format(SDSLErrorMessages.SDSL0119, className, genericParameterName, genericParameterType, genericValue));
+
+        private sealed class NameFinder : NodeWalker
+        {
+            private bool found;
+
+            public static bool HasName(Expression expression)
+            {
+                var finder = new NameFinder();
+                finder.VisitNode(expression);
+                return finder.found;
+            }
+
+            public override void VisitIdentifier(Identifier identifier) => found = true;
+
+            public override void VisitGenericIdentifier(GenericIdentifier identifier) => found = true;
         }
     }
 
@@ -818,7 +847,7 @@ public partial class SpirvBuilder
         if (genericValues is null)
             return GetOrLoadShader(shaderLoader, className, macros, out var hash, out var isFromCache);
 
-        return GetOrLoadShader(shaderLoader, className, new GenericResolverFromValues(genericValues), macros);
+        return GetOrLoadShader(shaderLoader, className, new GenericResolverFromValues(className, genericValues), macros);
     }
 
     private static ShaderBuffers GetOrLoadShader(IExternalShaderLoader shaderLoader, string className, GenericResolver genericResolver, ReadOnlySpan<ShaderMacro> macros)

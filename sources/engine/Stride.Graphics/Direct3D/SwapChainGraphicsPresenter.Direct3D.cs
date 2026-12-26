@@ -72,9 +72,13 @@ namespace Stride.Graphics
 
         private bool useFlipModel;
 
-        // We assume a minimum of IDXGISwapChain1 support (DXGI 1.2, Windows 7+ / UWP)
+        // We assume a minimum of IDXGISwapChain1 support (DXGI 1.2, Windows 7+)
         private IDXGISwapChain1* swapChain;
+
+        private bool IsWinUI3SwapChain => Description.DeviceWindowHandle?.Context == Games.AppContextType.WinUI3;
         private uint swapChainVersion;
+        private float winUI3TransformScaleX = float.NaN;
+        private float winUI3TransformScaleY = float.NaN;
 
         /// <summary>
         ///   Gets the internal DXGI Swap-Chain.
@@ -267,15 +271,13 @@ namespace Stride.Graphics
         /// </returns>
         private bool GetFullScreenState()
         {
-#if STRIDE_PLATFORM_UWP
-            // In UWP, SwapChains are always windowed. The system controls full-screen mode
-            return false;
-#else
+            if (IsWinUI3SwapChain)
+                return false;
+
             SkipInit(out int isFullScreen);
             swapChain->GetFullscreenState(ref isFullScreen, ppTarget: null);
 
             return isFullScreen != 0;
-#endif
         }
 
         /// <summary>
@@ -290,7 +292,9 @@ namespace Stride.Graphics
         /// </param>
         private void SetFullscreenState(bool isFullScreen)
         {
-#if !STRIDE_PLATFORM_UWP
+            if (IsWinUI3SwapChain)
+                return;
+
             if (swapChain is null)
                 return;
 
@@ -368,7 +372,6 @@ namespace Stride.Graphics
                 if (result.IsFailure)
                     result.Throw();
             }
-#endif
         }
 
         /// <inheritdoc/>
@@ -395,7 +398,7 @@ namespace Stride.Graphics
             //   tearing flag when using sync interval 0 if CheckFeatureSupport reports that tearing is supported and the
             //   app is in a windowed mode - including border-less fullscreen mode.
 
-            var presentFlags = useFlipModel && tearingSupport && presentInterval == PresentInterval.Immediate && !Description.IsFullScreen
+            var presentFlags = !IsWinUI3SwapChain && useFlipModel && tearingSupport && presentInterval == PresentInterval.Immediate && !Description.IsFullScreen
                 ? DXGI.PresentAllowTearing
                 : 0;
 
@@ -403,6 +406,9 @@ namespace Stride.Graphics
             if (presentThroughD3D11)
                 CopyBackBufferToD3D11SwapChain();
 #endif
+
+            if (IsWinUI3SwapChain)
+                UpdateWinUI3SwapChainTransform();
 
             HResult result = swapChain->Present((uint) presentInterval,  presentFlags);
 
@@ -462,6 +468,14 @@ namespace Stride.Graphics
             backBuffer.OnDestroyed(immediately);
             backBuffer.LifetimeState = GraphicsResourceLifetimeState.Destroyed;
 
+            if (Description.DeviceWindowHandle?.Context == Games.AppContextType.WinUI3
+                && Description.DeviceWindowHandle.NativeWindow is ISwapChainPanelProvider panel)
+            {
+                panel.SetSwapChain(IntPtr.Zero);
+            }
+
+            winUI3TransformScaleX = float.NaN;
+            winUI3TransformScaleY = float.NaN;
             SafeRelease(ref swapChain);
 #if STRIDE_GRAPHICS_API_DIRECT3D12
             ReleaseD3D11Presenter();
@@ -501,7 +515,7 @@ namespace Stride.Graphics
         {
 #if STRIDE_GRAPHICS_API_DIRECT3D12
             backBuffer.LayoutTracker.Initialize(BarrierLayout.Present, backBuffer.ArraySize * backBuffer.MipLevelCount);
-            backBuffer.SubmittedLayouts = null;
+            backBuffer.SubmittedLayouts = default;
 #endif
         }
 
@@ -522,22 +536,8 @@ namespace Stride.Graphics
             // Manually update all children Textures (Views)
             var childrenTextures = DestroyChildrenTextures(backBuffer);
 
-#if STRIDE_PLATFORM_UWP
-            if (Description.DeviceWindowHandle.NativeWindow is Windows.UI.Xaml.Controls.SwapChainPanel swapChainPanel)
-            {
-                if (swapChainVersion >= 2)
-                {
-                    Matrix3X2F transform = new()
-                    {
-                        DXGI11 = 1f / swapChainPanel.CompositionScaleX,
-                        DXGI22 = 1f / swapChainPanel.CompositionScaleY
-                    };
-
-                    var swapChain2 = NativeSwapChain.AsComPtrUnsafe<IDXGISwapChain1, IDXGISwapChain2>();
-                    swapChain2.SetMatrixTransform(ref transform);
-                }
-            }
-#endif
+            if (IsWinUI3SwapChain)
+                UpdateWinUI3SwapChainTransform();
 
             if (useFlipModel)
                 format = ToSupportedFlipModelFormat(format); // See CreateSwapChainForDesktop
@@ -621,125 +621,100 @@ namespace Stride.Graphics
             if (SurfaceRotation != SurfaceRotation.Identity)
                 throw new NotImplementedException($"SurfaceRotation '{SurfaceRotation}' is not supported on Direct3D presenters.");
 
-#if STRIDE_PLATFORM_UWP
-            CreateSwapChainForUWP();
-#else
-            CreateSwapChainForWindows();
-#endif
-        }
-
-#if STRIDE_PLATFORM_UWP
-        /// <summary>
-        ///   Creates or reinitializes the Swap-Chain on the Universal Windows Platform (UWP).
-        /// </summary>
-        private void CreateSwapChainForUWP()
-        {
-            // Use two buffers to enable flip effect
-            bufferCount = 2;
-
-            // UWP does automatic sizing of the Swap-Chain based on the XAML element containing it.
-            // We don't control it, we just can react to size changes.
-            var description = new SwapChainDesc1
+            if (IsWinUI3SwapChain)
             {
-                Width = (uint) Description.BackBufferWidth,
-                Height = (uint) Description.BackBufferHeight,
-                Format = (Format) Description.BackBufferFormat.ToNonSRgb(),
-                Stereo = 0,
-                SampleDesc = new SampleDesc(count: (uint) Description.MultisampleCount, quality: 0),
-                BufferUsage = DXGI.UsageRenderTargetOutput,
-                BufferCount = (uint) bufferCount,
-                Scaling = Scaling.Stretch,
-                SwapEffect = SwapEffect.FlipSequential
-            };
-
-            var deviceAsIUnknown = GraphicsDevice.NativeDevice.AsIUnknown();
-            var noOutput = NullComPtr<IDXGIOutput>();
-
-            ComPtr<IDXGISwapChain1> swapChain = default;
-
-            switch (Description.DeviceWindowHandle.Context)
-            {
-                case Games.AppContextType.UWPXaml:
-                {
-                    var hWindow = Description.DeviceWindowHandle.Handle;
-                    var nativePanel = GetNativePanelFromHandle(Description.DeviceWindowHandle);
-
-                    // If we are in UWP, we assume a minimum of IDXGIFactory2 support (DXGI 1.2, Windows 8+ / UWP)
-                    var swapChainFactory = GraphicsAdapterFactory.NativeFactory.AsComPtrUnsafe<IDXGIFactory1, IDXGIFactory2>();
-
-                    ref readonly var noFullscreenDesc = ref NullRef<SwapChainFullscreenDesc>();
-
-                    // Creates the Swap-Chain for XAML composition
-                    // TODO: Why not CreateSwapChainForCoreWindow / CreateSwapChainForComposition?
-                    HResult result = swapChainFactory.CreateSwapChainForHwnd(deviceAsIUnknown, hWindow, in description, in noFullscreenDesc, noOutput, ref swapChain);
-
-                    if (result.IsFailure)
-                        result.Throw();
-
-                    // Associate the SwapChainPanel with the Swap-Chain
-                    nativePanel.SwapChain = swapChain;
-
-                    break;
-
-                    /// <summary>
-                    ///   Gets an <see cref="ISwapChainPanelNative"/> from the handle of the window.
-                    /// </summary>
-                    static ISwapChainPanelNative GetNativePanelFromHandle(WindowHandle windowHandle)
-                    {
-                        var nativeWindow = windowHandle.NativeWindow;
-                        var comPtr = Marshal.GetIUnknownForObject(nativeWindow);
-
-                        HResult result = Marshal.QueryInterface(comPtr, in SilkMarshal.GuidOf<ISwapChainPanelNative>(), out var ptrPanel);
-
-                        if (result.IsFailure || ptrPanel == IntPtr.Zero)
-                            result.Throw();
-
-                        return new ISwapChainPanelNative(ptrPanel);
-                    }
-                }
-                case Games.AppContextType.UWPCoreWindow:
-                {
-                    HResult result = GraphicsDevice.NativeDevice.QueryInterface<IDXGIDevice2>(out var dxgiDevice2);
-
-                    if (result.IsFailure)
-                        result.Throw();
-
-                    // Ensure that DXGI does not queue more than one frame at a time.
-                    //   This both reduces latency and ensures that the application will only render after each VSync,
-                    //   minimizing power consumption.
-                    dxgiDevice2.SetMaximumFrameLatency(1);
-
-                    // Next, get the parent factory from the DXGI Device
-                    ComPtr<IDXGIAdapter> dxgiAdapter = default;
-                    dxgiDevice2.GetAdapter(ref dxgiAdapter);
-
-                    result = dxgiAdapter.GetParent(out ComPtr<IDXGIFactory2> dxgiFactory2);
-
-                    if (result.IsFailure)
-                        result.Throw();
-
-                    // Finally, create the Swap-Chain
-                    var coreWindow = ToComPtr((IUnknown*) Marshal.GetIUnknownForObject(Description.DeviceWindowHandle.NativeWindow));
-
-                    result = dxgiFactory2.CreateSwapChainForCoreWindow(deviceAsIUnknown, coreWindow, in description, noOutput, ref swapChain);
-
-                    if (result.IsFailure)
-                        result.Throw();
-
-                    SafeRelease(ref coreWindow);
-                    SafeRelease(ref dxgiFactory2);
-                    SafeRelease(ref dxgiAdapter);
-                    SafeRelease(ref dxgiDevice2);
-                    break;
-                }
-                default:
-                    throw new NotSupportedException($"Window context [{Description.DeviceWindowHandle.Context}] not supported while creating SwapChain");
+                CreateSwapChainForWinUI3();
+                return;
             }
 
-            this.swapChain = swapChain;
-            swapChainVersion = GetLatestDxgiSwapChainVersion(swapChain);
+            CreateSwapChainForWindows();
         }
-#else
+
+        /// <summary>
+        ///   Creates or reinitializes a swap-chain for a WinUI 3 <c>SwapChainPanel</c>.
+        /// </summary>
+        private void CreateSwapChainForWinUI3()
+        {
+            if (Description.DeviceWindowHandle.NativeWindow is not ISwapChainPanelProvider panel)
+                throw new InvalidOperationException("The WinUI 3 context requires an ISwapChainPanelProvider as its native window.");
+
+            if (Description.MultisampleCount != MultisampleCount.None)
+                throw new NotSupportedException("Multisampled swap chains are not supported by a WinUI 3 SwapChainPanel.");
+
+            // Composite swap chains always use the flip model and two buffers.
+            useFlipModel = true;
+            bufferCount = 2;
+
+            var swapchainFormat = ToSupportedFlipModelFormat(Description.BackBufferFormat);
+            var description = new SwapChainDesc1
+            {
+                Width = (uint)Math.Max(1, Description.BackBufferWidth),
+                Height = (uint)Math.Max(1, Description.BackBufferHeight),
+                Format = (Format)swapchainFormat,
+                Stereo = 0,
+                SampleDesc = new SampleDesc(count: 1, quality: 0),
+                BufferUsage = DXGI.UsageRenderTargetOutput,
+                BufferCount = (uint)bufferCount,
+                Scaling = Scaling.Stretch,
+                SwapEffect = SwapEffect.FlipSequential,
+                // The game's alpha channel is not coverage: the panel shows the frame as opaque
+                AlphaMode = AlphaMode.Ignore,
+                Flags = 0,
+            };
+
+            var nativeFactory = GraphicsAdapterFactory.NativeFactory.AsComPtrUnsafe<IDXGIFactory1, IDXGIFactory2>();
+            ComPtr<IDXGIOutput> noOutput = default;
+
+#if STRIDE_GRAPHICS_API_DIRECT3D11
+            ComPtr<IUnknown> device = GraphicsDevice.NativeDevice.AsIUnknown();
+#elif STRIDE_GRAPHICS_API_DIRECT3D12
+            ComPtr<IUnknown> device = presentThroughD3D11
+                ? GetD3D11PresentDevice()
+                : GraphicsDevice.NativeCommandQueue.AsIUnknown();
+#endif
+            ComPtr<IDXGISwapChain1> newSwapChain = default;
+            HResult result = nativeFactory.CreateSwapChainForComposition(device, in description, noOutput, ref newSwapChain);
+
+            if (result.IsFailure)
+                result.Throw();
+
+            swapChain = newSwapChain;
+            swapChainVersion = GetLatestDxgiSwapChainVersion(newSwapChain);
+            winUI3TransformScaleX = float.NaN;
+            winUI3TransformScaleY = float.NaN;
+
+            panel.SetSwapChain((IntPtr)swapChain);
+            UpdateWinUI3SwapChainTransform();
+        }
+
+        private void UpdateWinUI3SwapChainTransform()
+        {
+            if (swapChain is null || swapChainVersion < 2 || Description.DeviceWindowHandle?.NativeWindow is not ISwapChainPanelProvider panel)
+                return;
+
+            var scaleX = panel.CompositionScaleX;
+            var scaleY = panel.CompositionScaleY;
+            if (scaleX <= 0 || scaleY <= 0)
+                return;
+
+            if (scaleX == winUI3TransformScaleX && scaleY == winUI3TransformScaleY)
+                return;
+
+            Matrix3X2F transform = new()
+            {
+                DXGI11 = 1f / scaleX,
+                DXGI22 = 1f / scaleY,
+            };
+
+            var swapChain2 = NativeSwapChain.AsComPtrUnsafe<IDXGISwapChain1, IDXGISwapChain2>();
+            HResult result = swapChain2.SetMatrixTransform(ref transform);
+            if (result.IsFailure)
+                return;
+
+            winUI3TransformScaleX = scaleX;
+            winUI3TransformScaleY = scaleY;
+        }
+
         /// <summary>
         ///   Creates or reinitializes the Swap-Chain on the desktop Windows platform.
         /// </summary>
@@ -812,7 +787,7 @@ namespace Stride.Graphics
 
             ComPtr<IDXGIOutput> doNotRestrictOutput = default;
 
-            // We assume at least IDXGISwapChain1 support (DXGI 1.2, Windows 7+ / UWP)
+            // We assume at least IDXGISwapChain1 support (DXGI 1.2, Windows 7+)
             Debug.Assert(GraphicsAdapterFactory.NativeFactoryVersion >= 2);
             var nativeFactory = GraphicsAdapterFactory.NativeFactory.AsComPtrUnsafe<IDXGIFactory1, IDXGIFactory2>();
 
@@ -868,17 +843,17 @@ namespace Stride.Graphics
         {
             SwapChainFlag flags = 0;
 
-            if (Description.IsFullScreen)
+            if (Description.IsFullScreen && !IsWinUI3SwapChain)
                 flags |= SwapChainFlag.AllowModeSwitch;
 
             // From https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/variable-refresh-rate-displays
             // It is recommended to always use the tearing flag when it is supported.
-            if (useFlipModel && tearingSupport)
+            // A composition swap chain is created without flags, and ResizeBuffers rejects a different flag set.
+            if (!IsWinUI3SwapChain && useFlipModel && tearingSupport)
                 flags |= SwapChainFlag.AllowTearing;
 
             return flags;
         }
-#endif
 
         /// <summary>
         ///   Ensures the provided pixel format is supported for a flip model Swap-Chain, as

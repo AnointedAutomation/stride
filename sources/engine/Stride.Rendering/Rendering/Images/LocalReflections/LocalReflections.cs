@@ -20,6 +20,7 @@ using Stride.Core.Extensions;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Graphics;
+using System.Numerics;
 
 namespace Stride.Rendering.Images
 {
@@ -43,11 +44,12 @@ namespace Stride.Rendering.Images
 
 #if SSLR_MOBILE
         private const PixelFormat RayTraceTargetFormat = PixelFormat.R8G8B8A8_UNorm;
-        private const PixelFormat ReflectionsFormat = PixelFormat.R16G16B16A16_Float;
+        private const PixelFormat ColorBufferFormat = PixelFormat.R16G16B16A16_Float;
 #else
         private const PixelFormat RayTraceTargetFormat = PixelFormat.R11G11B10_Float;
-        private const PixelFormat ReflectionsFormat = PixelFormat.R11G11B10_Float;
+        private const PixelFormat ColorBufferFormat = PixelFormat.R11G11B10_Float;
 #endif
+        private const PixelFormat ReflectionsFormat = PixelFormat.R16G16B16A16_Float;
 
         private ImageEffectShader depthPassShader;
         private ImageEffectShader blurPassShaderH;
@@ -261,7 +263,7 @@ namespace Stride.Rendering.Images
             public RenderView RenderView;
             public int LastUsageFrame;
             public Texture TemporalBuffer;
-            public Matrix PrevViewProjection;
+            public Matrix4x4 PrevViewProjection;
 
             public void Resize(RenderDrawContext context, ref Size3 size)
             {
@@ -354,7 +356,7 @@ namespace Stride.Rendering.Images
         }
 
         /// <summary>
-        /// Provides a color buffer and a depth buffer to apply the depth-of-field to.
+        /// Provides the surface buffers used by local reflections.
         /// </summary>
         /// <param name="colorBuffer">Single view of the scene</param>
         /// <param name="depthBuffer">The depth buffer corresponding to the color buffer provided.</param>
@@ -362,10 +364,24 @@ namespace Stride.Rendering.Images
         /// <param name="specularRoughnessBuffer">The buffer which contains surface specular color and roughness.</param>
         public void SetInputSurfaces(Texture colorBuffer, Texture depthBuffer, Texture normalsBuffer, Texture specularRoughnessBuffer)
         {
+            SetInputSurfaces(colorBuffer, depthBuffer, normalsBuffer, specularRoughnessBuffer, null);
+        }
+
+        /// <summary>
+        /// Provides the surface buffers used by local reflections.
+        /// </summary>
+        /// <param name="colorBuffer">Single view of the scene</param>
+        /// <param name="depthBuffer">The depth buffer corresponding to the color buffer provided.</param>
+        /// <param name="normalsBuffer">The buffer which contains surface packed world space normal vectors.</param>
+        /// <param name="specularRoughnessBuffer">The buffer which contains surface specular color and roughness.</param>
+        /// <param name="environmentSpecularBuffer">The buffer which contains surface environment specular lighting.</param>
+        public void SetInputSurfaces(Texture colorBuffer, Texture depthBuffer, Texture normalsBuffer, Texture specularRoughnessBuffer, Texture environmentSpecularBuffer)
+        {
             SetInput(0, colorBuffer);
             SetInput(1, depthBuffer);
             SetInput(2, normalsBuffer);
             SetInput(3, specularRoughnessBuffer);
+            SetInput(4, environmentSpecularBuffer);
         }
 
         private TemporalFrameCache Prepare(RenderDrawContext context, Texture outputBuffer)
@@ -373,12 +389,12 @@ namespace Stride.Rendering.Images
             TemporalFrameCache cache = null;
 
             var renderView = context.RenderContext.RenderView;
-            Matrix viewMatrix = renderView.View;
-            Matrix projectionMatrix = renderView.Projection;
-            Matrix viewProjectionMatrix = renderView.ViewProjection;
-            Matrix inverseViewMatrix = Matrix.Invert(viewMatrix);
-            Matrix inverseViewProjectionMatrix = Matrix.Invert(viewProjectionMatrix);
-            Vector4 eye = inverseViewMatrix.Row4;
+            Matrix4x4 viewMatrix = renderView.View;
+            Matrix4x4 projectionMatrix = renderView.Projection;
+            Matrix4x4 viewProjectionMatrix = renderView.ViewProjection;
+            Matrix4x4.InvertSafe(viewMatrix, out Matrix4x4 inverseViewMatrix);
+            Matrix4x4.InvertSafe(viewProjectionMatrix, out Matrix4x4 inverseViewProjectionMatrix);
+            Vector4 eye = inverseViewMatrix.W;
             float nearclip = renderView.NearClipPlane;
             float farclip = renderView.FarClipPlane;
             Vector4 viewInfo = new Vector4(1.0f / projectionMatrix.M11, 1.0f / projectionMatrix.M22, farclip / (farclip - nearclip), (-farclip * nearclip) / (farclip - nearclip) / farclip);
@@ -461,6 +477,7 @@ namespace Stride.Rendering.Images
             Texture depthBuffer = GetSafeInput(1);
             Texture normalsBuffer = GetSafeInput(2);
             Texture specularRoughnessBuffer = GetSafeInput(3);
+            Texture environmentSpecularBuffer = GetInput(4);
 
             // Output:
             Texture outputBuffer = GetSafeOutput(0);
@@ -500,8 +517,8 @@ namespace Stride.Rendering.Images
                 // Get temp targets
                 var colorBuffersSize = new Size2(outputBuffer.Width / 2, outputBuffer.Height / 2);
                 int colorBuffersMips = Texture.CalculateMipMapCount(MipMapCount.Auto, colorBuffersSize.Width, colorBuffersSize.Height);
-                Texture colorBuffer0 = NewScopedRenderTarget2D(colorBuffersSize.Width, colorBuffersSize.Height, ReflectionsFormat, colorBuffersMips);
-                Texture colorBuffer1 = NewScopedRenderTarget2D(colorBuffersSize.Width / 2, colorBuffersSize.Height / 2, ReflectionsFormat, colorBuffersMips - 1);
+                Texture colorBuffer0 = NewScopedRenderTarget2D(colorBuffersSize.Width, colorBuffersSize.Height, ColorBufferFormat, colorBuffersMips);
+                Texture colorBuffer1 = NewScopedRenderTarget2D(colorBuffersSize.Width / 2, colorBuffersSize.Height / 2, ColorBufferFormat, colorBuffersMips - 1);
                 int colorBuffer1MipOffset = 1; // For colorBuffer1 we could use one mip less (optimized)
 
                 // Cache per color buffer mip views
@@ -602,6 +619,7 @@ namespace Stride.Rendering.Images
             combinePassShader.SetInput(2, normalsBuffer);
             combinePassShader.SetInput(3, specularRoughnessBuffer);
             combinePassShader.SetInput(4, reflectionsBuffer);
+            combinePassShader.SetInput(5, environmentSpecularBuffer);
             combinePassShader.SetOutput(outputBuffer);
             combinePassShader.Draw(context, "Combine");
 

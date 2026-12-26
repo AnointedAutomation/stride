@@ -6,6 +6,7 @@ using System.Linq;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Rendering;
+using System.Numerics;
 
 namespace Stride.Audio
 {
@@ -77,16 +78,23 @@ namespace Stride.Audio
                 }
 
                 var listener = listenerData.Listener;
-                listener.WorldTransform = listenerData.Entity.Transform.WorldMatrix;
-                var newPosition = listener.WorldTransform.TranslationVector;
+                var worldMatrix = listenerData.Entity.Transform.WorldMatrix;
+                var newPosition = worldMatrix.Translation;
                 // Units per second, as the audio backends expect. No velocity without a previous frame to compare with.
                 listener.Velocity = listenersWithPosition.Contains(listenerData) && elapsedSeconds > 0
                     ? (newPosition - listener.Position) / elapsedSeconds
                     : Vector3.Zero;
                 listenersWithPosition.Add(listenerData);
                 listener.Position = newPosition;
-                listener.Forward = Vector3.Normalize((Vector3)listener.WorldTransform.Row3);
-                listener.Up = Vector3.Normalize((Vector3)listener.WorldTransform.Row2);
+
+                // An axis with a scale of zero has no direction: the listener keeps the orientation it had.
+                var forward = worldMatrix.Z.AsVector3();
+                var up = worldMatrix.Y.AsVector3();
+                if (forward.Length() > MathUtil.ZeroTolerance && up.Length() > MathUtil.ZeroTolerance)
+                {
+                    listener.Forward = forward;
+                    listener.Up = up;
+                }
 
                 listener.Update();
             }

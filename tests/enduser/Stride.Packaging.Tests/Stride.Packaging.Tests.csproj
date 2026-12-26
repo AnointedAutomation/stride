@@ -16,6 +16,8 @@
     <!-- xunit.v3 runs the tests through dotnet test, not through the Stride xUnit 2 launcher -->
     <IncludeXunitLauncher>false</IncludeXunitLauncher>
     <SkipSourceLink>true</SkipSourceLink>
+    <!-- The shaders of the fixtures belong to the fixtures -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Fixtures\**</DefaultItemExcludes>
     <!-- Override SDK test output path since this project is outside sources/ -->
     <OutputPath>$(MSBuildThisFileDirectory)..\..\..\bin\Tests\$(MSBuildProjectName)\$(StrideHostPlatform)\</OutputPath>
     <DefineConstants Condition="'$(StrideRedirectPackages)' == 'true'">$(DefineConstants);STRIDE_REDIRECT_PACKAGES</DefineConstants>
@@ -199,6 +201,12 @@
     </ProjectReference>
     <!-- An Editor companion targets Windows only, as Game Studio does -->
     <ProjectReference Include="..\..\..\sources\plugins\Video\Stride.Video.Editor\Stride.Video.Editor.csproj" Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+      <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+    </ProjectReference>
+    <!-- The authoring package that TemplateAuthoringTests makes a template package with -->
+    <ProjectReference Include="..\..\..\sources\templates\Stride.Templates.Build\Stride.Templates.Build.csproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <Private>false</Private>
       <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>

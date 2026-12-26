@@ -52,8 +52,17 @@ public partial class NugetStore : INugetDownloadProgress
 
     private static readonly Regex powerShellProgressRegex = GetPowerShellProgressRegex();
 
+    private static readonly EnumerationOptions nupkgSearchOptions = new()
+    {
+        AttributesToSkip = 0,
+        MatchCasing = MatchCasing.CaseInsensitive,
+        MaxRecursionDepth = 1,
+        RecurseSubdirectories = true,
+    };
+
     private readonly Lock localFolderSyncLock = new();
     private readonly HashSet<string> syncedPackageIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, NupkgListing> nupkgListings = new(StringComparer.OrdinalIgnoreCase);
     private List<(string Source, FindPackageByIdResource Resource)>? localFolderResources;
     private SourceCacheContext? localFolderCacheContext;
 
@@ -187,13 +196,29 @@ public partial class NugetStore : INugetDownloadProgress
     public const string NightlyFeedName = "Stride Nightly";
 
     /// <summary>
-    /// Adds a package source for this store only, the NuGet.config left as is (unless a source has that URL already): its
-    /// packages are listed, but not installed, since the restore of an install reads the NuGet.config sources.
+    /// Adds a package source for this store only, the NuGet.config left as is (unless a source has that URL already): this
+    /// store lists and installs its packages, but the later restores of Game Studio and of the projects read only the
+    /// NuGet.config sources.
     /// </summary>
-    public void AddSessionPackageSource(string name, string url)
+    /// <param name="name">The name of the source.</param>
+    /// <param name="url">The URL of the source, or the path of a local folder.</param>
+    /// <param name="exclusive">
+    /// Whether this store installs the packages this local folder has now from it alone, never from another source that has
+    /// the same id and version, such as another build of that version in a dev feed.
+    /// </param>
+    public void AddSessionPackageSource(string name, string url, bool exclusive = false)
     {
-        if (!HasPackageSource(url))
-            PackageSources = [.. PackageSources, new PackageSource(url, name)];
+        if (exclusive)
+        {
+            exclusiveSources.Add(url);
+            exclusivePackages.UnionWith(LocalFolderUtility.GetPackagesV2(url, NativeLogger).Select(package => package.Identity));
+        }
+        if (HasPackageSource(url))
+            return;
+
+        var source = new PackageSource(url, name);
+        sessionSources.Add(source);
+        PackageSources = [.. PackageSources, source];
     }
 
     /// <summary>
@@ -218,7 +243,7 @@ public partial class NugetStore : INugetDownloadProgress
             settings.AddOrUpdate("packageSources", new SourceItem(name, url));
         settings.SaveToDisk();
 
-        PackageSources = new PackageSourceProvider(settings).LoadPackageSources().Where(source => source.IsEnabled).ToList();
+        PackageSources = [.. new PackageSourceProvider(settings).LoadPackageSources().Where(source => source.IsEnabled), .. sessionSources];
     }
 
     private readonly NugetSourceRepositoryProvider sourceRepositoryProvider;
@@ -241,25 +266,26 @@ public partial class NugetStore : INugetDownloadProgress
     public string VsixPackageId { get; } = "Stride.VisualStudio.Package";
 
     /// <summary>
-    /// The different supported versions of Visual Studio
+    /// The versions of Visual Studio a version of the Visual Studio Integration plugin is for.
     /// </summary>
     public enum VsixSupportedVsVersion
     {
-        VS2019,
-        VS2022AndNext,
+        /// <summary>Visual Studio 2022: the in-process extension, for Stride 4.3 and older.</summary>
+        VS2022,
+        /// <summary>Visual Studio 2026, 18.11 and later: the out-of-process extension.</summary>
+        VS2026,
     }
 
     /// <summary>
-    /// A mapping of the supported versions of VS to a Stride release version range.
-    /// For each supported VS release, the first Version represents the included earliest Stride version eligible for the VSIX and the second Version is the excluded upper bound.
+    /// The versions of the <see cref="VsixPackageId"/> package for each version of Visual Studio: the included lower
+    /// bound and the excluded upper bound.
     /// </summary>
-    public IReadOnlyDictionary<VsixSupportedVsVersion, (PackageVersion MinVersion, PackageVersion MaxVersion)> VsixVersionToStrideRelease { get; } = new Dictionary<VsixSupportedVsVersion, (PackageVersion, PackageVersion)>
+    public static IReadOnlyDictionary<VsixSupportedVsVersion, (PackageVersion MinVersion, PackageVersion MaxVersion)> VsixPackageVersions { get; } = new Dictionary<VsixSupportedVsVersion, (PackageVersion, PackageVersion)>
     {
-        // The VSIX for VS2019 is avaliable in Stride packages of version 4.0.x
-        { VsixSupportedVsVersion.VS2019, (new PackageVersion("4.0"), new PackageVersion("4.1")) },
+        // 4.1 to 4.3.x; 4.3.1 and later 4.3.x install on Visual Studio 2022 only
+        { VsixSupportedVsVersion.VS2022, (new PackageVersion("4.1"), new PackageVersion("4.4")) },
 
-        // The VSIX for VS2022 is available in Stride packages of version 4.1.x and later.
-        { VsixSupportedVsVersion.VS2022AndNext, (new PackageVersion("4.1"), new PackageVersion(int.MaxValue, 0, 0, 0)) },
+        { VsixSupportedVsVersion.VS2026, (new PackageVersion("4.4"), new PackageVersion(int.MaxValue, 0, 0, 0)) },
     };
 
     /// <summary>
@@ -281,6 +307,26 @@ public partial class NugetStore : INugetDownloadProgress
     private ILogger NativeLogger => new NugetLogger(Logger);
 
     private IEnumerable<PackageSource> PackageSources { get; set; }
+
+    private readonly List<PackageSource> sessionSources = [];
+
+    private readonly List<string> exclusiveSources = [];
+
+    // The packages of the exclusive sources: the other sources don't give them, not even a dev feed to the global packages folder.
+    private readonly HashSet<PackageIdentity> exclusivePackages = [];
+
+    private bool IsExclusiveSource(string source)
+        => exclusiveSources.Any(url => string.Equals(source.TrimEnd('/', '\\'), url.TrimEnd('/', '\\'), StringComparison.OrdinalIgnoreCase));
+
+    // The local folders that are dev feeds (bin/packages, nugetdev): not a session source, such as the download of a CI run,
+    // whose packages are installed with their dependencies rather than copied into the global packages folder one by one.
+    private IEnumerable<PackageSource> LocalFolderFeeds => PackageSources.Where(source => source.IsLocal && !sessionSources.Contains(source));
+
+    /// <summary>
+    /// The paths of the enabled local-folder sources (e.g. a dev worktree's <c>bin/packages</c>), whose loose .nupkg
+    /// files <see cref="GetAllPackagesInstalled"/> lists next to the global packages folder.
+    /// </summary>
+    public IReadOnlyList<string> LocalFolderSources => PackageSources.Where(source => source.IsLocal).Select(source => source.Source).ToList();
 
     /// <summary>
     /// Helper to locate packages.
@@ -400,11 +446,26 @@ public partial class NugetStore : INugetDownloadProgress
             var packages = localResource.FindPackagesById(packageId, NativeLogger, CancellationToken.None);
             foreach (var package in packages)
             {
-                res.Add(new NugetLocalPackage(package));
+                if (TryCreateLocalPackage(package) is { } localPackage)
+                    res.Add(localPackage);
             }
         }
 
         return res;
+    }
+
+    // An empty or cut .nuspec, as an extraction that was stopped leaves, can't be read: skip that package.
+    private NugetLocalPackage? TryCreateLocalPackage(LocalPackageInfo info)
+    {
+        try
+        {
+            return new NugetLocalPackage(info);
+        }
+        catch (Exception e) when (e is XmlException or InvalidDataException or PackagingException)
+        {
+            Logger.Log(MessageLevel.Warning, $"Skipped the package {info.Identity} in {Path.GetDirectoryName(info.Path)}: it is damaged ({e.Message}). Delete it and install it again.");
+            return null;
+        }
     }
 
     /// <summary>
@@ -419,7 +480,8 @@ public partial class NugetStore : INugetDownloadProgress
 
         void TryAdd(LocalPackageInfo info)
         {
-            var package = new NugetLocalPackage(info);
+            if (TryCreateLocalPackage(info) is not { } package)
+                return;
             if (seen.Add($"{package.Id}/{package.Version}"))
                 result.Add(package);
         }
@@ -442,10 +504,8 @@ public partial class NugetStore : INugetDownloadProgress
 
         // Loose nupkgs in configured local-folder sources (e.g. a dev worktree's bin/packages) not yet mirrored
         // into the global folder. The global folder above wins on duplicates (extracted form preferred).
-        foreach (var source in PackageSources)
+        foreach (var source in LocalFolderFeeds)
         {
-            if (!source.IsLocal)
-                continue;
             try
             {
                 foreach (var info in LocalFolderUtility.GetPackagesV2(source.Source, NativeLogger))
@@ -459,6 +519,34 @@ public partial class NugetStore : INugetDownloadProgress
 
         return result;
     }
+
+    /// <summary>
+    /// The packages of the global packages folder whose id starts with <c>Stride.</c>, at exactly <paramref name="version"/>,
+    /// including those nothing installed depends on (restored by games).
+    /// </summary>
+    public List<NugetLocalPackage> GetStridePackagesInstalled(PackageVersion version)
+    {
+        var result = new List<NugetLocalPackage>();
+        if (!Directory.Exists(InstallPath))
+            return result;
+
+        var nugetVersion = version.ToNuGetVersion();
+        // The folders of the global packages folder are named by lowercase id
+        foreach (var folder in Directory.EnumerateDirectories(InstallPath, "stride.*"))
+        {
+            if (LocalFolderUtility.GetPackageV3(InstallPath, Path.GetFileName(folder), nugetVersion, NativeLogger) is { } info
+                && TryCreateLocalPackage(info) is { } package)
+                result.Add(package);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Extracts the package file <paramref name="nupkgPath"/> of the local folder <paramref name="source"/> into the
+    /// global packages folder, in place of an older build of the same version.
+    /// </summary>
+    public Task AddPackageFile(string source, PackageIdentity identity, string nupkgPath, CancellationToken token)
+        => MirrorLocalPackageAsync(source, identity, nupkgPath, InstallPath, ClientPolicyContext.GetClientPolicy(settings, NativeLogger), NativeLogger, token);
 
     /// <summary>
     /// Mirrors the .nupkg files of <paramref name="packageId"/> from configured local-folder NuGet sources
@@ -488,11 +576,8 @@ public partial class NugetStore : INugetDownloadProgress
             {
                 localFolderResources = [];
                 localFolderCacheContext = new SourceCacheContext();
-                foreach (var source in PackageSources)
+                foreach (var source in LocalFolderFeeds)
                 {
-                    if (!source.IsLocal)
-                        continue;
-
                     try
                     {
                         var repository = Repository.Factory.GetCoreV3(source.Source);
@@ -507,15 +592,14 @@ public partial class NugetStore : INugetDownloadProgress
 
             Task.Run(async () =>
             {
-                var resolver = new VersionFolderPathResolver(InstallPath);
-
                 foreach (var (source, findPackageById) in localFolderResources)
                 {
                     List<NuGetVersion> sourceVersions;
                     try
                     {
-                        // Versions come from file names; no nupkg is opened at this point
-                        sourceVersions = (await findPackageById.GetAllVersionsAsync(packageId, localFolderCacheContext, NativeLogger, CancellationToken.None).ConfigureAwait(false)).ToList();
+                        sourceVersions = findPackageById is LocalV2FindPackageByIdResource
+                            ? GetVersionsFromFileNames(source, packageId)
+                            : (await findPackageById.GetAllVersionsAsync(packageId, localFolderCacheContext, NativeLogger, CancellationToken.None).ConfigureAwait(false)).ToList();
                     }
                     catch
                     {
@@ -530,6 +614,8 @@ public partial class NugetStore : INugetDownloadProgress
                         if (wanted is not null && !wanted.Satisfies(version))
                             continue;
                         var identity = new PackageIdentity(packageId, version);
+                        if (exclusivePackages.Contains(identity) && !IsExclusiveSource(source))
+                            continue;
 
                         // Try the conventional file name first to avoid opening the package
                         var nupkgPath = Path.Combine(source, $"{packageId}.{version}.nupkg");
@@ -538,42 +624,164 @@ public partial class NugetStore : INugetDownloadProgress
                         if (string.IsNullOrEmpty(nupkgPath) || !File.Exists(nupkgPath))
                             continue;
 
-                        var hashPath = resolver.GetHashPath(identity.Id, identity.Version);
-                        var nupkgWriteTime = File.GetLastWriteTimeUtc(nupkgPath);
-
-                        if (File.Exists(hashPath) && File.GetLastWriteTimeUtc(hashPath) >= nupkgWriteTime)
-                            continue;
-
-                        var extractedDir = resolver.GetInstallPath(identity.Id, identity.Version);
-                        if (Directory.Exists(extractedDir))
-                        {
-                            try { Directory.Delete(extractedDir, recursive: true); }
-                            catch { continue; }
-                        }
-
                         try
                         {
-                            using var stream = File.OpenRead(nupkgPath);
-                            // The result holds the installed nupkg open
-                            using var result = await GlobalPackagesFolderUtility.AddPackageAsync(
-                                source: source,
-                                packageIdentity: identity,
-                                packageStream: stream,
-                                globalPackagesFolder: InstallPath,
-                                parentId: Guid.Empty,
-                                clientPolicyContext: ClientPolicyContext.GetClientPolicy(settings, NativeLogger),
-                                logger: NativeLogger,
-                                token: CancellationToken.None).ConfigureAwait(false);
+                            await MirrorLocalPackageAsync(source, identity, nupkgPath, InstallPath, ClientPolicyContext.GetClientPolicy(settings, NativeLogger), NativeLogger, CancellationToken.None).ConfigureAwait(false);
                         }
                         catch
                         {
-                            // Best-effort: if extraction fails (race with a concurrent build, locked file, etc.)
-                            // fall through to whatever was already in the global cache.
+                            // Best-effort: if extraction fails (locked file, etc.) fall through to whatever was already
+                            // in the global cache.
                         }
                     }
                 }
             }).GetAwaiter().GetResult();
         }
+    }
+
+    /// <summary>
+    /// Extracts <paramref name="nupkgPath"/> into <paramref name="globalPackagesFolder"/>, unless the extracted copy there is
+    /// as new as it or the same package, or the nupkg holds another package than <paramref name="identity"/>.
+    /// </summary>
+    /// <remarks>
+    /// Other processes restore into the same folder: the package folder changes only under NuGet's lock of the package, which
+    /// their extraction holds. A folder without its hash file is one they are extracting, or left unfinished: NuGet's own
+    /// extraction waits for the first and completes the second. A copy a program runs from is kept until it is closed.
+    /// </remarks>
+    public static async Task MirrorLocalPackageAsync(string source, PackageIdentity identity, string nupkgPath, string globalPackagesFolder,
+        ClientPolicyContext clientPolicyContext, NuGet.Common.ILogger logger, CancellationToken token)
+    {
+        var resolver = new VersionFolderPathResolver(globalPackagesFolder);
+        var hashPath = resolver.GetHashPath(identity.Id, identity.Version);
+        var nupkgWriteTime = File.GetLastWriteTimeUtc(nupkgPath);
+        string? nupkgHash = null;
+        // A copy of the installed nupkg, newer on disk only (such as a download of the same packages), is no other build
+        bool IsStale() => File.Exists(hashPath) && File.GetLastWriteTimeUtc(hashPath) < nupkgWriteTime
+            && File.ReadAllText(hashPath).Trim() != (nupkgHash ??= HashOf(nupkgPath));
+
+        if (File.Exists(hashPath) && !IsStale())
+            return;
+
+        // The file name can mislead: Foo.1.2.0.0.nupkg may hold Foo.1 2.0.0, which must not replace Foo 1.2.0
+        using (var reader = new PackageArchiveReader(nupkgPath))
+        {
+            if (!identity.Equals(reader.GetIdentity()))
+                return;
+        }
+
+        if (IsStale())
+        {
+            // NuGet keeps an extracted package of the same version: a copy of an older build of it goes first
+            var installPath = resolver.GetInstallPath(identity.Id, identity.Version);
+            var replaceable = await ConcurrencyUtilities.ExecuteWithFileLockedAsync(resolver.GetPackageFilePath(identity.Id, identity.Version), _ =>
+            {
+                if (!IsStale())
+                    return Task.FromResult(true);
+                // Neither a delete nor NuGet's extraction can replace a DLL a program loaded
+                if (IsInUse(installPath))
+                    return Task.FromResult(false);
+                try
+                {
+                    // The markers of a complete package first: a delete stopped by a file in use leaves an unfinished
+                    // package, which a later extraction completes, not a complete-looking one with files missing
+                    File.Delete(resolver.GetNupkgMetadataPath(identity.Id, identity.Version));
+                    File.Delete(hashPath);
+                    Directory.Delete(installPath, recursive: true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // A file opened since the check
+                }
+                return Task.FromResult(true);
+            }, token).ConfigureAwait(false);
+            if (!replaceable)
+            {
+                logger.LogWarning($"{identity} in {globalPackagesFolder} is in use: it is replaced by the build of {source} once the programs that use it are closed.");
+                return;
+            }
+        }
+
+        using var stream = File.OpenRead(nupkgPath);
+        // The result holds the installed nupkg open
+        using var result = await GlobalPackagesFolderUtility.AddPackageAsync(
+            source: source,
+            packageIdentity: identity,
+            packageStream: stream,
+            globalPackagesFolder: globalPackagesFolder,
+            parentId: Guid.Empty,
+            clientPolicyContext: clientPolicyContext,
+            logger: logger,
+            token: token).ConfigureAwait(false);
+    }
+
+    // As NuGet writes it in the .nupkg.sha512 file of an extracted package
+    private static string HashOf(string nupkgPath)
+    {
+        using var stream = File.OpenRead(nupkgPath);
+        return Convert.ToBase64String(System.Security.Cryptography.SHA512.HashData(stream));
+    }
+
+    // Whether a file of the folder can't be opened for writing, as a DLL a program loaded
+    private static bool IsInUse(string folder)
+    {
+        if (!Directory.Exists(folder))
+            return false;
+        foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+        {
+            try
+            {
+                using var _ = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Gets the versions of <paramref name="packageId"/> in a local folder from the names of its nupkgs, without opening them.
+    /// Finds the files <see cref="LocalV2FindPackageByIdResource"/> would open: in the folder or one level down, with the same name rule.
+    /// </summary>
+    private List<NuGetVersion> GetVersionsFromFileNames(string source, string packageId)
+    {
+        var root = LocalFolderUtility.GetAndVerifyRootDirectory(source).FullName;
+        if (!nupkgListings.TryGetValue(root, out var listing) || !listing.IsCurrent())
+            nupkgListings[root] = listing = NupkgListing.Read(root);
+
+        var prefix = packageId + ".";
+        var versions = new List<NuGetVersion>();
+        foreach (var fileName in listing.FileNames)
+        {
+            if (fileName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                && LocalFolderUtility.GetVersionFromFileName(fileName, packageId, PackagingCoreConstants.NupkgExtension) is { } version)
+                versions.Add(version);
+        }
+        return versions;
+    }
+
+    /// <summary>
+    /// The nupkg file names of a local folder, read again once a file is added, removed or renamed there: that changes the
+    /// write time of the folder that holds it.
+    /// </summary>
+    private sealed record NupkgListing(IReadOnlyList<(string Path, DateTime WriteTime)> Folders, IReadOnlyList<string> FileNames)
+    {
+        public static NupkgListing Read(string root)
+        {
+            // Write times first: a file added while the names are read makes the listing out of date
+            var folders = Directory.EnumerateDirectories(root, "*", new EnumerationOptions { AttributesToSkip = 0 })
+                .Prepend(root)
+                .Select(folder => (folder, Directory.GetLastWriteTimeUtc(folder)))
+                .ToList();
+            var fileNames = Directory.EnumerateFiles(root, "*" + PackagingCoreConstants.NupkgExtension, nupkgSearchOptions)
+                .Select(Path.GetFileName)
+                .OfType<string>()
+                .ToList();
+            return new NupkgListing(folders, fileNames);
+        }
+
+        public bool IsCurrent() => Folders.All(folder => Directory.GetLastWriteTimeUtc(folder.Path) == folder.WriteTime);
     }
 
     /// <summary>
@@ -635,7 +843,7 @@ public partial class NugetStore : INugetDownloadProgress
 
                 // Exactly this version: a bare version is ">=" to NuGet, which would silently take a higher one.
                 var exactVersion = new VersionRange(version.ToNuGetVersion(), includeMinVersion: true, version.ToNuGetVersion(), includeMaxVersion: true);
-                await RestorePackageCore(packageId, exactVersion, targetFrameworks, settings, installPath, "StrideLauncher", Path.Combine(Path.GetTempPath(), $"StrideLauncher-{packageId}-{version}"), OnPackageInstalled, cancellationToken);
+                await RestorePackageCore(packageId, exactVersion, targetFrameworks, settings, installPath, "StrideLauncher", Path.Combine(Path.GetTempPath(), $"StrideLauncher-{packageId}-{version}"), OnPackageInstalled, cancellationToken, [.. sessionSources.Select(source => source.Source)]);
 
                 if (packageId == "Xenko" && version < new PackageVersion(3, 0, 0, 0))
                 {
@@ -705,8 +913,9 @@ public partial class NugetStore : INugetDownloadProgress
         ActivityCorrelationId.StartNew();
 
         // In case it's a package without any TFM (i.e. Visual Studio plugin), we still need to specify one
-        if (!targetFrameworks.Any())
-            targetFrameworks = ["net10.0"];
+        var frameworks = targetFrameworks.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (frameworks.Count == 0)
+            frameworks = ["net10.0"];
 
         // The synthetic project name must never collide with a dependency
         var projectPath = projectName + ".json";
@@ -721,18 +930,20 @@ public partial class NugetStore : INugetDownloadProgress
                 ProjectStyle = ProjectStyle.PackageReference,
                 ProjectUniqueName = projectPath,
                 OutputPath = outputPath,
-                OriginalTargetFrameworks = targetFrameworks.ToList(),
+                OriginalTargetFrameworks = frameworks,
                 ConfigFilePaths = restoreSettings.GetConfigFilePaths(),
                 PackagesPath = installPath,
                 Sources = [.. SettingsUtility.GetEnabledSources(restoreSettings), .. (additionalSources ?? []).Select(x => new PackageSource(x))],
                 FallbackFolders = [.. SettingsUtility.GetFallbackPackageFolders(restoreSettings)]
             },
         };
-        foreach (var targetFramework in targetFrameworks)
+        foreach (var targetFramework in frameworks)
         {
             var framework = NuGetFramework.Parse(targetFramework);
             spec.TargetFrameworks.Add(new TargetFrameworkInformation
             {
+                // NuGet tells the frameworks of a restore apart by their alias, as the TargetFramework of a project
+                TargetAlias = targetFramework,
                 FrameworkName = framework,
                 Dependencies =
                     [
@@ -767,10 +978,16 @@ public partial class NugetStore : INugetDownloadProgress
             // Create requests from the arguments
             var requests = requestProvider.CreateRequests(restoreArgs).Result;
 
+            // When an exclusive source is one of this restore, its packages are hidden in the others: for an exact version,
+            // NuGet takes the first source that answers.
+            var hideExclusivePackages = exclusivePackages.Count > 0 && spec.RestoreMetadata.Sources.Any(source => IsExclusiveSource(source.Source));
+
             // Route restore downloads through repositories whose HTTP stack reports byte progress
             // (DownloadProgressHandlerProvider, wired in NugetSourceRepositoryProvider).
             var progressSources = spec.RestoreMetadata.Sources
-                .Select(sourceRepositoryProvider.CreateRepository)
+                .Select(source => hideExclusivePackages && !IsExclusiveSource(source.Source)
+                    ? sourceRepositoryProvider.CreateRepositoryWithout(source, exclusivePackages)
+                    : sourceRepositoryProvider.CreateRepository(source))
                 .ToList();
             var providersCache = new RestoreCommandProvidersCache();
 
@@ -867,13 +1084,17 @@ public partial class NugetStore : INugetDownloadProgress
     /// </summary>
     /// <param name="packages">Packages to uninstall.</param>
     /// <param name="progress">Called before each package is uninstalled, with the count uninstalled so far and the total.</param>
-    public async Task UninstallPackages(IReadOnlyList<NugetPackage> packages, Action<int, int>? progress)
+    /// <param name="runPackageTools">
+    /// Whether to run a package's <c>tools\packageinstall.exe /uninstall</c>, as the launcher does for Stride's own
+    /// packages. Template packages are content and never run one.
+    /// </param>
+    public async Task UninstallPackages(IReadOnlyList<NugetPackage> packages, Action<int, int>? progress, bool runPackageTools = true)
     {
         await GuardUninstall(packages);
         for (var i = 0; i < packages.Count; i++)
         {
             progress?.Invoke(i, packages.Count);
-            await UninstallPackageUnguarded(packages[i], null);
+            await UninstallPackageUnguarded(packages[i], null, runPackageTools);
         }
     }
 
@@ -892,7 +1113,7 @@ public partial class NugetStore : INugetDownloadProgress
             throw new OperationCanceledException(packages.Count == 1 ? $"Uninstalling {packages[0].Id} {packages[0].Version} was cancelled." : $"Uninstalling {packages.Count} packages was cancelled.");
     }
 
-    private async Task UninstallPackageUnguarded(NugetPackage package, ProgressReport? progress)
+    private async Task UninstallPackageUnguarded(NugetPackage package, ProgressReport? progress, bool runPackageTools = true)
     {
         using (GetLocalRepositoryLock())
         {
@@ -912,7 +1133,10 @@ public partial class NugetStore : INugetDownloadProgress
                     return;
 
                 // Notify that uninstallation started.
-                OnPackageUninstalling(this, new PackageOperationEventArgs(new PackageName(package.Id, package.Version), installPath));
+                if (runPackageTools)
+                    OnPackageUninstalling(this, new PackageOperationEventArgs(new PackageName(package.Id, package.Version), installPath));
+                else
+                    NugetPackageUninstalling?.Invoke(this, new PackageOperationEventArgs(new PackageName(package.Id, package.Version), installPath));
 
                 var projectContext = new EmptyNuGetProjectContext()
                 {
@@ -1022,7 +1246,9 @@ public partial class NugetStore : INugetDownloadProgress
         }
 
         // The range is the mirror filter too: local-folder sources give up only what this lookup could use.
-        var packages = GetLocalPackages(packageId, versionRange);
+        var packages = versionRange is { MinVersion: { } exactVersion, IsMinInclusive: true, IsMaxInclusive: true } && exactVersion == versionRange.MaxVersion
+            ? GetExactLocalPackages(packageId, versionRange, exactVersion)
+            : GetLocalPackages(packageId, versionRange);
 
         if (!allowUnlisted)
         {
@@ -1034,6 +1260,25 @@ public partial class NugetStore : INugetDownloadProgress
             packages = packages.Where(p => versionRange.Contains(p.Version));
         }
         return packages?.FirstOrDefault(p => allowPrereleaseVersions || string.IsNullOrEmpty(p.Version.SpecialVersion));
+    }
+
+    /// <summary>
+    /// The copies of one version that <see cref="GetLocalPackages"/> would give, without reading the other installed versions.
+    /// </summary>
+    private List<NugetLocalPackage> GetExactLocalPackages(string packageId, PackageVersionRange versionRange, PackageVersion version)
+    {
+        SyncLocalFolderSources(packageId, versionRange, localBuildsOnly: false);
+
+        var res = new List<NugetLocalPackage>();
+        foreach (var installPath in new[] { InstallPath, oldRootDirectory })
+        {
+            // oldRootDirectory might be null
+            if (installPath != null && LocalFolderUtility.GetPackageV3(installPath, packageId, version.ToNuGetVersion(), NativeLogger) is { } package
+                && TryCreateLocalPackage(package) is { } localPackage)
+                res.Add(localPackage);
+        }
+
+        return res;
     }
 
     /// <summary>
@@ -1067,6 +1312,68 @@ public partial class NugetStore : INugetDownloadProgress
         var res = new List<NugetServerPackage>();
         await FindSourcePackagesByIdHelper(packageId, res, repositories, cancellationToken);
         return res;
+    }
+
+    /// <summary>
+    /// Downloads exactly <paramref name="version"/> of <paramref name="packageId"/> from the package source
+    /// <paramref name="source"/> into <paramref name="destinationFile"/>, without installing it.
+    /// </summary>
+    /// <returns>Whether the source has that version; when it has not, no file is left.</returns>
+    public async Task<bool> DownloadPackageFile(string packageId, PackageVersion version, string source, string destinationFile, CancellationToken cancellationToken)
+    {
+        var packageSource = PackageSources.FirstOrDefault(candidate => string.Equals(candidate.Source, source, StringComparison.OrdinalIgnoreCase)) ?? new PackageSource(source);
+        var repository = sourceRepositoryProvider.CreateRepository(packageSource);
+        var resource = await repository.GetResourceAsync<FindPackageByIdResource>(cancellationToken);
+        using var sourceCacheContext = new SourceCacheContext();
+        bool found;
+        await using (var stream = File.Create(destinationFile))
+        {
+            found = await resource.CopyNupkgToStreamAsync(packageId, version.ToNuGetVersion(), stream, sourceCacheContext, NativeLogger, cancellationToken);
+        }
+        if (!found)
+            File.Delete(destinationFile);
+        return found;
+    }
+
+    /// <summary>
+    /// Adds the package file <paramref name="nupkgPath"/> to the global packages folder as it is: no dependency is
+    /// restored and no <c>tools\packageinstall.exe</c> runs.
+    /// </summary>
+    /// <returns>
+    /// What happened: added; already installed with the same content (nothing changes); or installed with other content
+    /// (nothing changes either, the installed copy stays).
+    /// </returns>
+    public async Task<PackageFileAddition> AddPackageFile(string packageId, PackageVersion version, string nupkgPath, CancellationToken cancellationToken)
+    {
+        var identity = new PackageIdentity(packageId, version.ToNuGetVersion());
+        var resolver = new VersionFolderPathResolver(InstallPath);
+        using (GetLocalRepositoryLock())
+        {
+            var installedNupkg = resolver.GetPackageFilePath(identity.Id, identity.Version);
+            if (File.Exists(resolver.GetHashPath(identity.Id, identity.Version)) && File.Exists(installedNupkg))
+                return SameContent(installedNupkg, nupkgPath) ? PackageFileAddition.AlreadyInstalled : PackageFileAddition.InstalledWithOtherContent;
+
+            await using var stream = File.OpenRead(nupkgPath);
+            // The result holds the installed nupkg open
+            using var result = await GlobalPackagesFolderUtility.AddPackageAsync(
+                source: Path.GetDirectoryName(Path.GetFullPath(nupkgPath)),
+                packageIdentity: identity,
+                packageStream: stream,
+                globalPackagesFolder: InstallPath,
+                parentId: Guid.Empty,
+                clientPolicyContext: ClientPolicyContext.GetClientPolicy(settings, NativeLogger),
+                logger: NativeLogger,
+                token: cancellationToken);
+            return PackageFileAddition.Added;
+        }
+
+        static bool SameContent(string first, string second)
+        {
+            using var firstStream = File.OpenRead(first);
+            using var secondStream = File.OpenRead(second);
+            return firstStream.Length == secondStream.Length
+                && System.Security.Cryptography.SHA256.HashData(firstStream).AsSpan().SequenceEqual(System.Security.Cryptography.SHA256.HashData(secondStream));
+        }
     }
 
     private async Task FindSourcePackagesByIdHelper(string packageId, List<NugetServerPackage> resultList, SourceRepository[] repositories, CancellationToken cancellationToken)
@@ -1203,6 +1510,39 @@ public partial class NugetStore : INugetDownloadProgress
             }
         }
         return res;
+    }
+
+    /// <summary>
+    /// Downloads the file of exactly <paramref name="version"/> of <paramref name="packageId"/> from <paramref name="source"/>,
+    /// as the source has it, to <paramref name="path"/>, without installing it. Returns false when the source doesn't have it.
+    /// </summary>
+    /// <param name="source">A source of the store, such as <see cref="NugetServerPackage.Source"/>; its credentials are used.</param>
+    /// <param name="progress">Called as the file downloads, with the bytes downloaded so far and the size of the file (0 while unknown).</param>
+    public async Task<bool> DownloadPackageFileAsync(string source, string packageId, PackageVersion version, string path, Action<long, long>? progress, CancellationToken cancellationToken)
+    {
+        var packageSource = PackageSources.FirstOrDefault(x => x.Source == source) ?? new PackageSource(source);
+        // A repository of its own, not the cached one of the source: its downloads report to this call alone.
+        var repository = new SourceRepository(packageSource, [new Lazy<INuGetResourceProvider>(() => new DownloadProgressHandlerProvider(new FileDownloadProgress(progress))), .. Repository.Provider.GetCoreV3()]);
+        var resource = await repository.GetResourceAsync<FindPackageByIdResource>(cancellationToken);
+        using var cacheContext = new SourceCacheContext { NoCache = true, DirectDownload = true };
+        bool found;
+        await using (var file = File.Create(path))
+            found = await resource.CopyNupkgToStreamAsync(packageId, version.ToNuGetVersion(), file, cacheContext, NativeLogger, cancellationToken);
+        if (!found)
+            File.Delete(path);
+        return found;
+    }
+
+    private sealed class FileDownloadProgress(Action<long, long>? progress) : INugetDownloadProgress
+    {
+        private long downloaded;
+        private long total;
+
+        public void DownloadStarted(long length) => Interlocked.Add(ref total, length);
+
+        public void DownloadAdvanced(long bytesRead) => progress?.Invoke(Interlocked.Add(ref downloaded, bytesRead), Interlocked.Read(ref total));
+
+        public void DownloadCompleted() => progress?.Invoke(Interlocked.Read(ref downloaded), Interlocked.Read(ref total));
     }
     #endregion
 
@@ -1362,7 +1702,7 @@ public partial class NugetStore : INugetDownloadProgress
     {
         return version < new PackageVersion(3, 1, 0, 0)
             ? File.Exists(GetRedirectFile(packagePath, packageId))
-            : (version.SpecialVersion?.StartsWith("dev", StringComparison.Ordinal) == true && !version.SpecialVersion.Contains('.'));
+            : IsDevVersion(version);
     }
 
     /// <summary>
@@ -1385,17 +1725,15 @@ public partial class NugetStore : INugetDownloadProgress
 
     /// <summary>
     /// Gets whether <paramref name="version"/> is the version of a local build: its label has a dev part, as in
-    /// 4.5.0-dev, 4.5.0-dev3 or 4.5.0-beta8-dev3. A local build can be built again under the same version.
+    /// 4.5.0-dev, 4.5.0-dev3, 4.5.0-beta8-dev3 or a fork's 4.5.0-mystudio-dev3. A local build can be built again under the
+    /// same version.
     /// </summary>
     public static bool IsDevVersion(PackageVersion version)
     {
         return version.SpecialVersion?.Split('-').Any(x => x.StartsWith("dev", StringComparison.Ordinal) && x.Skip(3).All(char.IsAsciiDigit)) == true;
     }
 
-    public bool IsDevRedirectPackage(NugetServerPackage package)
-    {
-        return package.Version.SpecialVersion?.StartsWith("dev", StringComparison.Ordinal) == true && !package.Version.SpecialVersion.Contains('.');
-    }
+    public bool IsDevRedirectPackage(NugetServerPackage package) => IsDevVersion(package.Version);
 
     void INugetDownloadProgress.DownloadStarted(long length)
     {
