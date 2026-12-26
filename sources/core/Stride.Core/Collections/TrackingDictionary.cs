@@ -135,7 +135,7 @@ public class TrackingDictionary<TKey, TValue> : IDictionary<TKey, TValue>, IDict
     }
 
     /// <summary>
-    /// Raises Remove once per key, each just before that key is removed, in key enumeration order. Keys removed by earlier handlers are already gone when later handlers run.
+    /// Raises Remove once per key, each just before that key is removed, in key enumeration order. Keys whose Remove event already ran are already gone when later handlers run.
     /// </summary>
     public void Clear()
     {
