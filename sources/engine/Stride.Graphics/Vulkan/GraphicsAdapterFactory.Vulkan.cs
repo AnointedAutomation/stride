@@ -35,58 +35,85 @@ namespace Stride.Graphics
                 _ => null,
             };
             var result = vkInitialize(vkLibraryName);
-            result.CheckResult();
-
-            // Create the default instance to enumerate physical devices
-            defaultInstance = new GraphicsAdapterFactoryInstance(false);
-            uint physicalDevicesCount = 0;
-            defaultInstance.NativeInstanceApi.vkEnumeratePhysicalDevices(defaultInstance.NativeInstance, &physicalDevicesCount, null).CheckResult();
-
-            if (physicalDevicesCount == 0)
-                throw new Exception("Vulkan: Failed to find GPUs with Vulkan support");
-
-            Span<VkPhysicalDevice> nativePhysicalDevices = stackalloc VkPhysicalDevice[(int)physicalDevicesCount];
-            defaultInstance.NativeInstanceApi.vkEnumeratePhysicalDevices(defaultInstance.NativeInstance, nativePhysicalDevices).CheckResult();
-            
-            var physicalDevices = new List<(VkPhysicalDevice Device, VkPhysicalDeviceProperties Properties, VkPhysicalDeviceDriverProperties DriverProperties, long AdapterUid, int EnumerationIndex, bool HasValidLuid)>();
-            for (int index = 0; index < nativePhysicalDevices.Length; index++)
+            if (result != VK_SUCCESS)
             {
-                VkPhysicalDeviceProperties properties;
-                defaultInstance.NativeInstanceApi.vkGetPhysicalDeviceProperties(nativePhysicalDevices[index], out properties);
-
-                // The device LUID / UUID (core in 1.1) gives the adapter uid
-                VkPhysicalDeviceIDProperties idProps = new() { sType = VkStructureType.PhysicalDeviceIdProperties };
-                // VK_KHR_driver_properties (core in 1.2) exposes driver identity strings the packed driverVersion can't carry.
-                VkPhysicalDeviceDriverProperties driverProps = new() { sType = VkStructureType.PhysicalDeviceDriverProperties, pNext = &idProps };
-                VkPhysicalDeviceProperties2 properties2 = new() { sType = VkStructureType.PhysicalDeviceProperties2, pNext = &driverProps };
-                if (properties.apiVersion >= VkVersion.Version_1_2)
-                    defaultInstance.NativeInstanceApi.vkGetPhysicalDeviceProperties2(nativePhysicalDevices[index], &properties2);
-
-                // The adapter keeps the driver properties: no pointer to this loop's locals
-                driverProps.pNext = null;
-
-                physicalDevices.Add((nativePhysicalDevices[index], properties, driverProps, GetAdapterUid(idProps), index, idProps.deviceLUIDValid));
+                // No Vulkan loader/ICD available (headless host without a GPU): expose no adapters instead of failing.
+                adapters = [];
+                defaultAdapter = null;
+                return;
             }
 
-            // The fastest kind first, as DXGI's high-performance order does on Direct3D: a hybrid laptop enumerates its integrated GPU first.
-            physicalDevices.Sort((a, b) => PerformanceRank(a.Properties.deviceType).CompareTo(PerformanceRank(b.Properties.deviceType)));
-
-            var adapterList = new List<GraphicsAdapter>();
-            var displays = DisplayEnumeration.Capture();
-            for (int index = 0; index < physicalDevices.Count; index++)
+            try
             {
-                var (device, properties, driverProps, adapterUid, enumerationIndex, hasValidLuid) = physicalDevices[index];
-                var attachedDisplays = DisplayEnumeration.ForAdapter(displays, hasValidLuid ? adapterUid : null);
-                defaultInstance.NativeInstanceApi.vkGetPhysicalDeviceMemoryProperties(device, out var memoryProperties);
-                var adapter = new GraphicsAdapter(device, properties, driverProps, in memoryProperties, adapterUid, index, enumerationIndex, attachedDisplays);
-                staticCollector.Add(adapter);
-                adapterList.Add(adapter);
+                defaultInstance = new GraphicsAdapterFactoryInstance(false);
+                uint physicalDevicesCount = 0;
+                defaultInstance.NativeInstanceApi.vkEnumeratePhysicalDevices(defaultInstance.NativeInstance, &physicalDevicesCount, null).CheckResult();
+
+                if (physicalDevicesCount == 0)
+                {
+                    // No Vulkan physical devices: expose no adapters.
+                    defaultInstance.Dispose();
+                    defaultInstance = null;
+                    adapters = [];
+                    defaultAdapter = null;
+                    return;
+                }
+
+                Span<VkPhysicalDevice> nativePhysicalDevices = stackalloc VkPhysicalDevice[(int)physicalDevicesCount];
+                defaultInstance.NativeInstanceApi.vkEnumeratePhysicalDevices(defaultInstance.NativeInstance, nativePhysicalDevices).CheckResult();
+
+                var physicalDevices = new List<(VkPhysicalDevice Device, VkPhysicalDeviceProperties Properties, VkPhysicalDeviceDriverProperties DriverProperties, long AdapterUid, int EnumerationIndex, bool HasValidLuid)>();
+                for (int index = 0; index < nativePhysicalDevices.Length; index++)
+                {
+                    VkPhysicalDeviceProperties properties;
+                    defaultInstance.NativeInstanceApi.vkGetPhysicalDeviceProperties(nativePhysicalDevices[index], out properties);
+
+                    // The device LUID / UUID (core in 1.1) gives the adapter uid
+                    VkPhysicalDeviceIDProperties idProps = new() { sType = VkStructureType.PhysicalDeviceIdProperties };
+                    // VK_KHR_driver_properties (core in 1.2) exposes driver identity strings the packed driverVersion can't carry.
+                    VkPhysicalDeviceDriverProperties driverProps = new() { sType = VkStructureType.PhysicalDeviceDriverProperties, pNext = &idProps };
+                    VkPhysicalDeviceProperties2 properties2 = new() { sType = VkStructureType.PhysicalDeviceProperties2, pNext = &driverProps };
+                    if (properties.apiVersion >= VkVersion.Version_1_2)
+                        defaultInstance.NativeInstanceApi.vkGetPhysicalDeviceProperties2(nativePhysicalDevices[index], &properties2);
+
+                    // The adapter keeps the driver properties: no pointer to this loop's locals
+                    driverProps.pNext = null;
+
+                    physicalDevices.Add((nativePhysicalDevices[index], properties, driverProps, GetAdapterUid(idProps), index, idProps.deviceLUIDValid));
+                }
+
+                // The fastest kind first, as DXGI's high-performance order does on Direct3D: a hybrid laptop enumerates its integrated GPU first.
+                physicalDevices.Sort((a, b) => PerformanceRank(a.Properties.deviceType).CompareTo(PerformanceRank(b.Properties.deviceType)));
+
+                var adapterList = new List<GraphicsAdapter>();
+                var displays = DisplayEnumeration.Capture();
+                for (int index = 0; index < physicalDevices.Count; index++)
+                {
+                    var (device, properties, driverProps, adapterUid, enumerationIndex, hasValidLuid) = physicalDevices[index];
+                    var attachedDisplays = DisplayEnumeration.ForAdapter(displays, hasValidLuid ? adapterUid : null);
+                    defaultInstance.NativeInstanceApi.vkGetPhysicalDeviceMemoryProperties(device, out var memoryProperties);
+                    var adapter = new GraphicsAdapter(device, properties, driverProps, in memoryProperties, adapterUid, index, enumerationIndex, attachedDisplays);
+                    staticCollector.Add(adapter);
+                    adapterList.Add(adapter);
+                }
+
+                defaultAdapter = adapterList.Count > 0 ? adapterList[0] : null;
+                adapters = adapterList.ToArray();
+
+                staticCollector.Add(new AnonymousDisposable(Cleanup));
             }
-
-            defaultAdapter = adapterList.Count > 0 ? adapterList[0] : null;
-            adapters = adapterList.ToArray();
-
-            staticCollector.Add(new AnonymousDisposable(Cleanup));
+            catch
+            {
+                // Vulkan initialization failed (no GPU, unsupported driver, missing extensions, etc.):
+                // expose no adapters instead of failing the host.
+                if (defaultInstance != null)
+                {
+                    defaultInstance.Dispose();
+                    defaultInstance = null;
+                }
+                adapters = [];
+                defaultAdapter = null;
+            }
         }
 
         /// <summary>
