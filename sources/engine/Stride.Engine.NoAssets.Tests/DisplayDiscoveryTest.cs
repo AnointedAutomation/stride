@@ -19,7 +19,6 @@ public class DisplayDiscoveryTest : GameTestBase
     public void AdapterDiscoveryBeforeWindowDoesNotInitializeSdl()
     {
         Skip.If(SdlDisplayProvider.IsVideoInitialized, "SDL video was already initialized by another window test.");
-        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No GPU adapters available on this host.");
         Assert.Null(SdlDisplayProvider.Displays);
         Assert.Empty(SdlDisplayProvider.Enumerate());
         Assert.False(GraphicsAdapterFactory.Adapters.IsEmpty);

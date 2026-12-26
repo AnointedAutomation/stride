@@ -96,5 +96,6 @@ public class ReadOnlySetTests
         var readOnlySet = new ReadOnlySet<double>(innerSet);
 
         Assert.Empty(readOnlySet);
+        Assert.Equal(0, readOnlySet.Count);
     }
 }

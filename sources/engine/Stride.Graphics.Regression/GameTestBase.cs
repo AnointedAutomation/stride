@@ -497,9 +497,6 @@ namespace Stride.Graphics.Regression
                                    bool takeSnapshot = false,
                                    [CallerMemberName] string callerName = null)
         {
-            // No GPU available: there is nothing to render against, so skip instead of failing.
-            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No GPU adapters available on this host.");
-
             // Create a new test game instance
             var typeGame = GetType();
             var game = (GameTestBase) Activator.CreateInstance(typeGame);
@@ -550,9 +547,6 @@ namespace Stride.Graphics.Regression
                                        bool takeSnapshot = true,
                                        [CallerMemberName] string callerName = null)
         {
-            // No GPU available: there is nothing to render against, so skip instead of failing.
-            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No GPU adapters available on this host.");
-
             // Create a new test game instance
             var typeGame = GetType();
             var game = (GameTestBase) Activator.CreateInstance(typeGame);
@@ -597,9 +591,6 @@ namespace Stride.Graphics.Regression
         /// <param name="game">The game test instance to run. Must not be <see langword="null"/>.</param>
         protected static void RunGameTest(GameTestBase game, [CallerMemberName] string callerName = null)
         {
-            // No GPU available: there is nothing to render against, so skip instead of failing.
-            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No GPU adapters available on this host.");
-
             game.EnableSimulatedInputSource();
 
             game.ScreenShotAutomationEnabled = !ForceInteractiveMode;
