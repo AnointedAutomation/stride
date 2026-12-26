@@ -492,14 +492,11 @@ namespace Stride.Graphics.Regression
         /// <param name="callerName">
         ///   The calling test method, whose <see cref="AllowGpuValidationErrorAttribute"/>s apply. Filled in by the compiler.
         /// </param>
-        protected void PerformTest(Action<GameTestBase> testAction,
+        protected virtual void PerformTest(Action<GameTestBase> testAction,
                                    GraphicsProfile? profileOverride = null,
                                    bool takeSnapshot = false,
                                    [CallerMemberName] string callerName = null)
         {
-            // No GPU: there is nothing to render against, so skip instead of failing.
-            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available on this host.");
-
             // Create a new test game instance
             var typeGame = GetType();
             var game = (GameTestBase) Activator.CreateInstance(typeGame);
@@ -544,15 +541,12 @@ namespace Stride.Graphics.Regression
         ///   This method initializes a new test game instance, sets up an empty scene, and configures
         ///   a very simple graphics compositor to use the provided rendering callback.
         /// </remarks>
-        protected void PerformDrawTest(Action<GameTestBase, RenderDrawContext> drawTestAction,
+        protected virtual void PerformDrawTest(Action<GameTestBase, RenderDrawContext> drawTestAction,
                                        GraphicsProfile? profileOverride = null,
                                        string? subTestName = null,
                                        bool takeSnapshot = true,
                                        [CallerMemberName] string callerName = null)
         {
-            // No GPU: there is nothing to render against, so skip instead of failing.
-            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available on this host.");
-
             // Create a new test game instance
             var typeGame = GetType();
             var game = (GameTestBase) Activator.CreateInstance(typeGame);
@@ -597,9 +591,6 @@ namespace Stride.Graphics.Regression
         /// <param name="game">The game test instance to run. Must not be <see langword="null"/>.</param>
         protected static void RunGameTest(GameTestBase game, [CallerMemberName] string callerName = null)
         {
-            // No GPU: there is nothing to render against, so skip instead of failing.
-            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available on this host.");
-
             game.EnableSimulatedInputSource();
 
             game.ScreenShotAutomationEnabled = !ForceInteractiveMode;

@@ -1,7 +1,5 @@
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
-  <Import Project="$(MSBuildThisFileDirectory)Stride.BuildTasks.targets" Condition="'$(_StrideBuildTasksImported)' != 'true'" />
-
   <!-- Derived asset-build manifest (.sdbuild): per-TFM artifact in obj/ describing what the
        asset compiler needs from this project (authored package, asset items, assemblies to
        load, referenced manifests, NuGet lock file). Regenerated on every build, written only
