@@ -216,6 +216,9 @@ namespace Stride.Engine
         /// <value>
         /// The parent.
         /// </value>
+        /// <remarks>
+        /// Setting this to null detaches the entity from its parent and removes it from the scene. To keep it in the scene as a root entity, add it to <see cref="Scene.Entities"/> after detaching it.
+        /// </remarks>
         [DataMemberIgnore]
         public TransformComponent Parent
         {
