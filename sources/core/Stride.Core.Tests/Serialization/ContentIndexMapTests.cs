@@ -9,12 +9,22 @@ using Xunit;
 namespace Stride.Core.Tests.Serialization;
 
 [Collection("Non-Parallel Collection")]
-public class ContentIndexMapTests
+public class ContentIndexMapTests : IDisposable
 {
-    private static string NewIndexName()
+    private readonly List<string> indexNames = [];
+
+    public void Dispose()
+    {
+        foreach (var indexName in indexNames)
+            VirtualFileSystem.FileDelete(VirtualFileSystem.ApplicationDatabasePath + '/' + indexName);
+    }
+
+    private string NewIndexName()
     {
         VirtualFileSystem.CreateDirectory(VirtualFileSystem.ApplicationDatabasePath);
-        return "index-" + Guid.NewGuid().ToString("N");
+        var indexName = "index-" + Guid.NewGuid().ToString("N");
+        indexNames.Add(indexName);
+        return indexName;
     }
 
     /// <summary>

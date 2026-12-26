@@ -2,6 +2,8 @@
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
 using Stride.Core.IO;
+using Stride.Core.Serialization;
+using Stride.Core.Yaml;
 
 namespace Stride.Core.Assets.Tests;
 
@@ -152,5 +154,34 @@ public class TestAssetReference
     {
         AssetReference? assetRef = null;
         Assert.False(assetRef!.HasLocation());
+    }
+
+    /// <summary>
+    /// '#' only starts a YAML comment after a space, so a saved reference keeps the name of its asset.
+    /// </summary>
+    [Theory]
+    [InlineData("#MainScene")]
+    [InlineData("#Scenes/MainScene")]
+    [InlineData("Scenes/#MainScene")]
+    [InlineData("Scenes/My #MainScene")]
+    public void TestYamlRoundTripOfLocationWithHash(string location)
+    {
+        var id = AssetId.New();
+
+        var assetReference = RoundTrip(new AssetReference(id, location));
+        Assert.Equal(id, assetReference.Id);
+        Assert.Equal(location, assetReference.Location);
+
+        var urlReference = RoundTrip(new UrlReference(id, location));
+        Assert.Equal(id, urlReference.Id);
+        Assert.Equal(location, urlReference.Url);
+
+        static T RoundTrip<T>(T value)
+        {
+            using var stream = new MemoryStream();
+            AssetYamlSerializer.Default.Serialize(stream, value, typeof(T));
+            stream.Position = 0;
+            return (T)AssetYamlSerializer.Default.Deserialize(stream, typeof(T));
+        }
     }
 }
