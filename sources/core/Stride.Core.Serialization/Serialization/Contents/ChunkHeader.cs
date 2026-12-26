@@ -1,6 +1,8 @@
 // Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
+using System.Buffers.Binary;
+
 namespace Stride.Core.Serialization.Contents;
 
 /// <summary>
@@ -44,11 +46,13 @@ public sealed class ChunkHeader
 
     public static ChunkHeader Read(SerializationStream stream)
     {
-        int magic = stream.ReadInt32();
-        if (magic != Magic)
+        // Data shorter than the magic is not a chunk
+        Span<byte> magic = stackalloc byte[sizeof(int)];
+        int bytesRead = stream.UnderlyingStream.ReadAtLeast(magic, magic.Length, throwOnEndOfStream: false);
+        if (bytesRead < magic.Length || BinaryPrimitives.ReadInt32LittleEndian(magic) != Magic)
         {
             // Rewind
-            stream.UnderlyingStream.Seek(-4, SeekOrigin.Current);
+            stream.UnderlyingStream.Seek(-bytesRead, SeekOrigin.Current);
             return null;
         }
 
