@@ -13,9 +13,6 @@ namespace Stride.Engine
     /// </summary>
     [DataContract("InstancingUserArray")]
     [Display("UserArray")]
-    /// <summary>
-    /// Provides instancing using a user-supplied array of world matrices. Instances are set with <see cref="UpdateWorldMatrices"/>.
-    /// </summary>
     public class InstancingUserArray : IInstancing
     {
         [DataMember(10)]
