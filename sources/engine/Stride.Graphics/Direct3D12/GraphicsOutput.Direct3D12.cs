@@ -92,7 +92,7 @@ public unsafe partial class GraphicsOutput
         if (targetProfiles.IsEmpty)
             throw new ArgumentNullException(nameof(targetProfiles));
 
-        var featureLevels = targetProfiles.ToFeatureLevel();
+        D3DFeatureLevel[] featureLevels = targetProfiles.ToFeatureLevel();
 
         HResult result = default;
 

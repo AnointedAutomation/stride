@@ -31,7 +31,7 @@ internal static class GraphicsProfileHelper
         if (profiles.IsEmpty)
             return null;
 
-        var featureLevels = new D3DFeatureLevel[profiles.Length];
+        D3DFeatureLevel[] featureLevels = new D3DFeatureLevel[profiles.Length];
         for (int i = 0; i < profiles.Length; i++)
             featureLevels[i] = profiles[i].ToFeatureLevel();
         return featureLevels;

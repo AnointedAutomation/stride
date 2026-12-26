@@ -91,7 +91,7 @@ public sealed unsafe partial class GraphicsOutput
 
         var d3d11 = D3D11.GetApi(window: null);
 
-        var featureLevels = targetProfiles.ToFeatureLevel().AsSpan();
+        Span<D3DFeatureLevel> featureLevels = targetProfiles.ToFeatureLevel().AsSpan();
 
         IDXGIAdapter* nativeAdapter = (IDXGIAdapter*) Adapter.NativeAdapter.Handle;
         ID3D11Device* deviceTemp = null;
