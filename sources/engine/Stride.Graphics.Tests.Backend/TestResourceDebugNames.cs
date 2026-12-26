@@ -16,7 +16,7 @@ public class TestResourceDebugNames : BackendTestGameBase
     /// <summary>
     /// A name given to a resource after it is created reaches the native object, where debuggers read it.
     /// </summary>
-    [Fact]
+    [SkippableFact]
     public void NameGivenAfterCreationReachesTheNativeObject()
     {
         PerformTest(game =>
@@ -35,7 +35,7 @@ public class TestResourceDebugNames : BackendTestGameBase
     /// <summary>
     /// Renaming a texture view leaves the name of its parent, whose native resource the view shares.
     /// </summary>
-    [Fact]
+    [SkippableFact]
     public void NameGivenToAViewKeepsTheParentName()
     {
         PerformTest(game =>

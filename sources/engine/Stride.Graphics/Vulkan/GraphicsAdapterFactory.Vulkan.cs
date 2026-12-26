@@ -35,15 +35,45 @@ namespace Stride.Graphics
                 _ => null,
             };
             var result = vkInitialize(vkLibraryName);
-            result.CheckResult();
+            if (result != VK_SUCCESS)
+            {
+                // No Vulkan loader or ICD (headless host): report no adapters instead of failing every caller.
+                GlobalLogger.GetLogger(nameof(GraphicsAdapterFactory)).Warning($"Vulkan adapter enumeration unavailable: {result}");
+                adapters = Array.Empty<GraphicsAdapter>();
+                defaultAdapter = null;
+                return;
+            }
 
             // Create the default instance to enumerate physical devices
-            defaultInstance = new GraphicsAdapterFactoryInstance(false);
             uint physicalDevicesCount = 0;
-            defaultInstance.NativeInstanceApi.vkEnumeratePhysicalDevices(defaultInstance.NativeInstance, &physicalDevicesCount, null).CheckResult();
+            try
+            {
+                defaultInstance = new GraphicsAdapterFactoryInstance(false);
+                defaultInstance.NativeInstanceApi.vkEnumeratePhysicalDevices(defaultInstance.NativeInstance, &physicalDevicesCount, null).CheckResult();
 
-            if (physicalDevicesCount == 0)
-                throw new Exception("Vulkan: Failed to find GPUs with Vulkan support");
+                if (physicalDevicesCount == 0)
+                {
+                    // The loader works but the machine has no GPU with Vulkan support.
+                    defaultInstance.Dispose();
+                    defaultInstance = null;
+                    GlobalLogger.GetLogger(nameof(GraphicsAdapterFactory)).Warning("Vulkan adapter enumeration unavailable: no physical devices");
+                    adapters = Array.Empty<GraphicsAdapter>();
+                    defaultAdapter = null;
+                    return;
+                }
+            }
+            catch (VkException ex) when (ex.Result is VkResult.ErrorIncompatibleDriver or VkResult.ErrorInitializationFailed)
+            {
+                if (defaultInstance != null)
+                {
+                    defaultInstance.Dispose();
+                    defaultInstance = null;
+                }
+                GlobalLogger.GetLogger(nameof(GraphicsAdapterFactory)).Warning($"Vulkan adapter enumeration unavailable: {ex.Message}");
+                adapters = Array.Empty<GraphicsAdapter>();
+                defaultAdapter = null;
+                return;
+            }
 
             Span<VkPhysicalDevice> nativePhysicalDevices = stackalloc VkPhysicalDevice[(int)physicalDevicesCount];
             defaultInstance.NativeInstanceApi.vkEnumeratePhysicalDevices(defaultInstance.NativeInstance, nativePhysicalDevices).CheckResult();
@@ -354,7 +384,7 @@ namespace Stride.Graphics
                 result = vkCreateInstance(&instanceCreateInfo, out NativeInstance);
             }
             if (result != VK_SUCCESS)
-                throw new InvalidOperationException($"Failed to create vulkan instance: {result}");
+                result.CheckResult();
 
             HasShaderAccessSyncValidation = enableShaderAccessesHeuristic;
             if (enableSyncValidation)
