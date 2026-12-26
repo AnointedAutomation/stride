@@ -86,9 +86,9 @@ public class TestUPathUnicodeHashing
     public void EveryEqualCharacterPair_HasEqualHashCodes()
     {
         // Ordinal-ignore-case compares uppercase forms, so equal characters are always in the same group.
-        var groups = Enumerable.Range(0x80, 0xFFFF - 0x80)
+        var groups = Enumerable.Range('A', 0x10000 - 'A')
             .Select(x => (char)x)
-            .Where(c => !char.IsSurrogate(c))
+            .Where(c => !char.IsSurrogate(c) && c != UPath.DirectorySeparatorCharAlt)
             .GroupBy(char.ToUpperInvariant)
             .Select(x => x.Append(x.Key).Distinct().Select(c => new UFile($"Assets/{c}.png")).ToArray())
             .Where(x => x.Length > 1);
