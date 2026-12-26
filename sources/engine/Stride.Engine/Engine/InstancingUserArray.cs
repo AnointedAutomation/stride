@@ -7,6 +7,10 @@ using Stride.Engine.Processors;
 
 namespace Stride.Engine
 {
+    /// <summary>
+    /// Provides instancing backed by a user-managed array of world matrices.
+    /// Instances are set with <see cref="UpdateWorldMatrices"/>.
+    /// </summary>
     [DataContract("InstancingUserArray")]
     [Display("UserArray")]
     public class InstancingUserArray : IInstancing
@@ -29,6 +33,7 @@ namespace Stride.Engine
 
         /// <summary>
         /// The instance transformation matrices.
+        /// Read only in practice: assigning this field does not change <see cref="InstanceCount"/> or schedule the inverse matrix and bounding box update. Use <see cref="UpdateWorldMatrices"/> to set new matrices. After editing elements in place, call <see cref="UpdateWorldMatrices"/>(<see cref="WorldMatrices"/>) again.
         /// </summary>
         [DataMemberIgnore]
         public Matrix[] WorldMatrices = Array.Empty<Matrix>();
@@ -45,10 +50,10 @@ namespace Stride.Engine
         bool matricesUpdated;
 
         /// <summary>
-        /// Updates the world matrices.
+        /// Updates the world matrices. This is the only supported way to set the matrices.
         /// </summary>
         /// <param name="matrices">The matrices.</param>
-        /// <param name="instanceCount">The instance count. When set to -1 the length if the matrices array is used</param>
+        /// <param name="instanceCount">The instance count. When set to -1 the length of the matrices array is used</param>
         public void UpdateWorldMatrices(Matrix[] matrices, int instanceCount = -1)
         {
             WorldMatrices = matrices;
