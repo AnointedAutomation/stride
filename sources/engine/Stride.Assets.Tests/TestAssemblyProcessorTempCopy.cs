@@ -44,9 +44,9 @@ namespace Stride.Assets.Tests
             var target = project.Targets["StrideRunAssemblyProcessor"];
             Assert.NotNull(target);
             var tasks = target.Tasks.ToList();
-            Assert.Contains(tasks, t => t.Name == "StrideEnsureFilesCopied" &&
-                t.Parameters.TryGetValue("MarkerFile", out var m) && m.EndsWith(".copy-complete"));
-            Assert.DoesNotContain(tasks, t => t.Name == "Copy");
+            Assert.Contains(tasks, t => string.Equals(t.Name, "StrideEnsureFilesCopied", StringComparison.Ordinal) &&
+                t.Parameters.TryGetValue("MarkerFile", out var m) && m.EndsWith(".copy-complete", StringComparison.Ordinal));
+            Assert.DoesNotContain(tasks, t => string.Equals(t.Name, "Copy", StringComparison.Ordinal));
         }
 
         [Fact]
