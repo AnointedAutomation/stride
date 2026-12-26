@@ -1290,8 +1290,8 @@ extern "C" {
 			// Sample counter of the voice when the current stream (or loop) began: XAudio2 resets SamplesPlayed on a flush,
 			// so every flush resets this field too. The XAudio2 callbacks write it while xnAudioSourceGetPosition reads it
 			// on the game thread, and a plain 64-bit access tears on 32-bit x86: it is read and written atomically.
-			// Owner decision: signed LONG64, because the Interlocked64 intrinsics take signed operands. At 48 kHz,
-			// 2^63 samples is more than 6 million years, so the sign cannot matter.
+			// Signed LONG64, because the Interlocked64 intrinsics take signed operands. At 48 kHz, 2^63 samples
+			// is more than 6 million years, so the sign cannot matter.
 			volatile LONG64 samplesAtBegin = 0;
 
 			// The Win32 interlocked operations without <intrin.h>: the native build compiles with -nobuiltininc and
