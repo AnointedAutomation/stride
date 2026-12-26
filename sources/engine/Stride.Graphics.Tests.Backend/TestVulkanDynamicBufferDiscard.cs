@@ -15,7 +15,7 @@ namespace Stride.Graphics.Tests;
 /// </summary>
 public class TestVulkanDynamicBufferDiscard : BackendTestGameBase
 {
-    [SkippableFact]
+    [Fact]
     public void RepeatedDiscardsReuseNativeAllocations()
     {
         const int DiscardsPerFrame = 3;
@@ -46,7 +46,7 @@ public class TestVulkanDynamicBufferDiscard : BackendTestGameBase
         RunGameTest(game);
     }
 
-    [SkippableFact]
+    [Fact]
     public void IdleBufferReleasesItsRetiredAllocations()
     {
         const int BurstSize = 20;
