@@ -11,20 +11,23 @@ namespace Stride.Core.Mathematics;
 public static class ColorExtensions
 {
     /// <summary>
-    /// Indicates if the given string can be converted to an <see cref="uint"/> RGBA value using <see cref="StringToRgba"/>.
+    /// Indicates whether the given string starts with '#'. Only the leading character is checked; the length and the hex digits are not validated.
     /// </summary>
     /// <param name="stringColor">The string to convert.</param>
-    /// <returns>True if the string can be converted, false otherwise.</returns>
+    /// <returns>true if the string is not null and starts with '#'; otherwise false.</returns>
     public static bool CanConvertStringToRgba(string? stringColor)
     {
         return stringColor?.StartsWith('#') ?? false;
     }
 
     /// <summary>
-    /// Converts the given string to an <see cref="uint"/> RGBA value.
+    /// Converts a hex color string to a packed integer in the <see cref="Color(uint)"/> layout (R in the least significant byte, hex literal order 0xAABBGGRR), so <c>new Color(StringToRgba(s))</c> gives the color the string names.
     /// </summary>
     /// <param name="stringColor">The string to convert.</param>
-    /// <returns>The converted RGBA value.</returns>
+    /// <remarks>
+    /// Accepted forms: #RGB, #RRGGBB and #AARRGGBB (each digit hexadecimal). Alpha is FF when the string has no alpha digits. Example: "#FF119900" returns 0xFF009911 (A=FF, R=11, G=99, B=00). A null string, a string without a leading '#', or a length other than 4, 7 or 9 returns 0xFF000000 (opaque black). A string of length 4, 7 or 9 that contains a non-hex digit returns 0 (transparent black).
+    /// </remarks>
+    /// <returns>The packed color in 0xAABBGGRR order.</returns>
     public static uint StringToRgba(string? stringColor)
     {
         var intValue = 0xFF000000;
@@ -59,10 +62,10 @@ public static class ColorExtensions
     }
 
     /// <summary>
-    /// Converts the given RGB value to a string.
+    /// Converts a packed color in the <see cref="Color(uint)"/> layout (0xAABBGGRR) to a "#RRGGBB" string. The alpha byte is ignored.
     /// </summary>
-    /// <param name="value">The RGB value to convert.</param>
-    /// <returns>The converted string.</returns>
+    /// <param name="value">The packed color, R in the least significant byte.</param>
+    /// <returns>The string in #RRGGBB order.</returns>
     public static string RgbToString(int value)
     {
         var r = (value & 0x000000FF);
@@ -72,10 +75,10 @@ public static class ColorExtensions
     }
 
     /// <summary>
-    /// Converts the given RGBA value to a string.
+    /// Converts a packed color in the <see cref="Color(uint)"/> layout (0xAABBGGRR) to a "#AARRGGBB" string.
     /// </summary>
-    /// <param name="value">The RGBA value to convert.</param>
-    /// <returns>The converted string.</returns>
+    /// <param name="value">The packed color, R in the least significant byte and A in the most significant byte.</param>
+    /// <returns>The string in #AARRGGBB order, for example "#FFFF0000" for 0xFF0000FF.</returns>
     public static string RgbaToString(int value)
     {
         var r = (value & 0x000000FF);

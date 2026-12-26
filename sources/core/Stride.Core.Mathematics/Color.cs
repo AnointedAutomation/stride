@@ -155,7 +155,8 @@ public partial struct Color : IEquatable<Color>
     /// <summary>
     /// Initializes a new instance of the <see cref="Color"/> struct.
     /// </summary>
-    /// <param name="rgba">A packed integer containing all four color components in RGBA order.</param>
+    /// <param name="rgba">A packed integer with R in the least significant byte and A in the most significant byte (hex literal order 0xAABBGGRR). Example: 0xFF0000FF is opaque red.</param>
+    /// <remarks>This is not the #AARRGGBB order of hex color strings; use <see cref="ColorExtensions.StringToRgba(string)"/> to convert such a string to this layout.</remarks>
     public Color(uint rgba)
     {
         A = (byte)((rgba >> 24) & 255);
@@ -167,7 +168,8 @@ public partial struct Color : IEquatable<Color>
     /// <summary>
     /// Initializes a new instance of the <see cref="Color"/> struct.
     /// </summary>
-    /// <param name="rgba">A packed integer containing all four color components in RGBA order.</param>
+    /// <param name="rgba">A packed integer with R in the least significant byte and A in the most significant byte (hex literal order 0xAABBGGRR). Example: 0xFF0000FF is opaque red.</param>
+    /// <remarks>This is not the #AARRGGBB order of hex color strings; use <see cref="ColorExtensions.StringToRgba(string)"/> to convert such a string to this layout.</remarks>
     public Color(int rgba)
     {
         A = (byte)((rgba >> 24) & 255);
@@ -263,7 +265,8 @@ public partial struct Color : IEquatable<Color>
     /// <summary>
     /// Converts the color into a packed integer.
     /// </summary>
-    /// <returns>A packed integer containing all four color components.</returns>
+    /// <returns>A packed integer with R in the least significant byte and A in the most significant byte (hex literal order 0xAABBGGRR). Example: opaque red returns 0xFF0000FF (as an int, -16776961).</returns>
+    /// <remarks>This is not the #AARRGGBB order of hex color strings; use <see cref="ColorExtensions.StringToRgba(string)"/> to convert such a string to this layout.</remarks>
     public readonly int ToRgba()
     {
         int value = R;
@@ -645,7 +648,8 @@ public partial struct Color : IEquatable<Color>
     /// <summary>
     /// Converts the color from a packed RGBA integer.
     /// </summary>
-    /// <param name="color">A packed integer containing all four color components in RGBA order</param>
+    /// <param name="color">A packed integer with R in the least significant byte and A in the most significant byte (hex literal order 0xAABBGGRR). Example: 0xFF0000FF is opaque red.</param>
+    /// <remarks>This is not the #AARRGGBB order of hex color strings; use <see cref="ColorExtensions.StringToRgba(string)"/> to convert such a string to this layout.</remarks>
     /// <returns>A color.</returns>
     public static Color FromRgba(int color)
     {
@@ -655,7 +659,8 @@ public partial struct Color : IEquatable<Color>
     /// <summary>
     /// Converts the color from a packed RGBA integer.
     /// </summary>
-    /// <param name="color">A packed integer containing all four color components in RGBA order</param>
+    /// <param name="color">A packed integer with R in the least significant byte and A in the most significant byte (hex literal order 0xAABBGGRR). Example: 0xFF0000FF is opaque red.</param>
+    /// <remarks>This is not the #AARRGGBB order of hex color strings; use <see cref="ColorExtensions.StringToRgba(string)"/> to convert such a string to this layout.</remarks>
     /// <returns>A color.</returns>
     public static Color FromRgba(uint color)
     {
@@ -1062,9 +1067,7 @@ public partial struct Color : IEquatable<Color>
     /// <summary>
     /// Returns a <see cref="string"/> that represents this instance.
     /// </summary>
-    /// <returns>
-    /// A <see cref="string"/> that represents this instance.
-    /// </returns>
+    /// <returns>The color as a string in #AARRGGBB order, for example "#FFFF0000" for opaque red.</returns>
     public override readonly string ToString()
     {
         return ColorExtensions.RgbaToString(ToRgba());
