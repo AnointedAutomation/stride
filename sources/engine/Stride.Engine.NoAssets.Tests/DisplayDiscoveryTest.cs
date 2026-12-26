@@ -15,10 +15,11 @@ public class DisplayDiscoveryTest : GameTestBase
 {
     // Run this case alone in a fresh test process: the window tests intentionally
     // leave the global SDL video subsystem initialized.
-    [SkippableFact]
+        [SkippableFact]
     public void AdapterDiscoveryBeforeWindowDoesNotInitializeSdl()
     {
         Skip.If(SdlDisplayProvider.IsVideoInitialized, "SDL video was already initialized by another window test.");
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No GPU adapters available on this host.");
         Assert.Null(SdlDisplayProvider.Displays);
         Assert.Empty(SdlDisplayProvider.Enumerate());
         Assert.False(GraphicsAdapterFactory.Adapters.IsEmpty);
