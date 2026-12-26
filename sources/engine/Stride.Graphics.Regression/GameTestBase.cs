@@ -591,6 +591,9 @@ namespace Stride.Graphics.Regression
         /// <param name="game">The game test instance to run. Must not be <see langword="null"/>.</param>
         protected static void RunGameTest(GameTestBase game, [CallerMemberName] string callerName = null)
         {
+            // A host without a usable adapter cannot run a game: skip rather than fail in device creation.
+            Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available.");
+
             game.EnableSimulatedInputSource();
 
             game.ScreenShotAutomationEnabled = !ForceInteractiveMode;

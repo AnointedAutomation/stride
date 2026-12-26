@@ -14,7 +14,7 @@ namespace Stride.Graphics.Tests;
 /// </summary>
 public class TestUnorderedAccessTransitionUnbind : BackendTestGameBase
 {
-    [Fact]
+    [SkippableFact]
     public void ViewSubResourceRanges()
     {
         PerformTest(game =>
