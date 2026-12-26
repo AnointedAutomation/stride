@@ -15,6 +15,7 @@ namespace Stride.Build.Tasks;
 /// <remarks>
 /// A <see cref="FileShare.None"/> lock file lets one node copy, and a marker file lets the others skip without taking the
 /// lock. No node overwrites a DLL that another one has already loaded.
+/// A folder without a marker (for example one left by an interrupted copy) is copied again in full.
 /// </remarks>
 public class StrideEnsureFilesCopied : Task
 {
@@ -46,8 +47,7 @@ public class StrideEnsureFilesCopied : Task
                         {
                             var src = item.ItemSpec;
                             var dest = Path.Combine(DestinationFolder, Path.GetFileName(src));
-                            if (!File.Exists(dest))
-                                File.Copy(src, dest, overwrite: false);
+                            File.Copy(src, dest, overwrite: true);
                         }
                         File.WriteAllText(MarkerFile, "");
                     }
