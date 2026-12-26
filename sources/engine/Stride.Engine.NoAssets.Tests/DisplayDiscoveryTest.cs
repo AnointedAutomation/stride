@@ -35,6 +35,7 @@ public class DisplayDiscoveryTest : GameTestBase
         // AppKit needs the main thread; mobile SDL needs its platform application host.
         Skip.If(Platform.Type != PlatformType.Windows && Platform.Type != PlatformType.Linux,
             "Desktop SDL window creation is supported by this test host only on Windows and Linux.");
+        Skip.If(GraphicsAdapterFactory.Adapters.IsEmpty, "No graphics adapter available on this host.");
 
         PerformTest(game =>
         {
