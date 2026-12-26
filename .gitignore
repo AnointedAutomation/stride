@@ -46,6 +46,7 @@ bin/packages/*
 !bin/packages/.gitkeep
 ipch/
 obj/
+*_wpftmp.csproj
 .stride-backup-*/
 TestResults/
 CoverageReport/
