@@ -10,6 +10,7 @@ namespace Stride.Core.Collections;
 /// <summary>
 /// Represents a collection that generates events when items get added or removed.
 /// </summary>
+/// <remarks>Events follow the timing contract of <see cref="ITrackingCollectionChanged.CollectionChanged"/>. It does not implement that interface; its handlers receive the event args by reference.</remarks>
 /// <typeparam name="T">The type of elements in the collection.</typeparam>
 [DataSerializer(typeof(ListAllSerializer<,>), Mode = DataSerializerGenericMode.TypeAndGenericArguments)]
 public class FastTrackingCollection<T> : FastCollection<T>
@@ -34,7 +35,9 @@ public class FastTrackingCollection<T> : FastCollection<T>
         }
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Inserts the item, then raises Add with Item = item, Index = index, CollectionChanged = true.
+    /// </summary>
     protected override void InsertItem(int index, T item)
     {
         base.InsertItem(index, item);
@@ -44,7 +47,9 @@ public class FastTrackingCollection<T> : FastCollection<T>
         collectionChanged(this, ref e);
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Raises Remove with the current item at index (CollectionChanged = true), then removes it.
+    /// </summary>
     protected override void RemoveItem(int index)
     {
         var collectionChanged = itemRemoved;
@@ -56,13 +61,18 @@ public class FastTrackingCollection<T> : FastCollection<T>
         base.RemoveItem(index);
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Raises Remove for each item from the last index down to 0, then clears the collection.
+    /// </summary>
     protected override void ClearItems()
     {
         ClearItemsEvents();
         base.ClearItems();
     }
 
+    /// <summary>
+    /// Raises Remove for each item from the last index down to 0 without removing anything.
+    /// </summary>
     protected void ClearItemsEvents()
     {
         var collectionChanged = itemRemoved;
@@ -74,7 +84,9 @@ public class FastTrackingCollection<T> : FastCollection<T>
         }
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Raises Remove with the old item (CollectionChanged = false), replaces it, then raises Add with Item = item and OldItem = the old item (CollectionChanged = false). OldItem is null when no handler is subscribed.
+    /// </summary>
     protected override void SetItem(int index, T item)
     {
         // Note: Changing CollectionChanged is not thread-safe

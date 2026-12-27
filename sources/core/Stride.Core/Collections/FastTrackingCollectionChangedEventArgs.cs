@@ -39,20 +39,22 @@ public readonly struct FastTrackingCollectionChangedEventArgs
     public object? Item { get; }
 
     /// <summary>
-    /// Gets the previous value. Only valid if <see cref="Action"/> is <see cref="NotifyCollectionChangedAction.Add"/> and <see cref="NotifyCollectionChangedAction.Remove"/>
+    /// For an Add raised by setting an existing index or key, the replaced item or value; for an Add raised by setting a new dictionary key, default(TValue); null for other events.
     /// </summary>
     public object? OldItem { get; }
 
-    /// <summary>Gets the added or removed key (if dictionary).</summary>
+    /// <summary>
+    /// The key for dictionary events; null for list events.
+    /// </summary>
     public object? Key { get; }
 
     /// <summary>
-    /// Gets the index in the collection (if applicable).
+    /// The item index for list events; -1 for dictionary events.
     /// </summary>
     public int Index { get; }
 
     /// <summary>
-    /// Gets a value indicating whether [collection changed (not a replacement but real insertion/removal)].
+    /// true when an item was inserted or removed; false when an existing index or key was set (the Remove and Add pair of a replacement).
     /// </summary>
     /// <value>
     ///   <c>true</c> if [collection changed]; otherwise, <c>false</c>.
