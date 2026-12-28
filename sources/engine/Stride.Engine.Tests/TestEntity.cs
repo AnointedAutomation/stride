@@ -202,6 +202,48 @@ namespace Stride.Engine.Tests
             /*Assert.Equal(clonedComponent.ExternalComponentRef, sourceComponent.ExternalComponentRef);*/
         }
 
+        [Fact]
+        public void SettingParentToNull_RemovesEntityFromScene()
+        {
+            var scene = new Scene();
+            var parent = new Entity();
+            scene.Entities.Add(parent);
+            var child = new Entity();
+            child.Transform.Parent = parent.Transform;
+            child.Transform.Parent = null;
+            Assert.Null(child.Scene);
+            Assert.DoesNotContain(child, scene.Entities);
+            Assert.DoesNotContain(child.Transform, parent.Transform.Children);
+        }
+
+        [Fact]
+        public void SettingParentToNull_ThenAddToScene_MakesRootEntity()
+        {
+            var scene = new Scene();
+            var parent = new Entity();
+            scene.Entities.Add(parent);
+            var child = new Entity();
+            child.Transform.Parent = parent.Transform;
+            child.Transform.Parent = null;
+            scene.Entities.Add(child);
+            Assert.Equal(scene, child.Scene);
+            Assert.Null(child.Transform.Parent);
+        }
+
+        [Fact]
+        public void ReparentingInsideScene_KeepsEntityInScene()
+        {
+            var scene = new Scene();
+            var parent1 = new Entity();
+            scene.Entities.Add(parent1);
+            var parent2 = new Entity();
+            scene.Entities.Add(parent2);
+            var child = new Entity();
+            child.Transform.Parent = parent1.Transform;
+            child.Transform.Parent = parent2.Transform;
+            Assert.Equal(scene, child.Scene);
+        }
+
         private class DelegateEntityComponentNotify : EntityManager
         {
             private readonly Action<EntityComponentEvent> action;
