@@ -73,8 +73,7 @@ function maskSource(text) {
       (c === '$' && n2 === '$' && n3 === '"' && text[i + 3] === '"') ||
       (c === '$' && n2 === '"' && n3 === '"' && text[i + 3] === '"');
     if (isRaw) {
-      let run = 3, j = i + (c === '$' && n2 === '$' ? 4 : 3);
-      if (c === '$' && n2 === '$' && n3 === '"' && text[i + 3] === '"') j = i + 4;
+      let run = 3, j = i + (c === '$' && n2 === '$' ? 5 : c === '$' ? 4 : 3);
       while (j < n && text[j] === '"') { j++; run++; }
       let end = n, k = j;
       while (k < n) {

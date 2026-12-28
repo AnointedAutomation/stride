@@ -11,14 +11,12 @@ and the scan script `scripts/audit_tests.js`.
 Scanned: every test project's `.csproj` and `.cs` under `sources/` and `tests/`, and the project
 reference graph.
 
-- Test project: a project named `*.Tests`, `.Tests.*`, `*.Regression`, `*.TestRunner`, or living
-  under `tests/`.
+- Test project: a project named `*.Tests`, `.Tests.*`, `*.Regression` or `*.TestRunner`.
 - Test method: a `[Fact]`, `[Theory]`, `[Test]`, `[TestMethod]` or `[DataTestMethod]` attribute,
   with the body extracted by brace matching over a source copy where comments and string literals
-  (including C# raw strings) are masked. The first pass did not mask raw strings and overstated
-  the "no assertion" count; every number below is from the corrected pass.
+  (including C# raw strings) are masked.
 - "No direct assertion": the test body contains no `Assert.*`, `Assertions.*`, `.Should()` or
-  `Verify(` call. This is a heuristic. Most of the 703 hits are not green theater: they delegate
+  `Verify(` call. This is a heuristic. Most of the 707 hits are not green theater: they delegate
   to a helper that asserts (`TestHelper.ExpectDiagnosticAsync`, `YamlTest.TestType`,
   `Helper.TestNonCollectionObjectNode`, `GameTestBase` image comparison). Section 6 lists the
   projects the script reports as offenders, with the same numbers as section 4.
@@ -38,18 +36,18 @@ Test framework: xunit on every one of the 44 test projects that contain tests (t
 
 | Item | Count |
 |---|---|
-| Projects under `sources/` | 177 (139 source, 38 test) |
-| Projects under `tests/` | 27 |
+| Projects under `sources/` | 177 (134 source, 43 test) |
+| Projects under `tests/` | 27 (5 test projects, all scanned by the script) |
 | Projects under `samples/` | 65, zero tests |
 | Test projects scanned by the script | 48 |
 | Test projects with at least one test method | 44 |
 | Test projects with no test methods in the script's scan | 4 (`Stride.Editor.Avalonia.Tests`, `Stride.Graphics.Regression`, `Stride.TestRunner`, `Stride.Tests.Combined`) |
-| Test methods (all attribute kinds the script counts) | 6,714 |
+| Test methods (all attribute kinds the script counts) | 6,897 |
 | Test source files / lines | 1,408 / 238,713 |
 | Skipped tests (`[Fact(Skip = ...)]`, `[Theory(Skip = ...)]`) | 155 |
 | `[Ignore]` attributes without a reason | 0 |
-| Empty test bodies (no code after comments are masked) | 79 (20 of them TODO-only UPath tests in `Stride.Core.Design.Tests/TestUPath.cs`) |
-| Test bodies with no direct assertion | 703 (mostly helper-delegated, see section 1) |
+| Empty test bodies (no code after comments are masked) | 52 (20 of them TODO-only UPath tests in `Stride.Core.Design.Tests/TestUPath.cs`) |
+| Test bodies with no direct assertion | 707 (mostly helper-delegated, see section 1) |
 | Test bodies that catch and still assert | 32 |
 | Test bodies with `Thread.Sleep` / `Task.Delay` | 52 |
 | Commented-out test attributes | 75 (58 of them in `Stride.Audio.Tests`) |
@@ -99,7 +97,7 @@ several times in its "Public type never named" column.
 | Project | Library under test | Test methods | No direct assertion | Empty body | Public type never named | Skipped | Sleep-based | Commented-out |
 |---|---|---|---|---|---|---|---|---|
 | Stride.Core.Assets.Quantum.Tests | Stride.Core.Assets.Quantum   | 139           | 28                   | 0           | 17                      | 1        | 0            | 0              |
-| Stride.Core.Assets.Tests     | Stride.Core.Assets           | 533           | 14                   | 7           | 83                      | 5        | 1            | 9              |
+| Stride.Core.Assets.Tests     | Stride.Core.Assets           | 601           | 14                   | 1           | 83                      | 5        | 1            | 9              |
 | Stride.Core.BuildEngine.Tests | Stride.Core.BuildEngine.Common | 37            | 8                    | 0           | 20                      | 26       | 4            | 0              |
 | Stride.Core.AssemblyProcessor.Tests | Stride.Core.AssemblyProcessor | 71            | 5                    | 0           | 9                       | 0        | 0            | 0              |
 | Stride.Core.CompilerServices.Tests | Stride.Core.CompilerServices | 99            | 92                   | 0           | 2                       | 0        | 0            | 0              |
@@ -116,7 +114,7 @@ several times in its "Public type never named" column.
 | Stride.Editor.Tests          | Stride.Editor                | 20            | 0                    | 0           | 26                      | 0        | 3            | 0              |
 | Stride.GameStudio.Avalonia.Tests | Stride.GameStudio.Avalonia   | 18            | 0                    | 0           | 6                       | 0        | 0            | 0              |
 | Stride.GameStudio.Tests      | Stride.GameStudio            | 29            | 1                    | 0           | 22                      | 0        | 0            | 0              |
-| Stride.Assets.Tests          | Stride.Assets                | 313           | 44                   | 9           | 94                      | 1        | 0            | 0              |
+| Stride.Assets.Tests          | Stride.Assets                | 342           | 44                   | 1           | 94                      | 1        | 0            | 0              |
 | Stride.Engine.NoAssets.Tests | Stride.Engine                | 30            | 0                    | 0           | 137                     | 0        | 0            | 0              |
 | Stride.Engine.Tests          | Stride.Engine                | 111           | 11                   | 0           | 137                     | 4        | 2            | 3              |
 | Stride.Graphics.Tests.10_0   | Stride.Graphics              | 51            | 43                   | 5           | 188                     | 3        | 0            | 0              |
@@ -125,7 +123,7 @@ several times in its "Public type never named" column.
 | Stride.Graphics.Tests        | Stride.Graphics              | 93            | 36                   | 0           | 188                     | 1        | 0            | 0              |
 | Stride.Input.Tests           | Stride.Input                 | 96            | 4                    | 0           | 50                      | 0        | 0            | 0              |
 | Stride.Cli.Tests             | Stride.Cli                   | 17            | 0                    | 0           | 1                       | 0        | 0            | 0              |
-| Stride.Launcher.Tests        | Stride.Launcher              | 229           | 0                    | 26          | 7                       | 0        | 1            | 0              |
+| Stride.Launcher.Tests        | Stride.Launcher              | 291           | 2                    | 24          | 7                       | 0        | 1            | 0              |
 | Stride.Audio.Tests           | Stride.Audio                 | 45            | 36                   | 0           | 17                      | 27       | 0            | 58             |
 | Stride.BepuPhysics.Tests     | Stride.BepuPhysics           | 22            | 0                    | 0           | 34                      | 0        | 0            | 0              |
 | Stride.Navigation.Tests      | Stride.Navigation            | 2             | 2                    | 0           | 20                      | 0        | 0            | 0              |
@@ -136,13 +134,13 @@ several times in its "Public type never named" column.
 | Stride.Core.Presentation.Quantum.Tests | Stride.Core.Presentation.Quantum | 57            | 0                    | 0           | 12                      | 3        | 0            | 0              |
 | Stride.Core.Presentation.Wpf.Tests | Stride.Core.Presentation.Wpf | 61            | 1                    | 0           | 173                     | 0        | 2            | 0              |
 | Stride.Core.Quantum.Tests    | Stride.Core.Quantum          | 172           | 30                   | 0           | 8                       | 1        | 0            | 0              |
-| Stride.Shaders.Tests         | Stride.Shaders               | 223           | 10                   | 11          | 9                       | 0        | 1            | 1              |
+| Stride.Shaders.Tests         | Stride.Shaders               | 247           | 12                   | 0           | 9                       | 0        | 1            | 1              |
 | Stride.TextureConverter.Tests | Stride.TextureConverter      | 122           | 22                   | 0           | 7                       | 74       | 0            | 0              |
 | Stride.Editor.Wpf.Tests      | Stride.Editor.Wpf            | 1             | 0                    | 0           | 2                       | 0        | 0            | 1              |
 | Stride.Packaging.Tests       | none                         | 27            | 0                    | 0           | 0                       | 0        | 0            | 0              |
 | Stride.Samples.Tests         | none                         | 4             | 0                    | 0           | 0                       | 2        | 0            | 0              |
 | Stride.Templates.Tests       | Stride.Templates.Games.Starters | 8             | 0                    | 0           | 0                       | 0        | 0            | 0              |
-| TOTAL                        |                              | 6714          | 703                  | 79          | 2277                    | 155      | 52           | 75             |
+| TOTAL                        |                              | 6897          | 707                  | 52          | 2277                    | 155      | 52           | 75             |
 
 Scan command: node scripts/audit_tests.js
 Test projects scanned: 48 (44 with at least one test method)
@@ -153,7 +151,7 @@ Test projects scanned: 48 (44 with at least one test method)
 These categories give no signal about code health and are Phase 2 work, not a CI subset. The
 counts are the script's totals from section 4:
 
-- 79 empty test bodies (no code after comments are masked); 20 of them are TODO-only UPath tests
+- 52 empty test bodies (no code after comments are masked); 20 of them are TODO-only UPath tests
   in `Stride.Core.Design.Tests/TestUPath.cs`. The script's Empty body column shows 20 for
   `Stride.Core.Design.Tests`.
 - 155 skipped tests (the script's `[Fact(Skip = ...)]`, `[Theory(Skip = ...)]` and equivalent
@@ -192,7 +190,7 @@ their library, are:
   130 public types never named in the library.
 - `Stride.Core.Design.Tests` (library `Stride.Core.Design`): 563 test methods, 20 empty bodies
   (the TODO-only UPath tests).
-- `Stride.Launcher.Tests` (library `Stride.Launcher`): 229 test methods, 26 empty bodies.
+- `Stride.Launcher.Tests` (library `Stride.Launcher`): 291 test methods, 24 empty bodies.
 
 The library-level gaps in section 3 (`Stride.Rendering`, `Stride.Games`, `Stride.Shaders.Parsers`,
 `Stride.VirtualReality`, `Stride.Core.MicroThreading`, `Stride.Voxels`, `Stride.Video`) are a
