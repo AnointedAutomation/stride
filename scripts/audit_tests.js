@@ -4,7 +4,7 @@
 // Scan every Stride test project and emit the Phase 1 audit project-by-project table (Markdown).
 //
 // Test project: a .csproj named *.Tests, .Tests.*, *.Regression or *.TestRunner.
-// The script scans 48 such projects; 44 have at least one test method.
+// The script scans each test project and prints the live totals at the end of the run.
 //
 // Test method: an active (non-commented-out) [Fact] / [Theory] / [Test] / [TestMethod] /
 // [DataTestMethod] attribute, with the method body found by brace matching over a source copy where

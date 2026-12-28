@@ -134,6 +134,3 @@ project.lock.json
 
 # Solution filters narrowed to the suites a run needs (build/tools/Stride.TestSuites)
 *.filtered.slnf
-
-# MSBuild WPF temporary project files (*_wpftmp.csproj)
-*_wpftmp.csproj
