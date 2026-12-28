@@ -77,6 +77,7 @@
     <Compile Include="TestNugetTemplatePackageStore.cs" />
     <Compile Include="TestDotNetNewTemplateGenerator.cs" />
     <Compile Include="TestStrideCorePlatformTargets.cs" />
+    <Compile Include="TestAssemblyProcessorTempCopy.cs" />
     <Compile Include="TestRenderFeatureProviders.cs" />
     <Compile Include="TestMemberRequiredComponentChecks.cs" />
     <Compile Include="XunitAttributes.cs" />
