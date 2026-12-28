@@ -61,20 +61,9 @@ public class Channel<T>
             return waitingMicroThread;
         }
 
-        var receiver = receivers.Dequeue();
+        ChannelMicroThreadAwaiter<T> receiver = receivers.Dequeue();
         receiver.Result = data;
-        if (Preference == ChannelPreference.PreferSender)
-        {
-            receiver.MicroThread.ScheduleContinuation(ScheduleMode.Last, receiver.Continuation);
-        }
-        else if (Preference == ChannelPreference.PreferReceiver)
-        {
-            receiver.MicroThread.ScheduleContinuation(ScheduleMode.First, receiver.Continuation);
-            throw new NotImplementedException();
-            //await Scheduler.Yield();
-        }
-        receiver.IsCompleted = true;
-        return receiver;
+        return CompleteExchange(receiver, Preference == ChannelPreference.PreferReceiver);
     }
 
     /// <summary>
@@ -86,24 +75,33 @@ public class Channel<T>
     {
         if (senders.Count == 0)
         {
-            var microThread = MicroThread.Current ?? throw new Exception("Cannot receive out of micro-thread context.");
+            MicroThread? microThread = MicroThread.Current;
+            if (microThread == null)
+            {
+                throw new InvalidOperationException("Cannot receive out of micro-thread context.");
+            }
             var waitingMicroThread = ChannelMicroThreadAwaiter<T>.New(microThread);
             receivers.Enqueue(waitingMicroThread);
             return waitingMicroThread;
         }
 
-        var sender = senders.Dequeue();
-        if (Preference == ChannelPreference.PreferReceiver)
-        {
-            sender.MicroThread.ScheduleContinuation(ScheduleMode.Last, sender.Continuation);
-        }
-        else if (Preference == ChannelPreference.PreferSender)
-        {
-            sender.MicroThread.ScheduleContinuation(ScheduleMode.First, sender.Continuation);
-            throw new NotImplementedException();
-            //await Scheduler.Yield();
-        }
-        sender.IsCompleted = true;
-        return sender;
+        return CompleteExchange(senders.Dequeue(), Preference == ChannelPreference.PreferSender);
+    }
+
+    private static ChannelMicroThreadAwaiter<T> CompleteExchange(ChannelMicroThreadAwaiter<T> waiting, bool preferWaiting)
+    {
+        // GetResult returns the awaiter to the pool, so each side must own a separate copy of the result.
+        MicroThread? current = MicroThread.Current;
+        ChannelMicroThreadAwaiter<T> caller = ChannelMicroThreadAwaiter<T>.New(current);
+        caller.Result = waiting.Result;
+        waiting.IsCompleted = true;
+
+        MicroThread? peer = waiting.MicroThread;
+        peer?.ScheduleContinuation(preferWaiting ? ScheduleMode.First : ScheduleMode.Last, waiting.Continuation);
+
+        // A send from outside the scheduler has no micro thread to resume or yield.
+        caller.YieldOnAwait = preferWaiting && peer != null && current != null;
+        caller.IsCompleted = !caller.YieldOnAwait;
+        return caller;
     }
 }
