@@ -108,7 +108,7 @@ function listCs(dir) {
   const out = [];
   function walk(d) {
     let entries;
-    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; }
+    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { console.error("warning: cannot read directory " + d + ": " + e.message); return; }
     for (const e of entries) {
       if (e.name === 'obj' || e.name === 'bin' || e.name === '.git') continue;
       const full = path.join(d, e.name);
@@ -303,7 +303,8 @@ function nameAppearsInAnyTestExcept(name, exceptFile) {
 const rows = [];
 for (const csproj of csprojs) {
   const projectDir = path.dirname(csproj);
-  const files = projectFiles.get(projectDir) || [];
+  if (!projectFiles.has(projectDir)) throw new Error("missing project files entry for " + projectDir);
+  const files = projectFiles.get(projectDir);
   const library = testedLibrary(csproj);
   let testMethods = 0, noAssert = 0, empty = 0, neverNamed = 0, skipped = 0, sleep = 0, commented = 0;
   for (const f of files) {
