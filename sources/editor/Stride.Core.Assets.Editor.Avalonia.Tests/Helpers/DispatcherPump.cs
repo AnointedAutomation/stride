@@ -45,10 +45,22 @@ public static class DispatcherPump
     public static async Task WaitUntilAsync(Func<Task<bool>> condition, string what, int timeoutMilliseconds = 5000)
     {
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMilliseconds);
-        while (!(await condition()))
+        while (true)
         {
+            var remaining = Math.Max(0, (int)(deadline - DateTime.UtcNow).TotalMilliseconds);
+            try
+            {
+                if (await condition().WaitAsync(TimeSpan.FromMilliseconds(remaining)))
+                    return;
+            }
+            catch (TimeoutException)
+            {
+                throw new TimeoutException($"Timed out waiting for {what}.");
+            }
+
             if (DateTime.UtcNow > deadline)
                 throw new TimeoutException($"Timed out waiting for {what}.");
+
             await Task.Delay(25);
             await PumpAsync();
         }
