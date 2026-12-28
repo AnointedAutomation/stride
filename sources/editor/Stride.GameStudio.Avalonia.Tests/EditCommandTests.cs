@@ -501,7 +501,7 @@ public sealed class EditCommandTests
     private static async Task<string> WaitForClipboardAsync(MainWindow window)
     {
         string? text = null;
-        await WindowTestHelper.WaitUntilAsync(() => !string.IsNullOrEmpty(text = window.Clipboard!.TryGetTextAsync().Result), "the clipboard");
+        await WindowTestHelper.WaitUntilAsync(async () => !string.IsNullOrEmpty(text = await window.Clipboard!.TryGetTextAsync()), "the clipboard");
         return text!;
     }
 

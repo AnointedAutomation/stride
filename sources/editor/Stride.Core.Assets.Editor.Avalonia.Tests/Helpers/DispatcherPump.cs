@@ -37,4 +37,20 @@ public static class DispatcherPump
             await PumpAsync();
         }
     }
+
+    /// <summary>
+    /// Pumps the dispatcher until the asynchronous condition holds, or fails after the timeout: the condition may itself await
+    /// (for example the clipboard) and must not block the UI thread, which every headless test runs on.
+    /// </summary>
+    public static async Task WaitUntilAsync(Func<Task<bool>> condition, string what, int timeoutMilliseconds = 5000)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMilliseconds);
+        while (!(await condition()))
+        {
+            if (DateTime.UtcNow > deadline)
+                throw new TimeoutException($"Timed out waiting for {what}.");
+            await Task.Delay(25);
+            await PumpAsync();
+        }
+    }
 }
