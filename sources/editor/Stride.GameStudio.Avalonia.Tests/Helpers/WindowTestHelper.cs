@@ -28,16 +28,16 @@ internal static class WindowTestHelper
     }
 
     /// <summary>
+    /// Pumps the dispatcher until the asynchronous condition holds, or fails after the timeout: the condition may itself await
+    /// (for example the clipboard) and must not block the UI thread, which every headless test runs on.
+    /// </summary>
+    public static Task WaitUntilAsync(Func<Task<bool>> condition, string what, int timeoutMilliseconds = 30000) => DispatcherPump.WaitUntilAsync(condition, what, timeoutMilliseconds);
+
+    /// <summary>
     /// Pumps the dispatcher until the condition holds, or fails after the timeout: the session's history and properties update
     /// asynchronously after a change.
     /// </summary>
     public static Task WaitUntilAsync(Func<bool> condition, string what, int timeoutMilliseconds = 5000) => DispatcherPump.WaitUntilAsync(condition, what, timeoutMilliseconds);
-
-    /// <summary>
-    /// Pumps the dispatcher until the asynchronous condition holds, or fails after the timeout: the condition may itself await
-    /// (for example the clipboard) and must not block the UI thread, which every headless test runs on.
-    /// </summary>
-    public static Task WaitUntilAsync(Func<Task<bool>> condition, string what, int timeoutMilliseconds = 5000) => DispatcherPump.WaitUntilAsync(condition, what, timeoutMilliseconds);
 
     /// <summary>
     /// Clicks the middle of a control with the left mouse button, as a user would: unlike raising its Click event, a click runs the

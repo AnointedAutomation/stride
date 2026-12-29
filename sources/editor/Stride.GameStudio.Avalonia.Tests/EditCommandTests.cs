@@ -99,7 +99,7 @@ public sealed class EditCommandTests
                 folder.IsEditing = false;
 
                 // A text box: Copy copies its selected text and Rename has nothing to do
-                await window.Clipboard!.ClearAsync();
+                await window.Clipboard!.ClearAsync().WaitAsync(TimeSpan.FromSeconds(30));
                 var textBox = FilterBox(window);
                 Assert.True(textBox.Focus());
                 window.KeyTextInput("abc");
