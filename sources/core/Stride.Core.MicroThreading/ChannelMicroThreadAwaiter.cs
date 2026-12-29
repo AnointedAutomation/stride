@@ -11,11 +11,12 @@ public class ChannelMicroThreadAwaiter<T> : ICriticalNotifyCompletion
 
     private bool isCompleted;
 
-    internal MicroThread MicroThread;
-    internal Action Continuation;
+    internal MicroThread? MicroThread;
+    private Action? continuation;
     internal T Result;
+    internal long? YieldPriority;
 
-    public static ChannelMicroThreadAwaiter<T> New(MicroThread microThread)
+    public static ChannelMicroThreadAwaiter<T> New(MicroThread? microThread)
     {
         lock (pool)
         {
@@ -34,7 +35,7 @@ public class ChannelMicroThreadAwaiter<T> : ICriticalNotifyCompletion
         }
     }
 
-    public ChannelMicroThreadAwaiter(MicroThread microThread)
+    public ChannelMicroThreadAwaiter(MicroThread? microThread)
     {
         MicroThread = microThread;
     }
@@ -44,20 +45,39 @@ public class ChannelMicroThreadAwaiter<T> : ICriticalNotifyCompletion
         return this;
     }
 
-    public void OnCompleted(Action continuation)
+    internal void Complete(bool preferred)
     {
-        Continuation = continuation;
+        IsCompleted = true;
+        if (continuation is not { } resume)
+            return;
+
+        if (MicroThread is { } peer)
+            peer.ScheduleContinuation(preferred ? ScheduleMode.First : ScheduleMode.Last, resume);
+        else
+            ThreadPool.UnsafeQueueUserWorkItem(static action => action(), resume, preferLocal: false);
     }
 
-    public void UnsafeOnCompleted(Action continuation)
+    public void OnCompleted(Action continuation)
     {
-        Continuation = continuation;
+        MicroThread? microThread = MicroThread;
+        if (YieldPriority is { } priority && microThread != null)
+        {
+            microThread.ScheduleContinuation(ScheduleMode.Last, continuation, priority);
+            return;
+        }
+
+        this.continuation = continuation;
     }
+
+    public void UnsafeOnCompleted(Action continuation) => OnCompleted(continuation);
 
     public T GetResult()
     {
         // Check Task Result (exception, etc...)
-        MicroThread.CancellationToken.ThrowIfCancellationRequested();
+        if (MicroThread != null)
+        {
+            MicroThread.CancellationToken.ThrowIfCancellationRequested();
+        }
 
         var result = Result;
 
@@ -69,8 +89,9 @@ public class ChannelMicroThreadAwaiter<T> : ICriticalNotifyCompletion
             {
                 isCompleted = false;
                 MicroThread = null;
-                Continuation = null;
+                continuation = null;
                 Result = default;
+                YieldPriority = null;
                 pool.Add(this);
             }
         }

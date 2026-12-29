@@ -61,20 +61,9 @@ public class Channel<T>
             return waitingMicroThread;
         }
 
-        var receiver = receivers.Dequeue();
+        ChannelMicroThreadAwaiter<T> receiver = receivers.Dequeue();
         receiver.Result = data;
-        if (Preference == ChannelPreference.PreferSender)
-        {
-            receiver.MicroThread.ScheduleContinuation(ScheduleMode.Last, receiver.Continuation);
-        }
-        else if (Preference == ChannelPreference.PreferReceiver)
-        {
-            receiver.MicroThread.ScheduleContinuation(ScheduleMode.First, receiver.Continuation);
-            throw new NotImplementedException();
-            //await Scheduler.Yield();
-        }
-        receiver.IsCompleted = true;
-        return receiver;
+        return CompleteExchange(receiver, Preference == ChannelPreference.PreferReceiver);
     }
 
     /// <summary>
@@ -86,24 +75,42 @@ public class Channel<T>
     {
         if (senders.Count == 0)
         {
-            var microThread = MicroThread.Current ?? throw new Exception("Cannot receive out of micro-thread context.");
+            MicroThread? microThread = MicroThread.Current;
+            if (microThread == null)
+            {
+                throw new InvalidOperationException("Cannot receive out of micro-thread context.");
+            }
             var waitingMicroThread = ChannelMicroThreadAwaiter<T>.New(microThread);
             receivers.Enqueue(waitingMicroThread);
             return waitingMicroThread;
         }
 
-        var sender = senders.Dequeue();
-        if (Preference == ChannelPreference.PreferReceiver)
+        return CompleteExchange(senders.Dequeue(), Preference == ChannelPreference.PreferSender);
+    }
+
+    // Frame notifications have no awaiting sender. Only the receivers need awaiters.
+    internal void ResumeAllReceivers(T data)
+    {
+        while (receivers.TryDequeue(out var receiver))
         {
-            sender.MicroThread.ScheduleContinuation(ScheduleMode.Last, sender.Continuation);
+            receiver.Result = data;
+            receiver.Complete(Preference == ChannelPreference.PreferReceiver);
         }
-        else if (Preference == ChannelPreference.PreferSender)
-        {
-            sender.MicroThread.ScheduleContinuation(ScheduleMode.First, sender.Continuation);
-            throw new NotImplementedException();
-            //await Scheduler.Yield();
-        }
-        sender.IsCompleted = true;
-        return sender;
+    }
+
+    private static ChannelMicroThreadAwaiter<T> CompleteExchange(ChannelMicroThreadAwaiter<T> waiting, bool preferWaiting)
+    {
+        // GetResult returns the awaiter to the pool, so each side must own a separate copy of the result.
+        MicroThread? current = MicroThread.Current;
+        ChannelMicroThreadAwaiter<T> caller = ChannelMicroThreadAwaiter<T>.New(current);
+        caller.Result = waiting.Result;
+
+        // A higher-priority caller would otherwise run again before the preferred peer.
+        // Yield only this continuation, leaving the micro thread's own priority unchanged.
+        if (preferWaiting && current != null && waiting.MicroThread is { } peer)
+            caller.YieldPriority = Math.Max(current.Priority, peer.Priority);
+        caller.IsCompleted = !caller.YieldPriority.HasValue;
+        waiting.Complete(preferWaiting);
+        return caller;
     }
 }
