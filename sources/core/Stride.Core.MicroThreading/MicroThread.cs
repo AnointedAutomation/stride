@@ -263,12 +263,12 @@ public class MicroThread
         Scheduler.Schedule(ref Callbacks, node, schedulerEntry, priority, scheduleMode);
     }
 
-    internal void ScheduleContinuation(ScheduleMode scheduleMode, Action callback)
+    internal void ScheduleContinuation(ScheduleMode scheduleMode, Action callback, long? continuationPriority = null)
     {
         Debug.Assert(callback != null);
         var node = Scheduler.NewCallback();
         node.MicroThreadAction = callback;
-        Scheduler.Schedule(ref Callbacks, node, schedulerEntry, priority, scheduleMode);
+        Scheduler.Schedule(ref Callbacks, node, schedulerEntry, continuationPriority ?? priority, scheduleMode);
     }
 }
 

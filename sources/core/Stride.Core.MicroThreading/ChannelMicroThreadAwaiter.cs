@@ -12,9 +12,9 @@ public class ChannelMicroThreadAwaiter<T> : ICriticalNotifyCompletion
     private bool isCompleted;
 
     internal MicroThread? MicroThread;
-    internal Action Continuation;
+    private Action? continuation;
     internal T Result;
-    internal bool YieldOnAwait;
+    internal long? YieldPriority;
 
     public static ChannelMicroThreadAwaiter<T> New(MicroThread? microThread)
     {
@@ -45,16 +45,28 @@ public class ChannelMicroThreadAwaiter<T> : ICriticalNotifyCompletion
         return this;
     }
 
+    internal void Complete(bool preferred)
+    {
+        IsCompleted = true;
+        if (continuation is not { } resume)
+            return;
+
+        if (MicroThread is { } peer)
+            peer.ScheduleContinuation(preferred ? ScheduleMode.First : ScheduleMode.Last, resume);
+        else
+            ThreadPool.UnsafeQueueUserWorkItem(static action => action(), resume, preferLocal: false);
+    }
+
     public void OnCompleted(Action continuation)
     {
         MicroThread? microThread = MicroThread;
-        if (YieldOnAwait && microThread != null)
+        if (YieldPriority is { } priority && microThread != null)
         {
-            microThread.ScheduleContinuation(ScheduleMode.Last, continuation);
+            microThread.ScheduleContinuation(ScheduleMode.Last, continuation, priority);
             return;
         }
 
-        Continuation = continuation;
+        this.continuation = continuation;
     }
 
     public void UnsafeOnCompleted(Action continuation) => OnCompleted(continuation);
@@ -77,9 +89,9 @@ public class ChannelMicroThreadAwaiter<T> : ICriticalNotifyCompletion
             {
                 isCompleted = false;
                 MicroThread = null;
-                Continuation = null;
+                continuation = null;
                 Result = default;
-                YieldOnAwait = false;
+                YieldPriority = null;
                 pool.Add(this);
             }
         }

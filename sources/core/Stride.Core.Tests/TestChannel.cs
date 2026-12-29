@@ -220,4 +220,55 @@ public class TestChannel
         var received = log.Where(entry => entry.StartsWith("received:", StringComparison.Ordinal));
         Assert.Equal(new[] { "received:1", "received:2", "received:3" }, received);
     }
+
+    [Fact]
+    public async Task AwaitedExternalSendResumesWhenReceived()
+    {
+        var scheduler = new Scheduler();
+        var channel = new Channel<int>();
+        async Task<int> SendAsync() => await channel.Send(42);
+
+        var sent = SendAsync();
+        Assert.False(sent.IsCompleted);
+        int value = 0;
+        scheduler.Add(async () => value = await channel.Receive());
+        scheduler.Run();
+
+        Assert.Equal(42, value);
+        Assert.Equal(42, await sent.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    [Theory]
+    [InlineData(ChannelPreference.PreferReceiver)]
+    [InlineData(ChannelPreference.PreferSender)]
+    public void HigherPriorityCallerYieldsToPreferredPeer(ChannelPreference preference)
+    {
+        var scheduler = new Scheduler();
+        var channel = new Channel<int> { Preference = preference };
+        var order = new List<string>();
+        bool receiverFirst = preference == ChannelPreference.PreferReceiver;
+        scheduler.Add(async () =>
+        {
+            if (receiverFirst)
+                await channel.Receive();
+            else
+                await channel.Send(42);
+            order.Add("peer");
+        });
+        scheduler.Run();
+
+        var caller = scheduler.Add(async () =>
+        {
+            if (receiverFirst)
+                await channel.Send(42);
+            else
+                await channel.Receive();
+            order.Add("caller");
+        });
+        caller.Priority = -1;
+        scheduler.Run();
+
+        Assert.Equal(new[] { "peer", "caller" }, order);
+        Assert.Equal(-1, caller.Priority);
+    }
 }

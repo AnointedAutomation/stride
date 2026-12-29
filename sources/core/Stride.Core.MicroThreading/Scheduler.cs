@@ -266,8 +266,7 @@ public class Scheduler
                 }
             }
 
-            while (FrameChannel.Balance < 0)
-                FrameChannel.Send(0);
+            FrameChannel.ResumeAllReceivers(0);
         }
         finally
         {

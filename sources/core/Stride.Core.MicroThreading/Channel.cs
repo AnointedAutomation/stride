@@ -88,20 +88,29 @@ public class Channel<T>
         return CompleteExchange(senders.Dequeue(), Preference == ChannelPreference.PreferSender);
     }
 
+    // Frame notifications have no awaiting sender. Only the receivers need awaiters.
+    internal void ResumeAllReceivers(T data)
+    {
+        while (receivers.TryDequeue(out var receiver))
+        {
+            receiver.Result = data;
+            receiver.Complete(Preference == ChannelPreference.PreferReceiver);
+        }
+    }
+
     private static ChannelMicroThreadAwaiter<T> CompleteExchange(ChannelMicroThreadAwaiter<T> waiting, bool preferWaiting)
     {
         // GetResult returns the awaiter to the pool, so each side must own a separate copy of the result.
         MicroThread? current = MicroThread.Current;
         ChannelMicroThreadAwaiter<T> caller = ChannelMicroThreadAwaiter<T>.New(current);
         caller.Result = waiting.Result;
-        waiting.IsCompleted = true;
 
-        MicroThread? peer = waiting.MicroThread;
-        peer?.ScheduleContinuation(preferWaiting ? ScheduleMode.First : ScheduleMode.Last, waiting.Continuation);
-
-        // A send from outside the scheduler has no micro thread to resume or yield.
-        caller.YieldOnAwait = preferWaiting && peer != null && current != null;
-        caller.IsCompleted = !caller.YieldOnAwait;
+        // A higher-priority caller would otherwise run again before the preferred peer.
+        // Yield only this continuation, leaving the micro thread's own priority unchanged.
+        if (preferWaiting && current != null && waiting.MicroThread is { } peer)
+            caller.YieldPriority = Math.Max(current.Priority, peer.Priority);
+        caller.IsCompleted = !caller.YieldPriority.HasValue;
+        waiting.Complete(preferWaiting);
         return caller;
     }
 }
