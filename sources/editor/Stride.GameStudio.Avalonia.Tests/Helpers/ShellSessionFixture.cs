@@ -191,6 +191,8 @@ internal sealed class ShellSessionFixture : IDisposable
         Main.Preview?.Dispose();
         // The timer of the recovery copies, and their folder
         Main.Recovery?.Dispose();
+        // Release the upgrade report watchers before the project folders disappear.
+        Main.Destroy();
         if ((Main.Session ?? openedSession) is { } session)
         {
             var builder = this.builder ?? session.ServiceProvider.TryGet<GameStudioBuilderService>();
