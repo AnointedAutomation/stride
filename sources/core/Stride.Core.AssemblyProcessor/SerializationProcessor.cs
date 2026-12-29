@@ -618,7 +618,7 @@ internal class SerializationProcessor : IAssemblyDefinitionProcessor
                 {
                     resolvedBaseType = baseType.Resolve();
                 }
-                catch (ResolutionException ex)
+                catch (Exception ex) when (ex is ResolutionException or AssemblyResolutionException)
                 {
                     throw UnableToResolveBaseType(type, baseType, log, ex);
                 }
@@ -638,7 +638,8 @@ internal class SerializationProcessor : IAssemblyDefinitionProcessor
     /// </summary>
     private static InvalidOperationException UnableToResolveBaseType(TypeDefinition type, TypeReference baseType, TextWriter log, Exception? innerException)
     {
-        string message = $"Unable to resolve the base type [{baseType.FullName}] of type [{type.FullName}].";
+        var module = string.IsNullOrEmpty(type.Module.FileName) ? type.Module.Name : type.Module.FileName;
+        string message = $"Unable to resolve the base type [{baseType.FullName}] from [{baseType.Scope}] of type [{type.FullName}] in [{module}].";
         log.WriteLine($"Error: {message}");
         return innerException == null ? new InvalidOperationException(message) : new InvalidOperationException(message, innerException);
     }

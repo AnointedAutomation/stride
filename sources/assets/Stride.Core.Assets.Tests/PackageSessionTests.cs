@@ -3,6 +3,7 @@
 
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Xml.Linq;
 using Stride.Core.Diagnostics;
 using Stride.Core.Reflection;
 using Xunit;
@@ -60,6 +61,45 @@ public class PackageSessionTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(loadedAssembly.GetTypes(), type => typeof(Asset).IsAssignableFrom(type));
         Assert.Contains(loadedAssembly, AssemblyRegistry.Find(AssemblyCommonCategories.Assets));
         Assert.False(log.HasErrors, "The session load logged errors.");
+    }
+
+    [Fact]
+    public void LoadingOnlyTheGameProjectDiscoversAnIndirectAssetLibrary()
+    {
+        var name = "MyAssets" + Guid.NewGuid().ToString("N");
+        var library = WriteProject(name, new XElement("Reference", new XAttribute("Include", typeof(Asset).Assembly.Location)));
+        File.WriteAllText(Path.ChangeExtension(library, ".cs"), """
+            using Stride.Core.Assets;
+
+            [AssetDescription(".indirect")]
+            public class IndirectAsset : Asset { }
+            """);
+        var middle = WriteProject("Middle", new XElement("ProjectReference", new XAttribute("Include", library)));
+        var game = WriteProject("Game", new XElement("ProjectReference", new XAttribute("Include", middle)), executable: true);
+        File.WriteAllText(Path.ChangeExtension(game, ".cs"), "return 0;");
+
+        var result = new PackageSessionResult();
+        PackageSession.Load(game, result);
+        using var session = result.Session;
+        Assert.False(result.HasErrors, string.Join(Environment.NewLine, result.Messages.Select(x => x.Text)));
+        var package = Assert.Single(session.Packages, item => item.Meta.Name == name);
+        var assembly = Assert.Single(package.LoadedAssemblies).Assembly;
+        Assert.NotNull(assembly);
+        Assert.Contains(assembly, AssemblyRegistry.Find(AssemblyCommonCategories.Assets));
+        Assert.IsAssignableFrom<Asset>(Activator.CreateInstance(assembly.GetType("IndirectAsset", throwOnError: true)!));
+    }
+
+    private string WriteProject(string name, XElement reference, bool executable = false)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(directory, name));
+        var path = Path.Combine(folder.FullName, name + ".csproj");
+        new XElement("Project", new XAttribute("Sdk", "Microsoft.NET.Sdk"),
+            new XElement("PropertyGroup",
+                new XElement("TargetFramework", "net10.0"),
+                new XElement("OutputType", executable ? "Exe" : "Library"),
+                new XElement("RestoreSources", directory)),
+            new XElement("ItemGroup", reference)).Save(path);
+        return path;
     }
 
     // A dependency package that holds the given assembly, as a NuGet package does

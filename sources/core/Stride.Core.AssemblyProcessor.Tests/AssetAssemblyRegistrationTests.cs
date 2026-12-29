@@ -54,6 +54,25 @@ public class AssetAssemblyRegistrationTests
         Assert.False(SerializationProcessor.ContainsAssetType(gameModule, TextWriter.Null));
     }
 
+    [Fact]
+    public void MissingBaseAssemblyReportsTheDerivedTypeAndKeepsTheResolutionError()
+    {
+        using var resolver = new DefaultAssemblyResolver();
+        using var module = CreateModule("Game", resolver);
+        var reference = new AssemblyNameReference("MissingAssetLibrary", new Version(1, 0));
+        var baseType = new TypeReference("Library", "AssetBase", module, reference);
+        module.Types.Add(new TypeDefinition("Game", "MyAsset", TypeAttributes.Public | TypeAttributes.Class, baseType));
+        using var log = new StringWriter();
+
+        var failure = Assert.Throws<InvalidOperationException>(() => SerializationProcessor.ContainsAssetType(module, log));
+
+        Assert.IsType<AssemblyResolutionException>(failure.InnerException);
+        Assert.Contains("Game.MyAsset", failure.Message);
+        Assert.Contains("Library.AssetBase", failure.Message);
+        Assert.Contains("MissingAssetLibrary", failure.Message);
+        Assert.Contains(failure.Message, log.ToString());
+    }
+
     private static ModuleDefinition CreateModule(string name, IAssemblyResolver resolver)
         => ModuleDefinition.CreateModule(name, new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver });
 
