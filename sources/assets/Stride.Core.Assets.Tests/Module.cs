@@ -2,7 +2,6 @@
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
 using System.Runtime.CompilerServices;
-using Stride.Core.Reflection;
 
 namespace Stride.Core.Assets.Tests;
 
@@ -12,7 +11,7 @@ public class Module
     [ModuleInitializer]
     internal static void Initialize()
     {
-        AssemblyRegistry.Register(typeof(Module).Assembly, AssemblyCommonCategories.Assets);
+        // The assembly processor registers this assembly in the Assets category: it defines asset types.
         RuntimeHelpers.RunModuleConstructor(typeof(Asset).Module.ModuleHandle);
 
         PackageSessionPublicHelper.FindAndSetMSBuildVersion();
