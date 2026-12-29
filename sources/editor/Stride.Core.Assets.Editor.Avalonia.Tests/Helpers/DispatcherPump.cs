@@ -33,6 +33,8 @@ public static class DispatcherPump
     {
         cancellationToken.ThrowIfCancellationRequested();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        cancellationToken.ThrowIfCancellationRequested();
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background, cancellationToken);
     }
 
