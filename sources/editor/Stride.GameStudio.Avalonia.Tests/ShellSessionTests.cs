@@ -30,6 +30,19 @@ namespace Stride.GameStudio.Avalonia.Tests;
 public sealed class ShellSessionTests
 {
     [AvaloniaFact]
+    public async Task DisposingTheFixtureStopsWatchingTheSessionProjects()
+    {
+        var fixture = await ShellSessionFixture.OpenAsync(("Sheet", new SpriteSheetAsset()));
+        var banner = fixture.Main.UpgradeReportBanner;
+        using (fixture)
+        {
+            Assert.Same(fixture.Session, banner.Session);
+        }
+
+        Assert.Null(banner.Session);
+    }
+
+    [AvaloniaFact]
     public async Task TheMainViewModelOpensASessionAndInitializesThePlugins()
     {
         using var fixture = await ShellSessionFixture.OpenWithMSBuildAsync(("Sheet", new SpriteSheetAsset()), ("Material", new MaterialAsset()));

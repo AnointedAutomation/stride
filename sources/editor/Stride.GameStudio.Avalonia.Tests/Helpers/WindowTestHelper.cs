@@ -28,6 +28,12 @@ internal static class WindowTestHelper
     }
 
     /// <summary>
+    /// Pumps the dispatcher until the asynchronous condition holds, or fails after the timeout: the condition may itself await
+    /// (for example the clipboard) and must not block the UI thread, which every headless test runs on.
+    /// </summary>
+    public static Task WaitUntilAsync(Func<Task<bool>> condition, string what, int timeoutMilliseconds = 30000) => DispatcherPump.WaitUntilAsync(condition, what, timeoutMilliseconds);
+
+    /// <summary>
     /// Pumps the dispatcher until the condition holds, or fails after the timeout: the session's history and properties update
     /// asynchronously after a change.
     /// </summary>

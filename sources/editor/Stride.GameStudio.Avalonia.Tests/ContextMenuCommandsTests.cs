@@ -127,7 +127,7 @@ public sealed class ContextMenuCommandsTests
                 Assert.Contains(nameof(TextPropertiesAsset), text);
 
                 // Copy asset URL
-                await window.Clipboard!.SetTextAsync(string.Empty);
+                await window.Clipboard!.SetTextAsync(string.Empty).WaitAsync(TimeSpan.FromSeconds(30));
                 items = await OpenAsync(list.ContextMenu!, list);
                 var copyUrl = items.OfType<MenuItem>().Single(x => x.Command is CommandReference { Id: SessionCommands.CopyUrlId });
                 Assert.Equal("Copy asset URL", copyUrl.Header);
@@ -175,7 +175,7 @@ public sealed class ContextMenuCommandsTests
                 await WindowTestHelper.PumpAsync();
 
                 // The user's shortcut runs the command on the asset view's selection
-                await window.Clipboard!.SetTextAsync(string.Empty);
+                await window.Clipboard!.SetTextAsync(string.Empty).WaitAsync(TimeSpan.FromSeconds(30));
                 Assert.True(list.Focus());
                 window.KeyPressQwerty(PhysicalKey.U, RawInputModifiers.Control | RawInputModifiers.Alt);
                 window.KeyReleaseQwerty(PhysicalKey.U, RawInputModifiers.Control | RawInputModifiers.Alt);
@@ -421,7 +421,7 @@ public sealed class ContextMenuCommandsTests
     private static async Task<string> WaitForClipboardAsync(MainWindow window)
     {
         string? text = null;
-        await WindowTestHelper.WaitUntilAsync(() => !string.IsNullOrEmpty(text = window.Clipboard!.TryGetTextAsync().Result), "the clipboard");
+        await WindowTestHelper.WaitUntilAsync(async () => !string.IsNullOrEmpty(text = await window.Clipboard!.TryGetTextAsync()), "the clipboard");
         return text!;
     }
 

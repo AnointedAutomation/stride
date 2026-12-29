@@ -223,7 +223,7 @@ public sealed class UIPageEditorTests
         Assert.True(page.Editor.CopyCommand.IsEnabled);
         page.Window.KeyPressQwerty(PhysicalKey.C, RawInputModifiers.Control);
         page.Window.KeyReleaseQwerty(PhysicalKey.C, RawInputModifiers.Control);
-        await WindowTestHelper.WaitUntilAsync(() => !string.IsNullOrEmpty(page.Window.Clipboard!.TryGetTextAsync().Result), "the copy");
+        await WindowTestHelper.WaitUntilAsync(async () => !string.IsNullOrEmpty(await page.Window.Clipboard!.TryGetTextAsync()), "the copy");
         await page.SelectAsync(grid);
         await WindowTestHelper.PumpAsync();
         var count = history.Transactions.Count;

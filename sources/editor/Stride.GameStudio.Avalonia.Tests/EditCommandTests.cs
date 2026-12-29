@@ -99,7 +99,7 @@ public sealed class EditCommandTests
                 folder.IsEditing = false;
 
                 // A text box: Copy copies its selected text and Rename has nothing to do
-                await window.Clipboard!.ClearAsync();
+                await window.Clipboard!.ClearAsync().WaitAsync(TimeSpan.FromSeconds(30));
                 var textBox = FilterBox(window);
                 Assert.True(textBox.Focus());
                 window.KeyTextInput("abc");
@@ -502,7 +502,7 @@ public sealed class EditCommandTests
     private static async Task<string> WaitForClipboardAsync(MainWindow window)
     {
         string? text = null;
-        await WindowTestHelper.WaitUntilAsync(() => !string.IsNullOrEmpty(text = window.Clipboard!.TryGetTextAsync().Result), "the clipboard");
+        await WindowTestHelper.WaitUntilAsync(async () => !string.IsNullOrEmpty(text = await window.Clipboard!.TryGetTextAsync()), "the clipboard");
         return text!;
     }
 
